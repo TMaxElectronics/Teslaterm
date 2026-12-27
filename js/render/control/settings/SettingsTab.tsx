@@ -39,16 +39,46 @@ const VISUAL_EDITORS: {[sectionId: string]: (props: EditorProps) => React.JSX.El
 const SHORT_HEIGHT = 380;
 
 /*
- * The settings of a section are a grid of equal columns; how many follows the width there is for them (styles:
- * .tt-set-rows). A column is at most 440 px wide, so a setting's name and its value stay close together, and there
- * are never more than three, so a section can be taken in at a glance. The visual editors are as wide as two columns.
+ * The sections are tiles in a grid of equal columns; how many columns follows the width of the tab (styles:
+ * .tt-set-tiles). A tile is one column wide and at most TILE_MAX_WIDTH, so a setting's name and its value stay close
+ * together; a tile with a visual editor is two columns wide. The tiles are packed like bricks (masonry): each takes
+ * as many of the grid's small rows as its height needs, so a short tile leaves no hole next to a tall one.
  */
-const COLUMN_GAP = 28;
-const TWO_COLUMNS_FROM = 2 * 360 + COLUMN_GAP;
-const THREE_COLUMNS_FROM = 3 * 380 + 2 * COLUMN_GAP;
+const TILE_GAP = 12;
+const TILE_MIN_WIDTH = 440;
+const TILE_MAX_WIDTH = 560;
+const MAX_TILE_COLUMNS = 5;
+// Height of a row of the grid of tiles (.tt-set-tiles, grid-auto-rows)
+const MASONRY_ROW = 4;
 
-function columnsFor(width: number) {
-    return width >= THREE_COLUMNS_FROM ? 3 : width >= TWO_COLUMNS_FROM ? 2 : 1;
+function tileColumns(width: number) {
+    return Math.max(1, Math.min(MAX_TILE_COLUMNS, Math.floor((width + TILE_GAP) / (TILE_MIN_WIDTH + TILE_GAP))));
+}
+
+/** The grid of section tiles. Each tile spans the rows its height needs, also when it opens, closes or wraps */
+function TileGrid(props: {children: React.ReactNode}) {
+    const grid = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        const fit = (tile: HTMLElement) => {
+            tile.style.gridRowEnd = `span ${Math.ceil((tile.offsetHeight + TILE_GAP) / MASONRY_ROW)}`;
+        };
+        const tiles = [...grid.current.querySelectorAll<HTMLElement>(':scope > .tt-set-section')];
+        // Not inside the observer's own callback: a new span moves tiles, which it would report as a loop
+        let frame = 0;
+        const observer = new ResizeObserver(() => {
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(() => tiles.forEach(fit));
+        });
+        tiles.forEach((tile) => {
+            fit(tile);
+            observer.observe(tile);
+        });
+        return () => {
+            cancelAnimationFrame(frame);
+            observer.disconnect();
+        };
+    });
+    return <div className={'tt-set-tiles'} ref={grid}>{props.children}</div>;
 }
 
 interface SectionContent {
@@ -222,13 +252,13 @@ function Section(props: {
     store: SettingsStore,
     editor?: React.ReactNode,
     idPrefix: string,
-    // Columns of the grid of settings (follows the width of the tab)
-    columns: number,
 }) {
     const {content, state, store} = props;
     const {section} = content;
     const changed = store.changedNames(content.options.map((o) => o.name)).length;
-    return <section className={'tt-set-section' + (props.open ? ' tt-set-section-open' : '')}>
+    // A tile with a visual editor needs the width of two
+    return <section className={'tt-set-section' + (props.open ? ' tt-set-section-open' : '') +
+        (props.open && props.editor ? ' tt-set-section-wide' : '')}>
         <h3 className={'tt-set-heading'}>
             <button type={'button'} className={'tt-set-head'} aria-expanded={props.open} onClick={props.toggle}>
                 <Icon name={props.open ? 'chevron-down' : 'chevron-right'} className={'tt-set-chevron'}/>
@@ -246,25 +276,25 @@ function Section(props: {
         </h3>
         {props.open && <div className={'tt-set-body'}>
             {props.editor}
-            {groupSettings(section, props.shown).map((group, i) => {
-                const revision = i === 0 && props.showBoardRevision && content.boardRevision !== undefined;
-                const cells = group.settings.length + (revision ? 1 : 0);
-                // The cells fill the columns one after the other (reading down), in rows that line up across
-                return <div className={'tt-set-group'} key={group.title ?? ''}>
-                    {group.title && <h4 className={'tt-set-group-title'}>{group.title}</h4>}
-                    <div className={'tt-set-rows'}
-                        style={{gridTemplateRows: `repeat(${Math.ceil(cells / props.columns)}, auto)`}}>
-                        {revision && <BoardRevisionRow revision={content.boardRevision} state={state}/>}
-                        {group.settings.map((option) => <SettingRow
-                            key={option.name}
-                            option={option}
-                            store={store}
-                            value={state.edits[option.name] ?? option.current}
-                            idPrefix={props.idPrefix}
-                        />)}
-                    </div>
-                </div>;
-            })}
+            <div className={'tt-set-groups'}>
+                {groupSettings(section, props.shown).map((group, i) => {
+                    const revision = i === 0 && props.showBoardRevision && content.boardRevision !== undefined;
+                    // Settings that belong together are in a box with their sub-heading
+                    return <div className={'tt-set-group' + (group.title ? ' tt-set-box' : '')} key={group.title ?? ''}>
+                        {group.title && <h4 className={'tt-set-group-title'}>{group.title}</h4>}
+                        <div className={'tt-set-rows'}>
+                            {revision && <BoardRevisionRow revision={content.boardRevision} state={state}/>}
+                            {group.settings.map((option) => <SettingRow
+                                key={option.name}
+                                option={option}
+                                store={store}
+                                value={state.edits[option.name] ?? option.current}
+                                idPrefix={props.idPrefix}
+                            />)}
+                        </div>
+                    </div>;
+                })}
+            </div>
         </div>}
     </section>;
 }
@@ -298,7 +328,6 @@ export function SettingsTab(props: SettingsTabProps) {
     const root = useRef<HTMLDivElement>(null);
     const toolbar = useRef<HTMLDivElement>(null);
     const loaded = state.options !== undefined && connected;
-    const [columns, setColumns] = useState(1);
     useEffect(() => {
         if (!toolbar.current) {
             return;
@@ -310,13 +339,16 @@ export function SettingsTab(props: SettingsTabProps) {
             const short = scroller !== null && scroller.clientHeight < SHORT_HEIGHT;
             root.current?.classList.toggle('tt-set-short', short);
             root.current?.style.setProperty('--tt-set-toolbar-height', short ? '0px' : `${toolbar.current.offsetHeight}px`);
-            // The width the rows of a section get: the tab without the padding of a section's body
-            const probe = root.current?.querySelector('.tt-set-width-probe');
-            if (probe) {
-                const count = columnsFor(probe.clientWidth);
-                setColumns(count);
+            // The number of columns of tiles follows the width of the list
+            const list = root.current?.querySelector('.tt-set-list');
+            if (list) {
+                const count = tileColumns(list.clientWidth);
                 root.current.style.setProperty('--tt-set-columns', String(count));
-                root.current.style.setProperty('--tt-set-column-max', count > 1 ? '440px' : '560px');
+                root.current.style.setProperty(
+                    // A single column uses the whole width: a narrow window has none to give away
+                    '--tt-set-tiles-max', count > 1 ? `${count * TILE_MAX_WIDTH + (count - 1) * TILE_GAP}px` : 'none',
+                );
+                root.current.classList.toggle('tt-set-multi', count > 1);
             }
         };
         const observer = new ResizeObserver(measure);
@@ -452,14 +484,13 @@ export function SettingsTab(props: SettingsTabProps) {
             </TTDropdown>
         </div>
         <div className={'tt-set-list'}>
-            <div className={'tt-set-width-probe'}/>
             {importNote && <div className={'tt-set-note'} role={'status'}>
                 <Icon name={'info-circle'}/> <span>{importNote}</span>
                 <button type={'button'} className={'tt-icon-btn'} aria-label={'Close'}
                     onClick={() => setImportNote(undefined)}><Icon name={'x-lg'}/></button>
             </div>}
             {found.length === 0 && <div className={'tt-empty-note'}>No setting matches “{search}”.</div>}
-            {found.map(({content, shown, showBoardRevision}) => {
+            <TileGrid>{found.map(({content, shown, showBoardRevision}) => {
                 const Editor = VISUAL_EDITORS[content.section.id];
                 return <Section
                     key={content.section.id}
@@ -472,10 +503,9 @@ export function SettingsTab(props: SettingsTabProps) {
                     state={state}
                     store={store}
                     idPrefix={`tt-set-${coil.id}-`}
-                    columns={columns}
                     editor={visual && !needle && Editor ? <Editor {...editorProps}/> : undefined}
                 />;
-            })}
+            })}</TileGrid>
         </div>
         <div className={'tt-set-actions' + (changed.length > 0 ? ' tt-set-actions-dirty' : '')}>
             <span className={'tt-set-status'} role={'status'} title={statusText}>
