@@ -894,9 +894,26 @@
     font-weight: 600;
 }
 
+/* Only the rows scroll (.tt-track-rows): the header with the ruler stays at the top, the zoom bar under the list */
 .tt-tracks {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    /* The rows give way; MusicPanel.tsx sets a least height that keeps the SID bar, the header and one row */
+    min-height: 0;
+    overflow: hidden;
     border-radius: 10px;
     background: var(--tt-surface-2);
+}
+
+.tt-tracks > .tt-sid-bar,
+.tt-tracks > .tt-track-head { flex: none; }
+
+.tt-track-rows {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
 }
 
 .tt-sid-bar {
@@ -2273,14 +2290,45 @@ button.tt-track-flag { border: 0; cursor: pointer; }
     pointer-events: none;
 }
 
+/* Sticks to the bottom edge if the panel is too low for everything and scrolls as a whole */
 .tt-zoombar {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
     display: flex;
+    flex: none;
     align-items: center;
     gap: 6px;
     padding: 6px 10px;
     border-radius: 10px;
     background: var(--tt-surface-2);
 }
+
+/* Little height: the zoom bar is only a slim scroll bar (the visible part as its thumb) */
+.tt-zoombar.tt-zoombar-slim { padding: 4px 10px; }
+
+.tt-scrollbar {
+    position: relative;
+    flex: 1 1 auto;
+    height: 10px;
+    border-radius: 5px;
+    background: var(--tt-sunken);
+    cursor: pointer;
+    touch-action: none;
+}
+
+.tt-scrollbar-thumb {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    min-width: 12px;
+    border-radius: 5px;
+    background: var(--tt-accent);
+    opacity: 0.75;
+    pointer-events: none;
+}
+
+.tt-scrollbar:hover .tt-scrollbar-thumb { opacity: 1; }
 
 .tt-zoom-label {
     min-width: 92px;

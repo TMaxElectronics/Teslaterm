@@ -921,6 +921,47 @@ function useElementWidth(ref: React.RefObject<HTMLElement>) {
     return width;
 }
 
+// Height of the music panel (transport, track list, zoom bar) below which the zoom bar is a slim scroll bar, and the
+// margin it has to grow past to switch back
+const SLIM_ZOOM_BELOW_PX = 300;
+const SLIM_ZOOM_HYSTERESIS_PX = 24;
+
+/** Height of the element's parent (the music panel around the track list) */
+function useParentHeight(ref: React.RefObject<HTMLElement>) {
+    const [height, setHeight] = useState(0);
+    useLayoutEffect(() => {
+        const parent = ref.current?.parentElement;
+        if (!parent) {
+            return;
+        }
+        const observer = new ResizeObserver(() => setHeight(parent.clientHeight));
+        observer.observe(parent);
+        return () => observer.disconnect();
+    }, []);
+    return height;
+}
+
+/**
+ * Least height for the track list, so it never gives up the SID bar and the header: those and the first row. Measured
+ * after every render (setting the same value again doesn't render)
+ */
+function useTracksMinHeight(ref: React.RefObject<HTMLElement>) {
+    const [minHeight, setMinHeight] = useState(0);
+    useLayoutEffect(() => {
+        const list = ref.current;
+        if (!list) {
+            return;
+        }
+        let height = 0;
+        for (const part of list.querySelectorAll<HTMLElement>(':scope > .tt-sid-bar, :scope > .tt-track-head')) {
+            height += part.offsetHeight;
+        }
+        const firstRow = list.querySelector<HTMLElement>(':scope > .tt-track-rows > :first-child');
+        setMinHeight(height + (firstRow?.offsetHeight ?? 0));
+    });
+    return minHeight;
+}
+
 function TrackList(props: MusicPanelProps) {
     const {model} = props;
     // Live mode: the input's 16 MIDI channels, without note lanes
@@ -932,6 +973,17 @@ function TrackList(props: MusicPanelProps) {
     const container = useRef<HTMLDivElement>(null);
     const ruler = useRef<HTMLDivElement>(null);
     const width = useElementWidth(container);
+    // Little height for the music panel: the zoom bar becomes a slim scroll bar (switches back a bit higher, so it
+    // doesn't flicker while resizing; the panel's own height doesn't change with the switch)
+    const panelHeight = useParentHeight(container);
+    const tracksMinHeight = useTracksMinHeight(container);
+    const [slimZoom, setSlimZoom] = useState(false);
+    useEffect(() => {
+        if (panelHeight > 0) {
+            setSlimZoom((slim) => slim ? panelHeight < SLIM_ZOOM_BELOW_PX + SLIM_ZOOM_HYSTERESIS_PX :
+                panelHeight < SLIM_ZOOM_BELOW_PX);
+        }
+    }, [panelHeight]);
     // SID songs get their notes from a run through the emulator (main/sid/SidPreview.ts), once it is done
     const timeline = model.timeline;
     const [view, setView] = useState<TrackViewWindow>(() => defaultWindow(timeline));
@@ -1024,7 +1076,7 @@ function TrackList(props: MusicPanelProps) {
     <div
         className={'tt-tracks' + (lanes ? ' tt-tracks-lanes' : '') + (canScrub ? ' tt-tracks-scrub' : '')}
         ref={container}
-        style={{'--tt-track-head-w': `${headWidth}px`} as React.CSSProperties}
+        style={{'--tt-track-head-w': `${headWidth}px`, minHeight: tracksMinHeight || undefined} as React.CSSProperties}
         onPointerDown={(ev) => {
             // Not on a lane that is drawing the pan (that one takes the mouse itself)
             if (!canScrub || ev.button !== 0 || !(ev.target as Element).closest('.tt-lane, .tt-panbar, .tt-ruler') ||
@@ -1088,16 +1140,19 @@ function TrackList(props: MusicPanelProps) {
                 <BarRuler timeline={timeline} view={view} media={model.media}/>
             </div>}
         </div>
-        {model.mixer.tracks.length === 0 && <div className={'tt-empty-note'}>This song has no tracks.</div>}
-        {model.mixer.tracks.map((track) => <TrackRow
-            {...props}
-            key={String(track.id)}
-            track={track}
-            isSid={isSid}
-            view={lanes ? view : undefined}
-        />)}
-        {isSid && model.mixer.tracks.filter((t) => t.id === 'sidSpecial').map((track) =>
-            <HypervoiceRow key={'hypervoice'} model={model} track={track}/>)}
+        {/* Only the rows scroll: the header with the ruler above and the zoom bar below stay in view */}
+        <div className={'tt-track-rows'}>
+            {model.mixer.tracks.length === 0 && <div className={'tt-empty-note'}>This song has no tracks.</div>}
+            {model.mixer.tracks.map((track) => <TrackRow
+                {...props}
+                key={String(track.id)}
+                track={track}
+                isSid={isSid}
+                view={lanes ? view : undefined}
+            />)}
+            {isSid && model.mixer.tracks.filter((t) => t.id === 'sidSpecial').map((track) =>
+                <HypervoiceRow key={'hypervoice'} model={model} track={track}/>)}
+        </div>
         {lanes && <CueLine media={model.media} view={view} lanes={ruler}/>}
         {lanes && <CueLine media={model.media} view={view} lanes={ruler} stop/>}
         {lanes && <Playhead
@@ -1109,7 +1164,7 @@ function TrackList(props: MusicPanelProps) {
             onPage={(startMs) => setView((old) => clampWindow(timeline, {lengthMs: old.lengthMs, startMs}))}
         />}
     </div>
-    {lanes && <ZoomBar timeline={timeline} view={view} setView={setView} media={model.media}/>}
+    {lanes && <ZoomBar timeline={timeline} view={view} setView={setView} media={model.media} slim={slimZoom}/>}
     </>;
 }
 

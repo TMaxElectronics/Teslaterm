@@ -645,8 +645,71 @@ export function CueLine(props: {
     return <div ref={line} className={props.stop ? 'tt-cueline tt-stopline' : 'tt-cueline'} aria-hidden={true}/>;
 }
 
-/** −, +, Fit song, the visible bars, and an overview of the whole song with the visible part outlined */
+/**
+ * −, +, Fit song, the visible bars, and an overview of the whole song with the visible part outlined. `slim` (little
+ * height): only a slim scroll bar over the whole song (zoom with the keys, Ctrl + wheel or the X-Touch)
+ */
 export function ZoomBar(props: {
+    timeline: SongTimeline, view: TrackViewWindow, setView: (view: TrackViewWindow) => any, media: MediaState,
+    slim?: boolean,
+}) {
+    if (props.slim) {
+        return <SlimScrollBar {...props}/>;
+    }
+    return <FullZoomBar {...props}/>;
+}
+
+/** The slim variant of the zoom bar: the visible part as the thumb of a scroll bar over the whole song */
+function SlimScrollBar(props: {timeline: SongTimeline, view: TrackViewWindow, setView: (view: TrackViewWindow) => any}) {
+    const {timeline, view, setView} = props;
+    const bar = useRef<HTMLDivElement>(null);
+    // While dragging: where in the visible part (ms from its start) the pointer took hold of it
+    const grab = useRef<number>(undefined);
+    const timeAt = (clientX: number) => {
+        const rect = bar.current.getBoundingClientRect();
+        return (clientX - rect.left) / rect.width * timeline.durationMs;
+    };
+    const moveTo = (clientX: number) => setView(clampWindow(timeline, {
+        lengthMs: view.lengthMs, startMs: timeAt(clientX) - (grab.current ?? view.lengthMs / 2),
+    }));
+    const left = view.startMs / timeline.durationMs * 100;
+    const width = view.lengthMs / timeline.durationMs * 100;
+    return <Hint hint={'Drag to scroll through the song.'} className={'tt-zoombar tt-zoombar-slim'}>
+        <div
+            ref={bar}
+            className={'tt-scrollbar'}
+            role={'scrollbar'}
+            aria-orientation={'horizontal'}
+            aria-label={'Song position shown'}
+            aria-valuenow={Math.round(left)}
+            onPointerDown={(ev) => {
+                if (ev.button !== 0) {
+                    return;
+                }
+                ev.preventDefault();
+                ev.currentTarget.setPointerCapture(ev.pointerId);
+                const at = timeAt(ev.clientX) - view.startMs;
+                // On the thumb: it moves with the pointer from there; beside it: it jumps there (centred)
+                grab.current = at >= 0 && at <= view.lengthMs ? at : view.lengthMs / 2;
+                moveTo(ev.clientX);
+            }}
+            onPointerMove={(ev) => {
+                if (grab.current !== undefined && !(ev.buttons & 1)) {
+                    grab.current = undefined;
+                } else if (grab.current !== undefined) {
+                    moveTo(ev.clientX);
+                }
+            }}
+            onPointerUp={() => grab.current = undefined}
+            onPointerCancel={() => grab.current = undefined}
+            onLostPointerCapture={() => grab.current = undefined}
+        >
+            <span className={'tt-scrollbar-thumb'} style={{left: `${left}%`, width: `${Math.max(width, 1)}%`}}/>
+        </div>
+    </Hint>;
+}
+
+function FullZoomBar(props: {
     timeline: SongTimeline, view: TrackViewWindow, setView: (view: TrackViewWindow) => any, media: MediaState,
 }) {
     const {timeline, view, setView} = props;
