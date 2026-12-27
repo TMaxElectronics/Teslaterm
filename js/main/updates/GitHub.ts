@@ -1,6 +1,6 @@
 import * as http from "http";
 import * as https from "https";
-import {pickLatestRelease, ReleaseAsset, ReleaseInfo, RepoName} from "../../common/UpdateTypes";
+import {pickLatestRelease, readReleases, ReleaseAsset, ReleaseInfo, RepoName} from "../../common/UpdateTypes";
 
 /*
  * The only place Teslaterm talks to the internet: GitHub's public release list of a repository, and release files.
@@ -149,8 +149,8 @@ function repoPath(repo: RepoName) {
     return `${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}`;
 }
 
-/** The newest release (no drafts, no prereleases) of a repository; undefined if it has none with a version as tag */
-export async function fetchLatestRelease(repo: RepoName): Promise<ReleaseInfo | undefined> {
+/** The last 30 releases (no drafts, no prereleases) of a repository that have a version as tag */
+export async function fetchReleases(repo: RepoName): Promise<ReleaseInfo[]> {
     const base = testBase()?.origin ?? API_HOST;
     const url = new URL(`${base}/repos/${repoPath(repo)}/releases?per_page=30`);
     const response = await requestOnce(url, 'application/vnd.github+json', MAX_JSON_BYTES);
@@ -163,7 +163,12 @@ export async function fetchLatestRelease(repo: RepoName): Promise<ReleaseInfo | 
     } catch (e) {
         throw new UpdateRequestError('GitHub\'s answer could not be read');
     }
-    return pickLatestRelease(list);
+    return readReleases(list);
+}
+
+/** The newest release (no drafts, no prereleases) of a repository; undefined if it has none with a version as tag */
+export async function fetchLatestRelease(repo: RepoName): Promise<ReleaseInfo | undefined> {
+    return pickLatestRelease(await fetchReleases(repo));
 }
 
 /** Is this the address of a file of a release of this repository on github.com? */

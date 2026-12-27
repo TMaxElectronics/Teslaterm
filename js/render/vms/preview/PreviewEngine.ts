@@ -148,16 +148,18 @@ export class PreviewEngine {
     /**
      * A new simulated UD3. With a shared output it plays into that output and close() leaves the context open;
      * otherwise it gets its own AudioContext.
-     */
-    /**
      * @param stereo place the coil left/right with setStereoPosition (constant-power panning). Without it the mono
      * output plays on both speakers at full level.
+     * @param wasmPath the engine; every PreviewEngine has its own instance, so different ones can play side by side
      */
-    public static async create(shared?: SharedOutput, stereo = false): Promise<PreviewEngine> {
+    public static async create(
+        shared?: SharedOutput, stereo = false, wasmPath: string = WASM_PATH,
+    ): Promise<PreviewEngine> {
         if (!isPreviewAvailable()) {
             throw new Error('The preview engine isn\'t built (assets/ud3synth/ud3synth.wasm is missing): run ' +
                 '"npm run build-preview".');
         }
+        const wasm = fs.readFileSync(wasmPath);
         const context = shared?.context || new AudioContext({latencyHint: 'interactive'});
         if (!contextsWithWorklet.has(context)) {
             contextsWithWorklet.set(context, context.audioWorklet.addModule(pathToFileURL(WORKLET_PATH).href));
@@ -171,7 +173,6 @@ export class PreviewEngine {
         node.connect(volume);
         (panner ? volume.connect(panner) : volume).connect(shared?.destination || context.destination);
         const engine = new PreviewEngine(context, node, volume, !shared, panner);
-        const wasm = fs.readFileSync(WASM_PATH);
         await new Promise<void>((resolve, reject) => {
             engine.onReady = resolve;
             engine.onError = reject;

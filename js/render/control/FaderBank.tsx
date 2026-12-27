@@ -92,12 +92,18 @@ function cacheDate(iso: string | undefined) {
     return `${date.getDate()}.${date.getMonth() + 1}.`;
 }
 
+/** The preview engine a coil's twin runs: "the UD3 3.1.0 engine" (its firmware release's) or "the built-in engine" */
+function engineText(model: ScreenModel, coil: CoilInfo) {
+    const release = model.preview.sync.engines[coil.id];
+    return release ? `the UD3 ${release} engine` : 'the built-in engine';
+}
+
 /** Offline coil: simulate it from the settings cached at its last connect */
 function SimulateToggle(props: {model: ScreenModel, coil: CoilInfo, big?: boolean}) {
     const {coil, model} = props;
     const on = model.preview.sync.simulated.includes(coil.id);
     const cached = model.preview.sync.cached[coil.id];
-    const hint = on ? 'Simulated: plays on the PC; click to stop simulating.' : !model.preview.available ?
+    const hint = on ? `Simulated with ${engineText(model, coil)}; click to stop simulating.` : !model.preview.available ?
         'Simulate: not available, the preview engine is not built yet ("npm run build-preview")' : cached ?
         `Simulate this coil on the PC from the settings cached at its last connect (${cacheDate(cached)})` :
         'Simulate: no settings cached for this coil yet (they are saved at every connect)';
@@ -121,7 +127,7 @@ export function PreviewToggle(props: {model: ScreenModel, coil: CoilInfo, big?: 
     const on = model.inPreview(coil.id);
     const hint = (() => {
         if (on) {
-            return 'Preview on: this coil plays on the PC and does not fire; click to fire on the coil again.';
+            return `Plays on the PC with ${engineText(model, coil)}; click to fire on the coil again.`;
         } else if (!model.preview.available) {
             return 'Preview on the PC: not available, the preview engine is not built yet ("npm run build-preview")';
         } else if (!isConnected(coil)) {

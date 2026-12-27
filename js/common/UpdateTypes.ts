@@ -5,7 +5,8 @@ import {CoilID, FEATURE_WATCHDOG_SOFT} from "./constants";
  *
  * Newer UD3 firmware reports its version as features (fw_version, fw_build, fw_commit, fw_ahead, fw_dirty, hw_target,
  * hw_rev, hw_chip). Teslaterm compares it with the newest release of the UD3 firmware on GitHub and its own version
- * with the newest Teslaterm release. Nothing is downloaded or installed without the user asking for it.
+ * with the newest Teslaterm release. Nothing is downloaded or installed without the user asking for it (except the
+ * preview engine of a coil's firmware release, main/preview/EngineStore.ts).
  */
 
 export interface RepoName {
@@ -484,18 +485,15 @@ export function firmwareNoticeLines(coils: CoilVersionState[], rules: NoticeRule
     return coils.map((coil) => firmwareNoticeLine(coil, rules)).filter((line): line is FirmwareNoticeLine => !!line);
 }
 
-/** The newest release that is a version, from GitHub's release list (drafts and prereleases are left out) */
-export function pickLatestRelease(list: unknown): ReleaseInfo | undefined {
-    if (!Array.isArray(list)) {
-        return undefined;
-    }
-    let best: ReleaseInfo | undefined;
-    for (const entry of list) {
+/** The releases that are versions, from GitHub's release list (drafts and prereleases are left out) */
+export function readReleases(list: unknown): ReleaseInfo[] {
+    const releases: ReleaseInfo[] = [];
+    for (const entry of Array.isArray(list) ? list : []) {
         if (!entry || typeof entry !== 'object' || entry.draft || entry.prerelease) {
             continue;
         }
         const version = cleanVersion(typeof entry.tag_name === 'string' ? entry.tag_name : undefined);
-        if (!version || (best && !isNewer(version, best.version))) {
+        if (!version) {
             continue;
         }
         const assets: ReleaseAsset[] = [];
@@ -508,14 +506,20 @@ export function pickLatestRelease(list: unknown): ReleaseInfo | undefined {
                 });
             }
         }
-        best = {
+        releases.push({
             assets: assets.slice(0, 40),
             notes: String(entry.body ?? '').replace(/\r\n?/g, '\n').slice(0, 4000),
             publishedAt: String(entry.published_at ?? entry.created_at ?? '').slice(0, 40),
             tag: entry.tag_name.slice(0, 60),
             url: String(entry.html_url ?? '').slice(0, 500),
             version,
-        };
+        });
     }
-    return best;
+    return releases;
+}
+
+/** The newest of these releases */
+export function pickLatestRelease(releases: ReleaseInfo[]): ReleaseInfo | undefined {
+    return releases.reduce<ReleaseInfo | undefined>((best, release) =>
+        !best || isNewer(release.version, best.version) ? release : best, undefined);
 }

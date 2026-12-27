@@ -25,6 +25,8 @@ export interface PreviewUIState {
 
 interface TwinEntry {
     engine?: PreviewEngine;
+    // The engine of the coil's firmware release; undefined: the built-in one
+    file?: string;
     // Messages that arrived while the engine was starting
     queue: TwinMessage[];
     // The settings sent so far (latest per kind), to set up a new engine the same way if one has to be rebuilt
@@ -95,7 +97,7 @@ class TwinHost {
         available: isPreviewAvailable(),
         pcVolume: loadPcVolume(),
         sounding: [],
-        sync: {cached: {}, coils: [], listen: [], simulated: [], trCoils: []},
+        sync: {cached: {}, coils: [], engines: {}, listen: [], simulated: [], trCoils: []},
     };
 
     public start() {
@@ -185,7 +187,10 @@ class TwinHost {
         }
         const now = Date.now();
         entry.rebuilds = entry.rebuilds.filter((t) => now - t < 60_000);
-        if (entry.rebuilds.length >= MAX_REBUILDS_PER_MINUTE) {
+        if (entry.rebuilds.length >= MAX_REBUILDS_PER_MINUTE && entry.file) {
+            this.giveUpEngine(coil, entry, reason);
+            return;
+        } else if (entry.rebuilds.length >= MAX_REBUILDS_PER_MINUTE) {
             console.error('Preview of coil', coil, 'keeps failing, not rebuilt again:', reason);
             this.update({error: `The preview of a coil stopped: ${reason}`});
             return;
@@ -197,10 +202,18 @@ class TwinHost {
         this.startEngine(coil, entry, true);
     }
 
+    /**
+     * The engine of the coil's firmware release doesn't work: the main process starts the twin again with the built-in
+     * one (what a twin is sent depends on its engine, so it can't just be swapped here)
+     */
+    private giveUpEngine(coil: CoilID, entry: TwinEntry, reason: string) {
+        processIPC.send(IPC_CONSTANTS_TO_MAIN.preview.engineFailed, {coil, file: entry.file, reason});
+    }
+
     /** Starts a twin's engine; then the waiting messages (or, for a rebuild, its settings) are applied */
     private startEngine(coil: CoilID, entry: TwinEntry, rebuild: boolean) {
         const output = this.getOutput();
-        PreviewEngine.create(output, true)
+        PreviewEngine.create(output, true, entry.file)
             .then((engine) => {
                 if (entry.closed || this.twins.get(coil) !== entry) {
                     engine.close().catch(() => undefined);
@@ -224,6 +237,12 @@ class TwinHost {
             })
             .catch((e) => {
                 console.error('Starting the preview of coil', coil, e);
+                if (entry.closed || this.twins.get(coil) !== entry) {
+                    return;
+                } else if (entry.file) {
+                    this.giveUpEngine(coil, entry, String(e?.message || e));
+                    return;
+                }
                 this.update({error: String(e?.message || e)});
             });
     }
@@ -236,7 +255,9 @@ class TwinHost {
                 this.update({error: 'The preview engine is not built yet (assets/ud3synth/ud3synth.wasm is missing)'});
                 return;
             }
-            const entry: TwinEntry = {closed: false, queue: [], rebuilds: [], setup: new Map()};
+            const entry: TwinEntry = {
+                closed: false, file: message.engine?.file, queue: [], rebuilds: [], setup: new Map(),
+            };
             this.twins.set(coil, entry);
             this.startEngine(coil, entry, false);
         } else if (message.type === 'destroy') {

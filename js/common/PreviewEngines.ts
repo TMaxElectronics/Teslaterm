@@ -1,0 +1,75 @@
+import {CoilVersion, compareVersions, parseVersion} from "./UpdateTypes";
+
+/*
+ * Preview engines of UD3 firmware releases: the firmware's synth code as WebAssembly, attached to each release (UD3
+ * repository, preview/README.md). A coil that runs exactly a release gets that release's engine for its PC twin; every
+ * other coil the built-in one (assets/ud3synth/ud3synth.wasm).
+ */
+
+export const ENGINE_WASM = 'ud3synth.wasm';
+export const ENGINE_MANIFEST = 'ud3synth.json';
+
+// Versions of the engine's interface this Teslaterm can use (also in assets/ud3synth/ud3synth-worklet.js)
+export const KNOWN_ENGINE_ABIS = [1];
+
+/** An engine on this PC that a twin can use instead of the built-in one */
+export interface PreviewEngineFile {
+    // Release of the firmware it was built from
+    version: string;
+    // Full path of the .wasm
+    file: string;
+}
+
+/** What is used of ud3synth.json */
+export interface EngineManifest {
+    abi: number;
+    version: string;
+    build: string;
+    commit: string;
+    size: number;
+    sha256: string;
+}
+
+export interface EngineRequest {
+    version: string;
+    // Short commit ID, if the coil reports it
+    commit?: string;
+}
+
+/**
+ * The release a coil runs exactly: not a custom build, nothing changed, not ahead of its tag. undefined for everything
+ * else (also firmware from before version numbers): those use the built-in engine
+ */
+export function exactRelease(version: CoilVersion | undefined): EngineRequest | undefined {
+    if (!version?.fwVersion || version.fwBuild !== 'release' || version.fwDirty || (version.fwAhead ?? 0) > 0) {
+        return undefined;
+    }
+    // Only numbers and dots: it becomes a folder name
+    return {commit: version.fwCommit, version: parseVersion(version.fwVersion).join('.').replace(/\.0$/, '')};
+}
+
+/** The manifest if it describes the wanted engine and this Teslaterm can use it, else why not */
+export function checkEngineManifest(text: string, wanted: EngineRequest): EngineManifest | string {
+    let manifest: any;
+    try {
+        manifest = JSON.parse(text);
+    } catch (e) {
+        return 'its description can\'t be read';
+    }
+    if (!KNOWN_ENGINE_ABIS.includes(manifest?.abi)) {
+        return `its interface ${manifest?.abi} is not one this Teslaterm knows (${KNOWN_ENGINE_ABIS.join(', ')})`;
+    }
+    if (compareVersions(manifest.version, wanted.version) !== 0 || manifest.build !== 'release') {
+        return `it is for firmware "${manifest.version}" (${manifest.build})`;
+    }
+    if (typeof manifest.commit !== 'string' || typeof manifest.size !== 'number' ||
+        !/^[0-9a-f]{64}$/.test(manifest.sha256)) {
+        return 'its description is incomplete';
+    }
+    const [a, b] = [manifest.commit, wanted.commit].map((commit) => (commit ?? '').toLowerCase());
+    // Short commit IDs can have different lengths
+    if (b && !a.startsWith(b) && !(a && b.startsWith(a))) {
+        return `it was built from commit ${a}, the coil's firmware from ${b}`;
+    }
+    return manifest;
+}

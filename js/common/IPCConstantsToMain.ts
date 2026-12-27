@@ -217,6 +217,8 @@ export const IPC_CONSTANTS_TO_MAIN = {
     preview: {
         // All coils in preview back to firing
         allBackToCoils: makeKey<undefined>('preview-all-back'),
+        // The engine file a twin was given doesn't work
+        engineFailed: makeKey<{coil: CoilID, file: string, reason: string}>('preview-engine-failed'),
         // Coil plays on the PC instead of firing
         setCoil: makeKey<[CoilID, boolean]>('preview-set-coil'),
         // Track (MIDI channel) plays on the PC through the twins of the coils it is routed to
