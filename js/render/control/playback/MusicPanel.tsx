@@ -10,7 +10,9 @@ import {isKeyboardClick, useWheel} from "../Controls";
 import {twinHost} from "../../preview/TwinHost";
 import {MediaState} from "../../../common/IPCConstantsToRenderer";
 import {barAt, bpmAt, programChangeAt, SongTimeline} from "../../../common/SongTimeline";
-import {controllerLabel, controllerText, GLIDE_CC, PAN_CC, VOLUME_CC} from "../../../common/ControllerNames";
+import {
+    controllerLabel, controllerText, GLIDE_CC, hasControllerBar, PAN_CC, VOLUME_CC,
+} from "../../../common/ControllerNames";
 import {formatGlide} from "../../../common/Glide";
 import {
     MidiFileTools,
@@ -1068,6 +1070,9 @@ function useTracksMinHeight(ref: React.RefObject<HTMLElement>) {
     return minHeight;
 }
 
+// Controllers added with "Other CC…" (the dropdown of the bar under the notes), for this session
+const extraControllers: number[] = [];
+
 function TrackList(props: MusicPanelProps) {
     const {model} = props;
     // Live mode: the input's 16 MIDI channels, without note lanes
@@ -1085,6 +1090,34 @@ function TrackList(props: MusicPanelProps) {
     const tracksMinHeight = useTracksMinHeight(container);
     const normalize = planNormalize(model, props.trackUI);
     const [laneParam, setLaneParam] = useState<number>(PAN_CC);
+    // "Other CC…": asks for a controller number and adds its bar to the dropdown for this session
+    const [otherConfirm, askOther] = useConfirm();
+    const [, setOtherCount] = useState(0);
+    const pickOther = () => {
+        let draft = NaN;
+        askOther({
+            body: <>
+                <p>Shows this controller in the bar under the notes and lets you draw it, for this session.</p>
+                <input type={'number'} className={'form-control'} min={1} max={119} autoFocus
+                    aria-label={'Controller number (CC)'} placeholder={'Controller number, e.g. 102'}
+                    onChange={(ev) => draft = Number(ev.target.value)}/>
+            </>,
+            confirmLabel: 'Add the bar',
+            title: 'Other controller (CC)',
+        }).then((ok) => {
+            const cc = Math.round(draft);
+            if (!ok || !(cc >= 1 && cc <= 119)) {
+                return;
+            }
+            if (hasControllerBar(cc) && !extraControllers.includes(cc)) {
+                extraControllers.push(cc);
+                setOtherCount((n) => n + 1);
+            }
+            if (hasControllerBar(cc) || cc === PAN_CC || cc === VOLUME_CC) {
+                setLaneParam(cc);
+            }
+        });
+    };
     const [slimZoom, setSlimZoom] = useState(false);
     useEffect(() => {
         if (panelHeight > 0) {
@@ -1208,6 +1241,7 @@ function TrackList(props: MusicPanelProps) {
         onPointerUp={(ev) => scrubMs !== undefined && scrubTo(ev.clientX, true)}
         onPointerCancel={() => setScrubMs(undefined)}
     >
+        {otherConfirm}
         {lanes && <ResizeHandle
             className={'tt-track-head-resize'}
             width={headWidth}
@@ -1253,9 +1287,11 @@ function TrackList(props: MusicPanelProps) {
                 </Hint>}
                 {lanes && !isSid && <Hint hint={'What the bar under the notes shows on tracks that change it.'}>
                     <select className={'form-select form-select-sm tt-lane-param'} aria-label={'Bar under the notes'}
-                        value={laneParam} onChange={(ev) => setLaneParam(Number(ev.target.value))}>
-                        {[PAN_CC, VOLUME_CC, GLIDE_CC, ...songCcs].map((cc) =>
+                        value={laneParam} onChange={(ev) => ev.target.value === 'other' ? pickOther() :
+                            setLaneParam(Number(ev.target.value))}>
+                        {[...new Set([PAN_CC, VOLUME_CC, GLIDE_CC, ...songCcs, ...extraControllers])].map((cc) =>
                             <option key={cc} value={cc}>Bar: {controllerText(cc)}</option>)}
+                        <option value={'other'}>Other CC…</option>
                     </select>
                 </Hint>}
                 {!isSid && <span className={'tt-track-head-vol'}>Pan</span>}

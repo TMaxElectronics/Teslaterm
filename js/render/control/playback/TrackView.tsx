@@ -486,10 +486,11 @@ export function ControllerDrawLane(props: {
             ctx.fillText(cc === VOLUME_CC ? '0 %' : '0', 4, yOf(0) - 7);
         }
         // The values as a step curve (pan coloured by side)
-        const curve = (list: Array<{ms: number, value: number}>, alpha: number) => {
+        // endMs: where the last value ends (default: it goes on)
+        const curve = (list: Array<{ms: number, value: number}>, alpha: number, endMs?: number) => {
             ctx.globalAlpha = alpha;
             list.forEach((p, i) => {
-                const until = i + 1 < list.length ? list[i + 1].ms : view.startMs + view.lengthMs;
+                const until = i + 1 < list.length ? list[i + 1].ms : endMs ?? view.startMs + view.lengthMs;
                 const x0 = Math.max(0, xOf(p.ms));
                 const x1 = Math.min(width, xOf(until));
                 if (x1 < 0 || x0 > width) {
@@ -513,7 +514,8 @@ export function ControllerDrawLane(props: {
             const from = keys[0];
             const to = keys[keys.length - 1];
             curve(values.filter((p) => p.ms < from || p.ms > to), 0.35);
-            curve(keys.map((ms) => ({ms, value: drawn.get(ms)})), 1);
+            // Normal drawing ends where the mouse went; with the right button the last value goes on
+            curve(keys.map((ms) => ({ms, value: drawn.get(ms)})), 1, carry.current ? undefined : to + DRAW_STEP_MS);
             // The value under the mouse
             const point = last.current;
             if (point) {
