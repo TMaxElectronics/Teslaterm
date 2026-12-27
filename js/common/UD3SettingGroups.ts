@@ -86,7 +86,7 @@ export const UD3_SETTING_SECTIONS: SettingSection[] = [
         description: 'Timing between pulses and the input for an external interrupter.',
         icon: 'lightning-charge',
         id: 'interrupter',
-        names: ['offtime', 'minDutyOffset', 'ena_ext_int'],
+        names: ['offtime', 'minDutyOffset', 'min_music_pw', 'ena_ext_int'],
         title: 'Interrupter',
     },
     {
@@ -349,10 +349,19 @@ export const UD3_SETTING_LABELS: {[name: string]: SettingInfo} = {
         unit: 'µs',
     },
     minDutyOffset: {
-        hint: 'Shortest ontime of a note, in percent of the max ontime. High notes are not played with shorter ' +
-            'pulses than this.',
+        hint: 'Shortest ontime a note starts out with, in percent of the max ontime. The duty limit and the duty ' +
+            'compressor can still make the pulses shorter than this while several notes play. Newer UD3 firmware ' +
+            'also has "Min note pulse" (in µs), which holds then too.',
         label: 'Min note ontime',
         unit: '%',
+    },
+    // Only firmware with the shortest music pulse lists it
+    min_music_pw: {
+        hint: 'Shortest pulse a sounding note may have (MIDI, VMS, SID). High notes get very short pulses and can ' +
+            'drop out, especially while a low note plays; this keeps them audible. The duty limit and the max ' +
+            'ontime still win. 0 = off.',
+        label: 'Min note pulse',
+        unit: 'µs',
     },
     ena_ext_int: {
         choices: [{label: 'Off', value: 0}, {label: 'On', value: 1}, {label: 'On, inverted', value: 2}],
