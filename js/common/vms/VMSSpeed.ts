@@ -450,8 +450,6 @@ function isRising(kind: SpeedKind, param: number) {
     }
 }
 
-const FOUR_TAU = 'about 2 % left: 4 time constants';
-
 /** How the speed of a block is shown, or undefined where only the stored numbers make sense (speedKind) */
 export function speedView(target: AffectedValue, modulation: Modulation, periodMS: number,
                           targetFactor?: ConstantOrValue): SpeedView | undefined {
@@ -464,15 +462,11 @@ export function speedView(target: AffectedValue, modulation: Modulation, periodM
     const unit = unitOf(target);
     const targetRaw = constantOf(targetFactor) === undefined ? undefined :
         wireConstant(constantOf(targetFactor), UNITY);
-    const every = `${periodMS} ms`;
     switch (kind) {
         case 'sineHz': {
             const runs = sineSwingRuns(param);
             return {
-                help: `How often the value swings up and down per second. The UD3 updates it every ${every}, ` +
-                    `${runs} times per swing; at most ${roundSpeed(1000 / (4 * MIN_PERIOD_MS))} Hz (4 updates per ` +
-                    `swing at ${MIN_PERIOD_MS} ms). Teslaterm picks the step per update (${param} now) and keeps the ` +
-                    'period if it can.',
+                help: 'How often the value swings up and down per second.',
                 kind,
                 label: 'Frequency',
                 roughNote: runs < 10 ? `Only ${runs} updates per swing: it moves in coarse steps.` : undefined,
@@ -487,9 +481,7 @@ export function speedView(target: AffectedValue, modulation: Modulation, periodM
                 detail: unit === 'percent' ? `From 100 % it reaches ${to > 0 ? `the target ${percentText(to)}` : '0'} ` +
                     `after ${msText(runs * periodMS)}${to > 0 ? '' : ' (the UD3 sets it to 0 below 0.5 %)'}.` :
                     undefined,
-                help: `How fast it falls: in this time the value drops to about 2 % of where it started (${FOUR_TAU}). ` +
-                    `It falls quickly at first, then slower, and stops at its target. Stored as ×${param / 1000} every ` +
-                    `${every}.`,
+                help: 'How fast it falls: in this time it drops to about 2 % of its start value.',
                 kind,
                 label: 'Time to 0',
                 rising: false,
@@ -504,9 +496,7 @@ export function speedView(target: AffectedValue, modulation: Modulation, periodM
                 detail: unit === 'percent' ? `From 0 it reaches ${targetRaw !== undefined ? 'the target ' : ''}` +
                     `${percentText(to)} after ${msText(runs * periodMS)} (the UD3 jumps to the target once less ` +
                     'than 1 % is left).' : undefined,
-                help: 'How fast it gets to the target: in this time about 2 % of the way is left (4 time ' +
-                    'constants). Fast at first, slowing down near the target. Stored as: the remaining difference ' +
-                    `×${param / 1000} every ${every}.`,
+                help: 'How fast it gets to the target: in this time about 2 % of the way is left.',
                 kind,
                 label: 'Time to the target',
                 unit: 'ms',
@@ -518,9 +508,7 @@ export function speedView(target: AffectedValue, modulation: Modulation, periodM
             return {
                 detail: to !== undefined ? `To the target ${percentText(to)}: ${msText(expRiseRuns(param, 0, to) *
                     periodMS)}.` : undefined,
-                help: 'How fast it rises: the time from 0 to 100 %. The UD3 starts a rising exponential at 0.1 % at the ' +
-                    `least, then multiplies it by ×${param / 1000} every ${every}: slow at first, then faster. It stops ` +
-                    'at its target.',
+                help: 'How fast it rises: the time from 0 to 100 %.',
                 kind,
                 label: 'Time from 0 to 100 %',
                 rising: true,
@@ -536,9 +524,8 @@ export function speedView(target: AffectedValue, modulation: Modulation, periodM
                 detail: unit !== 'hz' ? undefined : up ? 'From below 100 Hz the UD3 starts the curve at 100 Hz.' :
                     'Once it is below 500 Hz the UD3 jumps straight to the target (a target below 500 Hz is reached ' +
                     'early).',
-                help: (octave ? `The time for one octave ${up ? 'up' : 'down'} (the frequency ${up ? 'doubles' :
-                    'halves'}).` : `The time in which the value ${up ? 'doubles' : 'halves'}.`) +
-                    ` Stored as ×${param / 1000} every ${every}.`,
+                help: octave ? `The time for one octave ${up ? 'up' : 'down'}.` :
+                    `The time in which the value ${up ? 'doubles' : 'halves'}.`,
                 kind,
                 label: octave ? `Time per octave ${up ? 'up' : 'down'}` : `Time to ${up ? 'double' : 'halve'}`,
                 rising: up,
@@ -550,9 +537,7 @@ export function speedView(target: AffectedValue, modulation: Modulation, periodM
             const rising = param > 0;
             const what = unit === 'factor' ? '×1' : '100 %';
             return {
-                help: `How fast it changes at an even speed: the time for ${what} of change (${rising ? 'up' :
-                    'down'}). Stored as ${rising ? '+' : '-'}${unit === 'factor' ? `×${Math.abs(param) / UNITY}` :
-                    percentText(Math.abs(param))} every ${every}.`,
+                help: `How fast it changes at an even speed: the time for ${what} of change.`,
                 kind,
                 label: unit === 'factor' ? 'Time for ×1 of change' : rising ? 'Time from 0 to 100 %' :
                     'Time from 100 % to 0',
@@ -563,8 +548,7 @@ export function speedView(target: AffectedValue, modulation: Modulation, periodM
         }
         case 'linearHzPerS':
             return {
-                help: `How fast the frequency changes, in Hz per second (negative: falling). Stored as ` +
-                    `${param > 0 ? '+' : ''}${param / 10} Hz every ${every}.`,
+                help: 'How fast the frequency changes, in Hz per second (negative: falling).',
                 kind,
                 label: 'Change per second',
                 rising: param > 0,

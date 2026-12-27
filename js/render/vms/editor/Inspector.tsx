@@ -252,8 +252,7 @@ function ValueField(props: {label: string, help: string, value: ConstantOrValue,
                 </optgroup>
             </select>
             {kind === 'helper' && <span className={'tt-seg tt-vi-mode'} role={'group'} aria-label={'How it is used'}>
-                <Hint hint={'The helper value is used exactly as it is: a helper value of 1.5 gives ' +
-                    helperExample + ' here.' + helperScaleNote}>
+                <Hint hint={'The helper value is used exactly as it is: 1.5 gives ' + helperExample + ' here.'}>
                     <button type={'button'} disabled={props.readOnly} aria-pressed={direct}
                         className={'tt-seg-btn' + (direct ? ' tt-seg-btn-on' : '')}
                         onClick={() => setMode(false)}>As it is</button>
@@ -265,10 +264,7 @@ function ValueField(props: {label: string, help: string, value: ConstantOrValue,
                 </Hint>
             </span>}
             {direct ? <div className={'tt-note'}>{directNote}</div> : <>
-                <Hint hint={`What ${variableLabel(value.value)} gives here at its two ends, in ${info.unit ?
-                    `this value's unit (${info.unit})` : 'this value\'s unit'}. In between it changes in a straight ` +
-                    'line. Teslaterm stores the range in the UD3\'s whole-number format and picks its resolution ' +
-                    'automatically.'}>
+                <Hint hint={`What ${variableLabel(value.value)} gives here at its two ends.`}>
                     <span className={'tt-vi-range'}>
                         <span className={'tt-vi-range-pair'}>
                             <span className={'tt-vi-range-end'}>{input[0]} →</span>
@@ -282,11 +278,7 @@ function ValueField(props: {label: string, help: string, value: ConstantOrValue,
                         </span>
                     </span>
                 </Hint>
-                {factor > 1 && <Hint hint={'The UD3 stores a range as whole numbers from -2048 to 2047 times ' +
-                    `1, 1000 or 10000. This one uses ×${factor.toLocaleString('en')}, so it moves in steps of ` +
-                    `${stepText}. UD3 firmware without range scales (older than ` +
-                    'December 2026) only gets the first 2047 units of it: Teslaterm tells you when it sends such a ' +
-                    'range to a coil.'}>
+                {factor > 1 && <Hint hint={'Older UD3 firmware gets only the first 2047 steps of this range.'}>
                     <div className={'tt-note'}>
                         Steps of {stepText} (needs a current UD3 firmware)
                     </div>
@@ -301,8 +293,7 @@ function ValueField(props: {label: string, help: string, value: ConstantOrValue,
     return <div className={'tt-vi-field'}>
         <div className={'tt-vi-field-head'}>
             <Hint hint={props.help}><span className={'tt-field-label'}>{props.label}</span></Hint>
-            <Hint hint={'Instead of a fixed number: a helper value (set by another block), a MIDI controller or a ' +
-                'value of the note'}>
+            <Hint hint={'Take the value from a helper value, a MIDI controller or the note.'}>
                 <label className={'tt-vi-variable'}>
                     <input
                         type={'checkbox'}
@@ -397,8 +388,7 @@ function SpeedField(props: {block: Block, view: SpeedView, update: (patch: Parti
     return <div className={'tt-vi-field'}>
         <div className={'tt-vi-field-head'}>
             <Hint hint={view.help}><span className={'tt-field-label'}>{view.label}</span></Hint>
-            <Hint hint={'Instead of a fixed speed: a helper value, a MIDI controller or a value of the note. The ' +
-                'speed is then set as the stored number (factor or step per period).'}>
+            <Hint hint={'Take the speed from a helper value, a MIDI controller or the note.'}>
                 <label className={'tt-vi-variable'}>
                     <input type={'checkbox'} className={'form-check-input'} checked={false} disabled={props.readOnly}
                         onChange={toVariable}/> take from a variable
@@ -498,8 +488,7 @@ function ModulationFields(props: {block: Block, update: (patch: Partial<Block>) 
                     readOnly={props.readOnly} onChange={(offset) => set({...m, offset})}/>
                 <ValueField
                     label={'Speed (steps per period)'}
-                    help={'One full swing takes about 510 steps (rounded up to whole periods). Resulting rate: ' +
-                        sineFrequencyText(m, block.periodMS)}
+                    help={`Resulting rate: ${sineFrequencyText(m, block.periodMS)}.`}
                     value={m.timeIncrement}
                     info={{...UNITLESS, decimals: 0, unit: ''}}
                     scale={getConstantScale(AmbiguousValue.param3, m.type)}
@@ -609,8 +598,7 @@ export function Inspector(props: InspectorProps) {
             </select>
             <div className={'tt-note'}>{MODULATION_INFO[block.modulation.type].help}</div>
             {delay && <div className={'tt-vi-field'}>
-                <Hint hint={'How long the block waits before it starts its next blocks, in whole milliseconds. ' +
-                    'Releasing the key during the wait starts its off block instead.'}>
+                <Hint hint={'How long the block waits before it starts its next blocks.'}>
                     <span className={'tt-field-label'}>Waits</span>
                 </Hint>
                 <NumberField label={'Waits'} value={block.periodMS} unit={'ms'} step={1} min={1}
@@ -656,9 +644,7 @@ export function Inspector(props: InspectorProps) {
                     onChange={(targetFactor) => update({targetFactor})}
                 />}
                 <ModulationFields block={block} update={update} readOnly={props.readOnly} raw={rawSpeed}/>
-                {instantJump ? <Hint hint={'A Jump sets its value the moment it starts and then starts its ' +
-                    'next blocks, so it has no period. To wait first, put a Delay block in front of it. (As a ' +
-                    'sustain block a Jump sets its value again every period.)'}>
+                {instantJump ? <Hint hint={'A Jump sets its value at once, so it has no period.'}>
                     <div className={'tt-note'}>A jump happens at once. Use a Delay block to wait.</div>
                 </Hint> : <details className={'tt-vi-more'}>
                     <summary>
@@ -667,11 +653,8 @@ export function Inspector(props: InspectorProps) {
                     </summary>
                     <div className={'tt-vi-field'}>
                         <Hint hint={block.modulation.type === ModulationType.step ?
-                            'How often the sustain Jump sets its value again while the key is held. Matters when ' +
-                            'the value comes from a variable, e.g. a MIDI controller: that is how often it follows ' +
-                            'it. It also notices the key release only then, so keep it short (5 ms is usual).' :
-                            'How often the block updates the value. Rarely needs changing: the speed is usually ' +
-                            'set with the values above.'}>
+                            'How often the sustain Jump sets its value again while the key is held.' :
+                            'How often the block updates the value.'}>
                             <span className={'tt-field-label'}>Period</span>
                         </Hint>
                         <NumberField label={'Period'} value={block.periodMS} unit={'ms'} step={1}
@@ -682,9 +665,7 @@ export function Inspector(props: InspectorProps) {
                     {hasSpeed(block) && <label className={'tt-check-row'}>
                         <input type={'checkbox'} className={'form-check-input'} checked={rawSpeed}
                             onChange={() => setRawSpeed(!rawSpeed)}/>
-                        <Hint hint={'Shows the speed as the numbers the UD3 stores (factor or step per period) ' +
-                            'instead of a frequency or a time. Changing the period then keeps those numbers, so the ' +
-                            'block gets faster or slower. Applies to all blocks.'}>
+                        <Hint hint={'Shows the speed as the numbers the UD3 stores, for all blocks.'}>
                             <span>Show the stored numbers</span>
                         </Hint>
                     </label>}
@@ -694,17 +675,13 @@ export function Inspector(props: InspectorProps) {
                 <input type={'checkbox'} className={'form-check-input'} checked={!!block.persistent && role !== 'inverted'}
                     disabled={role === 'inverted'}
                     onChange={() => update(setSustain(block, !block.persistent))}/>
-                <Hint hint={role === 'inverted' ?
-                    'Release blocks cannot sustain: the key is already released, so nothing would end them.' :
-                    'Sustain: the block keeps running after reaching its target, until the key is released. ' +
-                    'So it has no next blocks (they would never start). Without a sustain block at the end, a note ' +
-                    'whose blocks have all finished can get stuck.'}>
+                <Hint hint={role === 'inverted' ? 'Release blocks cannot sustain: nothing would end them.' :
+                    'The block keeps running after reaching its target, until the key is released.'}>
                     <span>Sustain: hold until the key is released</span>
                 </Hint>
             </label>}
             <div className={'tt-vi-actions'}>
-                <Hint hint={'An exact copy of this block, with the same next and off blocks (Ctrl+D). Nothing leads ' +
-                    'to the copy yet.'}>
+                <Hint hint={'An exact copy of this block (Ctrl+D).'}>
                     <button type={'button'} className={'btn btn-outline-secondary btn-sm'}
                         onClick={() => props.duplicate([block.uid])}><Icon name={'copy'}/> Duplicate</button>
                 </Hint>

@@ -349,8 +349,8 @@ export function PreviewBar(props: PreviewBarProps) {
                 ><Icon name={'hand-index'}/> Hold to play</button>
             </Hint> :
             <Hint hint={running ? 'Stop: the notes go through their release blocks' :
-                decaying ? 'The release is still playing. Click to cut it.' :
-                    'Play on the PC with the UD3 firmware code. The coils stay silent.'}>
+                    decaying ? 'The release is still playing; click to cut it.' :
+                        'Play on the PC with the UD3 firmware code; the coils stay silent.'}>
                 <button
                     type={'button'}
                     className={'btn btn-sm ' + (running || decaying ? 'btn-outline-secondary' : 'btn-primary')}

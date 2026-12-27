@@ -59,8 +59,7 @@ const TARGETS: {[value: number]: UnitInfo} = {
     [KnownValue.frequency]: {
         decimals: 3,
         fromDisplay: (d) => d,
-        help: 'Pitch as a factor of the note: ×1 = the note, ×2 = one octave up, ×0.5 = one octave down, ×1.0595 = ' +
-            'one semitone up. Pitch bend is added. The UD3 plays at most 10 kHz.',
+        help: 'Pitch as a factor of the note (×2 = one octave up).',
         name: 'Frequency',
         toDisplay: (m) => m,
         unit: '×',
@@ -69,8 +68,7 @@ const TARGETS: {[value: number]: UnitInfo} = {
         decimals: 0,
         // Entered values (also the ends of a variable's range) stay within 1 to 20000 Hz (user 2026-12-27)
         fromDisplay: (d) => Math.min(MAX_ABSOLUTE_HZ, Math.max(MIN_ABSOLUTE_HZ, d)) / 1e5,
-        help: 'A fixed frequency instead of the note\'s (e.g. for drums), 1 to 20000 Hz. The UD3 firmware so far ' +
-            'plays at most 10 kHz: it plays higher values at 10 kHz.',
+        help: 'A fixed frequency instead of the note\'s, e.g. for drums.',
         name: 'Frequency (absolute)',
         toDisplay: (m) => m * 1e5,
         unit: 'Hz',
@@ -87,8 +85,7 @@ const TARGETS: {[value: number]: UnitInfo} = {
         decimals: 0,
         // The UD3 drops the decimals (count / 1,000,000)
         fromDisplay: (d) => Math.max(0, Math.round(d)),
-        help: 'Adds one extra pulse after every Nth note pulse: 1 = after every pulse, 2 = after every second one ' +
-            '(a sub-octave), 0 = off. Whole numbers only.',
+        help: 'Adds an extra pulse after every Nth note pulse (0 = off).',
         name: 'HyperVoice count',
         toDisplay: (m) => Math.floor(m + 1e-9),
         unit: '',
@@ -97,13 +94,7 @@ const TARGETS: {[value: number]: UnitInfo} = {
         decimals: 0,
         // The UD3 drops the decimals (length / 1,000,000), but a length between 0 and 1 counts as 1; at most 2147
         fromDisplay: (d) => Math.max(0, Math.min(MAX_BURST_LENGTH, Math.round(d))),
-        help: 'Plays only this many pulses, then the note stays quiet (it is still held, its other blocks keep ' +
-            'running). Setting it again starts a new burst, also in the middle of one: a Delay of 500 ms and a Jump ' +
-            'on the burst length in a loop give a burst every 500 ms (template "5 pulses every beat"). 1 to 2147 ' +
-            'pulses; 0 = no burst, the note plays continuously (as without this block). Set it before the volume, ' +
-            'like noise. For a single click use a note range with a fixed ' +
-            'frequency: the pulse length follows the pitch, so the click would be stronger on low notes. Needs a ' +
-            'current UD3 firmware; older ones play the note continuously.',
+        help: 'Plays only this many pulses, then the note stays quiet (0 = no burst).',
         name: 'Burst length',
         toDisplay: (m) => m > 0 && m < 1 ? 1 : Math.min(MAX_BURST_LENGTH, Math.floor(m + 1e-9)),
         unit: 'pulses',
@@ -111,8 +102,7 @@ const TARGETS: {[value: number]: UnitInfo} = {
     [KnownValue.HyperVoice_Phase]: {
         decimals: 0,
         fromDisplay: (d) => d / PHASE_SCALE,
-        help: 'Where the extra HyperVoice pulse sits between two note pulses: 0° right after the note pulse, 180° ' +
-            'halfway (with count 1 this sounds one octave higher)',
+        help: 'Where the extra HyperVoice pulse sits between two note pulses.',
         name: 'HyperVoice phase',
         toDisplay: (m) => m * PHASE_SCALE,
         unit: '°',
@@ -123,7 +113,7 @@ for (const [i, value] of [KnownValue.circ1, KnownValue.circ2, KnownValue.circ3, 
     TARGETS[value] = {
         decimals: 3,
         fromDisplay: (d) => d,
-        help: 'Free value that blocks can use to pass a value to other blocks. Not heard by itself.',
+        help: 'Free value that blocks use to pass a value to other blocks.',
         name: `Helper value ${i + 1}`,
         toDisplay: (m) => m,
         unit: '',
@@ -246,14 +236,12 @@ export function blockValueText(modulation: Modulation, targetFactor: ConstantOrV
 
 export const MODULATION_INFO: {[type in ModulationType]: {name: string, icon: string, help: string}} = {
     [ModulationType.exp]: {
-        help: 'Changes the value by the same ratio every period until it reaches the target: rising starts slowly ' +
-            '(from at least 0.1 %) and speeds up, falling starts fast and slows down',
+        help: 'Changes the value by the same ratio every period until it reaches the target.',
         icon: 'graph-up-arrow',
         name: 'Exponential',
     },
     [ModulationType.exp_inverse]: {
-        help: 'Rises towards the target: fast at first, slowing down as it gets close. For falling values use ' +
-            'Exponential.',
+        help: 'Rises towards the target, fast at first and slowing down near it.',
         icon: 'graph-down-arrow',
         name: 'Exponential (towards target)',
     },
@@ -263,20 +251,17 @@ export const MODULATION_INFO: {[type in ModulationType]: {name: string, icon: st
         name: 'Linear',
     },
     [ModulationType.sine]: {
-        help: 'Oscillates around an offset (e.g. vibrato or tremolo). Never reaches a target, so it runs until the key ' +
-            'is released',
+        help: 'Oscillates around an offset, e.g. for vibrato or tremolo.',
         icon: 'activity',
         name: 'Sine',
     },
     [ModulationType.step]: {
-        help: 'Jumps to the target at once. As a sustain block it sets the value again every period (for a value ' +
-            'from a variable, e.g. a MIDI controller). To wait before a jump, put a Delay in front of it.',
+        help: 'Jumps to the target at once.',
         icon: 'arrow-bar-right',
         name: 'Jump',
     },
     [ModulationType.delay]: {
-        help: 'Waits, then starts the next blocks. Changes nothing itself. Releasing the key during the wait starts ' +
-            'its off block, like any other block.',
+        help: 'Waits, then starts the next blocks.',
         icon: 'hourglass-split',
         name: 'Delay',
     },

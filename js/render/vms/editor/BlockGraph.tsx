@@ -564,8 +564,7 @@ export function BlockGraph(props: BlockGraphProps) {
             {!props.readOnly && <button
                 type={'button'}
                 className={'tt-chip-btn'}
-                title={'Arrange the blocks automatically: each path in its own row from left to right, the release ' +
-                    'blocks below'}
+                title={'Arrange the blocks automatically.'}
                 onClick={() => {
                     props.arrange();
                     window.setTimeout(fit, 0);

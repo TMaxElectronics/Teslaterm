@@ -461,8 +461,7 @@ export function VmsEditorScreen(props: VmsEditorScreenProps) {
                 disabledHint: readOnly ? readOnlyHint : 'Nothing is selected. Right-click a block (or click it, or ' +
                     'drag a box around several) to choose what to delete.',
                 hint: sel?.kind === 'connection' ? 'Removes the selected connection; the blocks stay' :
-                    `Removes the selected ${what} and ${ids.length > 1 ? 'their' : 'its'} connections. Ctrl+Z ` +
-                    'brings it back.',
+                    `Removes the selected ${what} and ${ids.length > 1 ? 'their' : 'its'} connections`,
                 icon: 'trash',
                 label: `Delete ${what}`,
                 onSelect: () => deleteSelection(sel),
@@ -479,8 +478,9 @@ export function VmsEditorScreen(props: VmsEditorScreenProps) {
                 disabled: readOnly || !freeNotes,
                 disabledHint: readOnly ? readOnlyHint : 'Every note already has a range. To make room, split a ' +
                     'range ("Split range") or make one smaller.',
-                hint: freeNotes ? `A new range for the notes no range plays yet (${noteName(freeNotes[0])}–` +
-                    `${noteName(freeNotes[1])}), with a plain on/off sound to start from` : undefined,
+                hint: freeNotes ?
+                    `A new range for the unused notes ${noteName(freeNotes[0])}–${noteName(freeNotes[1])}` :
+                    undefined,
                 icon: 'plus-lg',
                 label: 'Add range',
                 onSelect: addFreeRange,
@@ -489,8 +489,7 @@ export function VmsEditorScreen(props: VmsEditorScreenProps) {
                 danger: true,
                 disabled: readOnly || target === undefined,
                 disabledHint: readOnly ? readOnlyHint : 'There is no range to delete',
-                hint: target !== undefined ? `Removes range ${target + 1} and its blocks. Ctrl+Z brings it back.` :
-                    undefined,
+                hint: target !== undefined ? `Removes range ${target + 1} and its blocks` : undefined,
                 icon: 'trash',
                 label: target !== undefined ? `Delete range ${target + 1}` : 'Delete range',
                 onSelect: () => target !== undefined && deleteRange(target),
@@ -517,8 +516,7 @@ export function VmsEditorScreen(props: VmsEditorScreenProps) {
         </Modal>
         <div className={'tt-vms-bar'}>
             <Icon name={'sliders2-vertical'} className={'tt-vms-logo'}/>
-            <Hint placement={'bottom'} hint={(session?.path ? `File: ${session.path}. ` : 'Not saved to a file. ') +
-                'These are Teslaterm\'s presets for this session; the coils get changes when you leave the editor.'}>
+            <Hint placement={'bottom'} hint={session?.path ? `File: ${session.path}` : 'Not saved to a file yet'}>
                 <span className={'tt-panel-title tt-vms-title'}>
                     VMS presets · {fileName}{unsaved && <span className={'tt-vms-ro'}> · unsaved changes</span>}
                 </span>
@@ -533,8 +531,7 @@ export function VmsEditorScreen(props: VmsEditorScreenProps) {
                 <button type={'button'} className={'tt-small-btn'} aria-label={'Redo'} disabled={redoStack.length === 0}
                     onClick={redo}><Icon name={'arrow-clockwise'}/></button>
             </Hint>
-            <Hint hint={'Open presets: a .tcf file, or an older .vms.json or legacy .mcf file. You can also drop it on ' +
-                'this window. They replace the current presets until Teslaterm is restarted.'} placement={'bottom'}>
+            <Hint hint={'Open presets from a .tcf, .vms.json or .mcf file.'} placement={'bottom'}>
                 <button type={'button'} className={'btn btn-outline-secondary btn-sm'} onClick={async () => {
                     if (await confirmReplace()) {
                         processIPC.send(IPC_CONSTANTS_TO_MAIN.vms.open, undefined);
@@ -542,7 +539,7 @@ export function VmsEditorScreen(props: VmsEditorScreenProps) {
                 }}><Icon name={'folder2-open'}/> Open…</button>
             </Hint>
             <Hint hint={session?.canSave ? `Save to ${session.path} (Ctrl+S)` :
-                'Only presets opened from a .tcf file can be saved directly. Use "Save as".'} placement={'bottom'}>
+                'Only presets opened from a .tcf file can be saved; use "Save as".'} placement={'bottom'}>
                 <button type={'button'} className={'btn btn-outline-secondary btn-sm'} disabled={!session?.canSave}
                     onClick={() => save(false)}><Icon name={'save'}/> Save</button>
             </Hint>
@@ -550,8 +547,8 @@ export function VmsEditorScreen(props: VmsEditorScreenProps) {
                 <button type={'button'} className={'btn btn-outline-secondary btn-sm'}
                     onClick={() => save(true)}><Icon name={'download'}/> Save as…</button>
             </Hint>
-            <Hint hint={props.canSend ? 'Back to the main screen. Changed presets are sent to the connected coils ' +
-                '(armed coils get them later).' : 'Back to the main screen'} placement={'bottom'}>
+            <Hint hint={props.canSend ? 'Back to the main screen; changed presets go to the connected coils.' :
+                'Back to the main screen'} placement={'bottom'}>
                 <button type={'button'} className={'btn btn-primary btn-sm'} onClick={props.exit}>
                     <Icon name={'arrow-left'}/> Back to Teslaterm
                 </button>
@@ -613,9 +610,7 @@ export function VmsEditorScreen(props: VmsEditorScreenProps) {
                         onFocus={() => gestureStart.current = programs}
                         onBlur={() => gestureStart.current && pushUndo(gestureStart.current)}
                     />
-                    <Hint hint={'A drum map: every range is a drum (General MIDI, MIDI channel 10). The ranges then ' +
-                        'show drum names instead of note numbers, and "Set all to preset" gives channel 10 this ' +
-                        'preset. Stored with the presets, also on the coil.'} placement={'bottom'}>
+                    <Hint hint={'Every range is a drum on MIDI channel 10 and shows drum names.'} placement={'bottom'}>
                         <label className={'tt-check-label tt-vms-drum-check'}>
                             <input type={'checkbox'} className={'form-check-input'}
                                 disabled={readOnly || program.maps.length === 0} checked={isDrumProgram(program)}

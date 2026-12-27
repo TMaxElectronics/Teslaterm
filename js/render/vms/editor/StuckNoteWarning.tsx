@@ -84,8 +84,7 @@ export function StuckNoteWarning(props: {engine?: PreviewEngine, programs: Progr
                 held, end with a sustain block.
             </div>
         </div>
-        <Hint hint={'Close this warning. It comes back for this program after you change the presets or start the ' +
-            'preview again.'} placement={'top'}>
+        <Hint hint={'Close this warning until the presets change or the preview starts again.'} placement={'top'}>
             <button type={'button'} className={'btn btn-sm btn-link tt-vstuck-close'} aria-label={'Close warning'}
                 onClick={() => setShown(undefined)}>
                 <Icon name={'x-lg'}/>

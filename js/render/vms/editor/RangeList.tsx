@@ -23,11 +23,7 @@ const FLAGS: Array<{key: keyof MapOptions, label: string, hint: string}> = [
     {hint: 'MIDI volume (CC7) and velocity change the volume', key: 'enableVolume', label: 'Volume'},
     {hint: 'The damper pedal lowers the volume (to 60 %)', key: 'enableDamper', label: 'Damper'},
     {
-        hint: 'Portamento: each new note glides from the pitch of the previous note on the same MIDI channel to its ' +
-            'own. MIDI CC 5 (portamento time) sets how long: 0 = no glide, 127 = the coil\'s max glide time (300 ms ' +
-            'unless changed in the UD3 settings, "Max glide time"). The first note on a ' +
-            'channel doesn\'t glide. The UD3 adds its own glide, unless a block of this range changes "Portamento ' +
-            '(glide)": then that block does the glide. Needs a UD3 firmware with portamento; older ones ignore it.',
+        hint: 'Each new note glides from the previous note\'s pitch (time set by MIDI CC 5).',
         key: 'enablePortamento',
         label: 'Glide',
     },
@@ -61,8 +57,7 @@ const OTHER_NOTES = Array.from({length: 128}, (_, note) => note).filter((note) =
  * Typing jumps to a drum by its number (the dropdown's own search by the start of the name)
  */
 function DrumInput(props: {value: number, label: string, onChange: (v: number) => any}) {
-    return <Hint hint={`${props.label}: General MIDI drum (channel 10) and its note number. Type the number to jump ` +
-        'to it. Other notes are listed below the drums.'}>
+    return <Hint hint={`${props.label}: General MIDI drum and its note number`}>
         <select className={'form-select form-select-sm tt-vrl-drum'} aria-label={props.label} value={props.value}
             onChange={(ev) => props.onChange(Number(ev.target.value))}>
             <optgroup label={'General MIDI drums'}>
@@ -94,7 +89,7 @@ function FrequencyCell(props: {options: MapOptions, update: (patch: Partial<MapO
             </select>
         </Hint>
         {freq.type === 'offset' && mode === 'offset' && <Hint hint={'Shifts every note by this many semitones (12 = ' +
-            'one octave up). The shifted note must stay within the MIDI notes 1–123, else it is silent.'}>
+            'one octave up).'}>
             <span><NumberField label={'Semitones'} value={freq.midiNotes} unit={'st'}
                 onCommit={(v) => props.update({noteFrequency: {midiNotes: Math.round(v), type: 'offset'}})}/></span>
         </Hint>}
@@ -150,8 +145,7 @@ export function RangeList(props: RangeListProps) {
                 <span>From</span>
                 <span>To</span>
                 <span>Frequency</span>
-                <Hint hint={'Volume of notes in this range: 100 % = full. Multiplied by MIDI volume and velocity (if ' +
-                    'Volume is ticked) and by the pan (if Stereo is ticked).'}>
+                <Hint hint={'Volume of the notes in this range (100 % = full).'}>
                     <span>Volume</span>
                 </Hint>
                 <span>Options</span>
