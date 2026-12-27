@@ -184,6 +184,8 @@ function distroArgs(distro: string) {
 }
 
 const simulators = new Map<CoilID, SimulatorProcess>();
+// Counts up when all simulators are stopped: a coil that was still waiting for the build then starts none any more
+let stops = 0;
 
 /** Folder for the settings files Teslaterm writes for simulators */
 function simulatorFolder() {
@@ -255,14 +257,22 @@ export async function ensureSimulator(
     let simulator = simulators.get(coil);
     if (!simulator || !simulator.running || simulator.key !== key) {
         simulator?.stop();
+        const stopsBefore = stops;
         if (!options.ownProgram) {
             // First use: build it. Several coils connecting at once wait for the same build
             // (said again with every step: the first one can come before the coil's screen is there)
-            const built = await ensureAutoSimulator((progress) => ipcs.coilMisc(coil).openToast(
-                'Simulated Coil',
-                `Getting the UD3 simulator ready (only the first time): ${progress}`,
-                ToastSeverity.info, 'sim-build',
-            ));
+            const built = await ensureAutoSimulator((progress) => {
+                if (stops === stopsBefore) {
+                    ipcs.coilMisc(coil).openToast(
+                        'Simulated Coil',
+                        `Getting the UD3 simulator ready (only the first time): ${progress}`,
+                        ToastSeverity.info, 'sim-build',
+                    );
+                }
+            });
+            if (stops !== stopsBefore) {
+                throw new Error('The coils were closed while the simulator was made ready.');
+            }
             if (built) {
                 ipcs.coilMisc(coil).openToast(
                     'Simulated Coil', 'The UD3 simulator is ready, connecting…', ToastSeverity.info, 'sim-build',
@@ -282,6 +292,7 @@ export async function ensureSimulator(
 
 /** wait: Teslaterm quits */
 export function stopAllSimulators(wait = false) {
+    ++stops;
     simulators.forEach((simulator) => simulator.stop(wait));
     simulators.clear();
 }

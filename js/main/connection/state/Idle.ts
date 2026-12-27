@@ -7,7 +7,7 @@ import {
     UDPConnectionOptions,
 } from "../../../common/SingleConnectionOptions";
 import {ipcs} from "../../ipc/IPCProvider";
-import {setConnectionState} from "../connection";
+import {getConnectionState, setConnectionState} from "../connection";
 import {clearFibernetLink} from "../FibernetLink";
 import {resetAlarms} from "../telemetry/Alarms";
 import {createPlainSerialConnection} from "../types/PlainSerialConnection";
@@ -20,16 +20,27 @@ import {IConnectionState} from "./IConnectionState";
 
 export class Idle implements IConnectionState {
     private readonly options: UD3ConnectionOptions;
+    // Setting up the connection can take minutes (the first simulated coil downloads or builds the simulator)
+    private preparing = false;
 
     constructor(args: UD3ConnectionOptions) {
         this.options = args;
     }
 
     public async connect(id: CoilID) {
-        setConnectionState(id, this);
-        const connection = await this.createConnection(id);
-        if (connection) {
-            setConnectionState(id, new Connecting(connection, this, this));
+        if (this.preparing) {
+            return;
+        }
+        this.preparing = true;
+        try {
+            setConnectionState(id, this);
+            const connection = await this.createConnection(id);
+            // Not if the coils were closed meanwhile (the number may belong to another coil by now)
+            if (connection && getConnectionState(id) === this) {
+                setConnectionState(id, new Connecting(connection, this, this));
+            }
+        } finally {
+            this.preparing = false;
         }
     }
 
@@ -57,6 +68,9 @@ export class Idle implements IConnectionState {
         try {
             return await createUD3Connection(coil, this.options);
         } catch (e) {
+            if (getConnectionState(coil) !== this) {
+                return undefined;
+            }
             ipcs.connectionUI.sendConnectionError(coil, e instanceof Error ? e.message : String(e));
             return undefined;
         }
