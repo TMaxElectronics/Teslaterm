@@ -165,6 +165,16 @@ class PreviewRouter implements PreviewHooks {
         return false;
     }
 
+    /**
+     * The SID output was flushed (pause, stop, seek, a new song): the twin has frames for up to half a second ahead,
+     * which it must not play any more
+     */
+    public routeSidFlush(coil: CoilID) {
+        if (this.twins.has(coil)) {
+            this.send({coil, type: 'sidFlush'});
+        }
+    }
+
     /** The coil's stereo position changed (Settings tab): its twin moves in the PC's stereo output */
     public stereoChanged(coil: CoilID) {
         this.sendStereo(coil);

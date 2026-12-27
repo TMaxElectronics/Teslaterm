@@ -35,6 +35,8 @@ export type TwinMessage =
     {type: 'vms', coil: CoilID, frames: number[][]} |
     // One SID frame: the 25 SID register bytes and when it plays (wall clock in µs, Date.now() * 1000)
     {type: 'sid', coil: CoilID, registers: number[], time: number} |
+    // SID pause, stop or seek: the frames not played yet are dropped and the SID voices are silent at once
+    {type: 'sidFlush', coil: CoilID} |
     // A MIN_ID_SID payload without frames (SID commands: channel volumes, noise volume, hypervoice)
     {type: 'sidPayload', coil: CoilID, bytes: number[]} |
     // Where the coil stands in the PC's stereo output: its stereo position, 0 (left) .. 127 (right)

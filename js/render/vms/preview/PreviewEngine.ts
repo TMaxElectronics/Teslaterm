@@ -266,6 +266,14 @@ export class PreviewEngine {
         this.node.port.postMessage({delayMs, registers, type: 'sidFrame'});
     }
 
+    /**
+     * SID pause, stop or seek: the frames that wait for their time are dropped and the SID voices are silent at once
+     * (the firmware's own flush command)
+     */
+    public sidFlush() {
+        this.node.port.postMessage({type: 'sidFlush'});
+    }
+
     /** MIN_ID_SYNTH: switches the synth like on a coil (Teslaterm's SynthType values) */
     public synth(command: number) {
         this.node.port.postMessage({command, type: 'synth'});
@@ -327,20 +335,12 @@ export class PreviewEngine {
         return () => this.listeners.delete(listener);
     }
 
-    public async close() {
-        this.node.disconnect();
-        this.volume.disconnect();
-        this.panner?.disconnect();
-        if (this.ownsContext) {
-            await this.context.close();
-        }
-    }
     /**
      * Ends the engine. A node that is only disconnected keeps rendering on the audio thread for as long as the audio
      * context lives (the twins share one context: every stop and start of a preview left one more engine running):
      * the worklet is told to stop, which ends its processor and releases the firmware instance.
      */
-}
+    public async close() {
         const port = this.node.port;
         // From here on only the worklet's answer is of interest; then the port is closed, so the node and the
         // processor can be collected (an open port with a listener keeps them alive)
@@ -353,3 +353,11 @@ export class PreviewEngine {
         this.node.onprocessorerror = null;
         this.onFailure = undefined;
         this.listeners.clear();
+        this.node.disconnect();
+        this.volume.disconnect();
+        this.panner?.disconnect();
+        if (this.ownsContext) {
+            await this.context.close();
+        }
+    }
+}

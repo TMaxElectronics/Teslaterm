@@ -25,6 +25,9 @@ export interface PreviewHooks {
     /** A SID frame for a coil (registers, PC time in µs). Returns false if the real coil must not get it. */
     routeSidFrame(coil: CoilID, registers: ArrayLike<number>, time: number): boolean;
 
+    /** SID pause, stop or seek: the coil's twin drops the frames it hasn't played yet and is silent at once */
+    routeSidFlush(coil: CoilID): void;
+
     /** A SID command payload for a coil (the real coil always gets it too) */
     routeSidPayload(coil: CoilID, payload: ArrayLike<number>): void;
 
@@ -38,6 +41,10 @@ export function getOfflineSimulatedCoils(): CoilID[] {
 
 export function routeSidFrameForPreview(coil: CoilID, registers: ArrayLike<number>, time: number): boolean {
     return hooks ? hooks.routeSidFrame(coil, registers, time) : true;
+}
+
+export function routeSidFlushForPreview(coil: CoilID) {
+    hooks?.routeSidFlush(coil);
 }
 
 export function routeSidPayloadForPreview(coil: CoilID, payload: ArrayLike<number>) {

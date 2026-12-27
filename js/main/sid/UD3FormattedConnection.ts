@@ -2,7 +2,9 @@ import {CoilID} from "../../common/constants";
 import {getOptionalUD3Connection, getUD3Connection} from "../connection/connection";
 import * as microtime from "../microtime";
 import {ISidConnection, SidCommand} from "./ISidConnection";
-import {isCoilInPreview, routeSidFrameForPreview, routeSidPayloadForPreview} from "../preview/PreviewState";
+import {
+    isCoilInPreview, routeSidFlushForPreview, routeSidFrameForPreview, routeSidPayloadForPreview,
+} from "../preview/PreviewState";
 import {getFirstQueuedFrameAfter} from "./sid";
 import {AbsoluteSIDFrame, FRAME_LENGTH, FRAME_UDTIME_LENGTH, SidFrame} from "./sid_api";
 
@@ -43,6 +45,8 @@ export class UD3FormattedConnection implements ISidConnection {
         // start offset is handled in flushAllSID! Note that this offset has to be smaller than the start offset,
         // otherwise the first few frames (the difference) are dropped.
         this.lastQueuedFrameTime = this.lastSentFrameTime = microtime.now() + 10e3;
+        // A coil in preview: its twin on the PC holds the frames it was sent ahead of time
+        routeSidFlushForPreview(this.coil);
         return this.flushCallback();
     }
 

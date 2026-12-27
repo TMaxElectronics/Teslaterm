@@ -194,6 +194,15 @@ class UD3SynthProcessor extends AudioWorkletProcessor {
             this.load(message.wasm);
         } else if (message.type === 'clearTimed') {
             this.timed = [];
+        } else if (message.type === 'sidFlush') {
+            // Frames that wait for their time are from before the pause/seek/stop: they must not play. The order of
+            // the other waiting messages stays
+            this.timed = this.timed.filter((m) => m.type !== 'sidFrame');
+            this.pending = this.pending.filter((m) => m.type !== 'sidFrame');
+            if (this.exports) {
+                // SYNTH_CMD_FLUSH, as a coil gets it: the firmware silences the SID voices
+                this.exports.ud3synth_synth(1);
+            }
         } else if (message.type === 'debugTiming') {
             // Diagnostics: report the audio time at which each note-on is applied
             this.debugTiming = !!message.on;
@@ -301,6 +310,11 @@ class UD3SynthProcessor extends AudioWorkletProcessor {
     }
 
     process(inputs, outputs) {
+        if (this.closed) {
+            // Closed: the audio thread drops this processor
+            return false;
+        }
+        this.lastProcess = currentTime;
         const channels = outputs[0];
         if (!this.exports || channels.length === 0) {
             return true;
@@ -310,11 +324,6 @@ class UD3SynthProcessor extends AudioWorkletProcessor {
         if (this.timed.length > 0 && this.timed[0].time > currentTime + MAX_AHEAD_S) {
             this.flushTimed();
         }
-        if (this.closed) {
-            // Closed: the audio thread drops this processor
-            return false;
-        }
-        this.lastProcess = currentTime;
         // Render up to each timed message, apply it, go on (the engine runs in 1 ms steps, so that is ms-accurate)
         let done = 0;
         while (done < frames) {

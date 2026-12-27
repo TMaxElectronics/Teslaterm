@@ -12,7 +12,7 @@ import {DumpSidSource} from "./sid_dump";
 import {EmulationSidSource} from "./sid_emulated";
 import {sidTimeline} from "./SidPreview";
 import {sidSongLength} from "./SongLengths";
-import {getOfflineSimulatedCoils, routeSidFrameForPreview} from "../preview/PreviewState";
+import {getOfflineSimulatedCoils, routeSidFlushForPreview, routeSidFrameForPreview} from "../preview/PreviewState";
 import {CoilID} from "../../common/constants";
 import {setSongTimeline} from "../midi/midi_file";
 import {clearSidLevels, onSidFrame} from "../media/mixer/ChannelLevels";
@@ -196,6 +196,8 @@ export async function flushAllSID() {
     playStartMicro = nextFrameTime;
     offlineTwinCursors.clear();
     clearSidLevels();
+    // Simulated coils that are offline have no connection that would flush their twin
+    getOfflineSimulatedCoils().forEach(routeSidFlushForPreview);
     await forEachCoilAsync(async (coil) => {
         await getActiveSIDConnection(coil)?.flush();
     });

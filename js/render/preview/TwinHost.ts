@@ -280,6 +280,9 @@ class TwinHost {
                 // from the main process to the audio thread
                 engine.sidFrameAt(message.registers, message.time / 1000 + SID_EXTRA_DELAY_MS);
                 break;
+            case 'sidFlush':
+                engine.sidFlush();
+                break;
             case 'sidPayload':
                 engine.sidPayload(message.bytes);
                 break;
