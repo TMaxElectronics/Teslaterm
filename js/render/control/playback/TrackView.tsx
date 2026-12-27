@@ -117,6 +117,12 @@ export interface NoteLaneProps {
 
 // Opacity of the part of a note the sustain pedal holds after its note-off, relative to the note bar
 const SUSTAIN_ALPHA = 0.35;
+// Height of a note bar in a lane (px): as thin as on a melodic track even if the track has only a few pitches
+const NOTE_MIN_PX = 2;
+const NOTE_MAX_PX = 3;
+// At most this far apart per semitone (px): tracks with few pitches (drums) sit in the middle of the lane, not spread
+// over all of it
+const PITCH_STEP_MAX_PX = 4;
 
 /** The notes of one MIDI channel in the visible part of the song */
 /** Program changes after the start: a dashed line with the program number (1-based, like the preset dropdown) */
@@ -189,9 +195,10 @@ export function NoteLane(props: NoteLaneProps) {
             high = Math.max(high, notes[i + 2]);
         }
         const span = high - low + 1;
-        const noteHeight = Math.max(2, Math.min(6, (height - 6) / span));
-        const yOf = (note: number) => span === 1 ? (height - noteHeight) / 2 :
-            3 + (high - note) / (span - 1) * (height - 6 - noteHeight);
+        const noteHeight = Math.max(NOTE_MIN_PX, Math.min(NOTE_MAX_PX, (height - 6) / span));
+        const step = span === 1 ? 0 : Math.min(PITCH_STEP_MAX_PX, (height - 6 - noteHeight) / (span - 1));
+        const top = (height - noteHeight - step * (span - 1)) / 2;
+        const yOf = (note: number) => top + (high - note) * step;
         const main = colors.length > 0 ? resolveColor(element, colors[0]) : resolveColor(element, 'var(--tt-muted)');
         const second = colors.length > 1 ? resolveColor(element, colors[1]) : undefined;
         // SID notes played with noise: their own colour, the coil colour underneath
