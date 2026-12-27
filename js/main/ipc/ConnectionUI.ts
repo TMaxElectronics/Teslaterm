@@ -12,6 +12,7 @@ import {
 import {SimBuildState} from "../../common/SimProgram";
 import {clearCoils, connectToCoils} from "../connection/connection";
 import {buildSimulator, chooseSimSource, requestSimBuildState} from "../connection/simulator/SimBuild";
+import {checkSimulatorPlatform} from "../connection/simulator/WSL";
 import {sendConnectionSuggestions} from "../connection/types/Suggestions";
 import {mainWindow} from "../main_electron";
 import {getLastSimProgram, getUIConfig, setLastSimProgram} from "../UIConfigHandler";
@@ -31,6 +32,10 @@ export class ConnectionUIIPC {
             this.suggestCachedCoils();
             this.processIPC.send(IPC_CONSTANTS_TO_RENDERER.connect.setLastSimProgram, getLastSimProgram());
             requestSimBuildState();
+        });
+        this.processIPC.on(IPC_CONSTANTS_TO_MAIN.connect.checkSimPlatform, () => {
+            checkSimulatorPlatform().then((usable) =>
+                this.processIPC.send(IPC_CONSTANTS_TO_RENDERER.connect.simNeedsWSL, usable === false));
         });
         this.processIPC.onAsync(IPC_CONSTANTS_TO_MAIN.connect.chooseSimSource, () => this.chooseSimSource());
         // A failure is shown from the build state

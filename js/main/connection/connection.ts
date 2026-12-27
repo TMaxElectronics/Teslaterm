@@ -29,6 +29,7 @@ import {resetAllAlarms} from "./telemetry/Alarms";
 import {connectStep} from "./ConnectSteps";
 import {clearFibernetLinks} from "./FibernetLink";
 import {stopAllSimulators} from "./simulator/Simulator";
+import {needsMissingWSL} from "./simulator/WSL";
 import {sendStereoToUD3} from "./StereoSync";
 import {requestConfig} from "./telemetry/TelemetryFrame";
 import {UD3Connection} from "./types/UD3Connection";
@@ -261,6 +262,11 @@ let connectLocked = false;
 export async function connectToCoils(request: ConnectRequest) {
     if (connectLocked) {
         console.warn('Connect request ignored: coils are already being opened or are open');
+        return;
+    }
+    if (needsMissingWSL(request.targets)) {
+        // The connect screen says so before it asks for this
+        ipcs.connectionUI.connectFailed('Simulated coils need WSL (Windows Subsystem for Linux), which is not installed.');
         return;
     }
     connectLocked = true;

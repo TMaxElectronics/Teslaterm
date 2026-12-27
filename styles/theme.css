@@ -942,6 +942,7 @@ body {
 }
 
 .tt-sim-build-status { color: var(--tt-text); }
+.tt-sim-build-changed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .tt-sim-build-problem { color: var(--tt-warn-text); }
 
 .tt-sim-build-error {
@@ -1038,8 +1039,21 @@ body {
     line-height: 1.4;
 }
 
-.tt-type-menu .dropdown-item.disabled {
+.tt-type-menu .dropdown-item.disabled,
+.tt-type-menu .dropdown-item.tt-type-item-blocked {
     opacity: 0.6;
+}
+
+/* A command to type into a terminal (it can be selected and copied) */
+.tt-command {
+    margin: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--tt-border);
+    border-radius: var(--tt-radius-sm);
+    background: var(--tt-surface-2);
+    color: var(--tt-text);
+    font-family: var(--tt-font-mono);
+    user-select: text;
 }
 
 .tt-mode-switch {

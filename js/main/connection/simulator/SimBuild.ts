@@ -1,4 +1,5 @@
 import {execFile, spawn} from "child_process";
+import {createHash} from "crypto";
 import {app} from "electron";
 import fs from "fs";
 import JSZip from "jszip";
@@ -33,7 +34,8 @@ import {findZig, zigArch, zigEnvironment} from "./ZigCompiler";
  * of files and the compiler options are read from the simulator's Makefile. The simulator is a POSIX program, so
  * on Windows a Linux program is built, which Simulator.ts starts in WSL (WSL itself has to be installed there; it
  * needs no compiler or other tools inside). build-info.json next to the program says what it was built from; a
- * failed build leaves the simulator that was there untouched.
+ * failed build leaves the simulator that was there untouched. For a folder it also has a fingerprint of the source
+ * files: when they change, the coil's settings offer to build again (it never happens by itself).
  */
 
 const MAX_SOURCE_ZIP_BYTES = 200 * 1024 * 1024;
@@ -201,21 +203,54 @@ async function writeVersionHeaders(root: string, version: SourceVersion) {
     ].join('\n'));
 }
 
-/** Copies what the simulator is built from (not the PSoC projects, git history, build output or EEPROM files) */
+const SOURCE_PARTS = ['common', 'simulator'];
+
+/** Not part of what the simulator is built from: git history, build output and EEPROM files. relative: to the source */
+function isSkippedSource(relative: string) {
+    const parts = relative.split(path.sep);
+    const name = parts[parts.length - 1];
+    return name === '.git' || relative === path.join('common', 'binary') ||
+        relative === path.join('simulator', 'build') ||
+        (parts[0] === 'simulator' && parts.length === 2 && (/\.data$/.test(name) || name === 'eeprom.txt'));
+}
+
+/** Copies what the simulator is built from (not the PSoC projects either) */
 async function copyFolderSource(source: string, target: string) {
-    const skipped = (relative: string) => {
-        const parts = relative.split(path.sep);
-        const name = parts[parts.length - 1];
-        return name === '.git' || relative === path.join('common', 'binary') ||
-            relative === path.join('simulator', 'build') ||
-            (parts[0] === 'simulator' && parts.length === 2 && (/\.data$/.test(name) || name === 'eeprom.txt'));
-    };
-    for (const part of ['common', 'simulator']) {
+    for (const part of SOURCE_PARTS) {
         await fs.promises.cp(path.join(source, part), path.join(target, part), {
-            filter: (from) => !skipped(path.relative(source, from)),
+            filter: (from) => !isSkippedSource(path.relative(source, from)),
             recursive: true,
         });
     }
+}
+
+/**
+ * Fingerprint of the source files of a folder (names and contents of the .c and .h files and the Makefiles; about 3 MB,
+ * read in well under 0.1 s). Not git's commit and "modified" state: in a source that has uncommitted changes anyway,
+ * further changes would go unnoticed. The version headers are left out, every build of the firmware writes them.
+ */
+async function hashFolderSource(source: string): Promise<string> {
+    const hash = createHash('sha256');
+    const visit = async (folder: string) => {
+        const entries = await fs.promises.readdir(path.join(source, folder), {withFileTypes: true});
+        entries.sort((a, b) => a.name < b.name ? -1 : 1);
+        for (const entry of entries) {
+            const relative = path.join(folder, entry.name);
+            if (isSkippedSource(relative)) {
+                continue;
+            }
+            if (entry.isDirectory()) {
+                await visit(relative);
+            } else if (/(\.[ch]|^Makefile)$/i.test(entry.name) && !/^version_(gen|time)\.h$/.test(entry.name)) {
+                const content = await fs.promises.readFile(path.join(source, relative));
+                hash.update(`${relative.split(path.sep).join('/')}\0${content.length}\0`).update(content);
+            }
+        }
+    };
+    for (const part of SOURCE_PARTS) {
+        await visit(part);
+    }
+    return hash.digest('hex');
 }
 
 // ---- The source of a release ----
@@ -283,10 +318,8 @@ async function fetchReleaseSource(target: string): Promise<SourceVersion> {
     setUpdateMemory({firmwareLatest: release});
     const tree = await fetchRepoTree(repo, release.tag);
     if (!tree.paths.has('simulator/Makefile') || !tree.paths.has(NEEDED_FILE)) {
-        throw new BuildError(`The newest UD3 firmware release (${release.version}) has no simulator that this ` +
-            'Teslaterm can start: it is from before the simulator learned that. A simulator can be downloaded ' +
-            'once a newer UD3 firmware is released. Until then, build it from a UD3 source folder on this PC ' +
-            '("Build from a folder…").');
+        throw new BuildError(`UD3 release ${release.version} has no simulator for Teslaterm yet; use "Build from a ` +
+            'folder…".');
     }
     setState({building: `Downloading the source of release ${release.version}…`});
     const budget = {bytes: MAX_UNPACKED_BYTES, files: MAX_UNPACKED_FILES};
@@ -471,7 +504,9 @@ function readInfo(): SimBuildInfo | undefined {
 function refresh(patch: Partial<SimBuildState> = {}) {
     const found = findSource();
     const info = readInfo();
-    setState({...found, built: !!info, info, sourceProblem: found.sourceProblem, ...patch});
+    // Known only for this build and this folder (checkSourceChanged)
+    const sourceChanged = state.sourceChanged && info?.builtAt === state.info?.builtAt && info?.folder === found.source;
+    setState({...found, built: !!info, info, sourceChanged, sourceProblem: found.sourceProblem, ...patch});
 }
 
 async function build(kind: SourceKind): Promise<void> {
@@ -486,11 +521,14 @@ async function build(kind: SourceKind): Promise<void> {
     await fs.promises.mkdir(root, {recursive: true});
     try {
         let version: SourceVersion;
+        let sourceHash: string | undefined;
         if (kind === 'release') {
             version = await fetchReleaseSource(root);
         } else {
             setState({building: 'Copying the firmware source…'});
             version = await folderVersion(found.source);
+            // Before copying: a file saved meanwhile rather counts as changed than goes unnoticed
+            sourceHash = await hashFolderSource(found.source);
             await copyFolderSource(found.source, root);
         }
         await writeVersionHeaders(root, version);
@@ -509,6 +547,7 @@ async function build(kind: SourceKind): Promise<void> {
             description: version.description,
             folder: kind === 'folder' ? found.source : undefined,
             kind,
+            sourceHash,
             version: version.version,
         };
         await fs.promises.writeFile(infoFile(), JSON.stringify(info, null, 2));
@@ -572,13 +611,36 @@ export async function ensureAutoSimulator(onProgress: (text: string) => void): P
     return true;
 }
 
-/** For the connect screen */
+/** For the connect screen (asks every few seconds) */
 export function requestSimBuildState() {
     if (running) {
         ipcs?.connectionUI?.sendSimBuildState(state);
     } else {
         checked = true;
         refresh();
+        checkSourceChanged().catch((e) => console.warn('Comparing the simulator\'s source', e));
+    }
+}
+
+let comparing = false;
+
+/** Did the folder's source change since the simulator was built from it? */
+async function checkSourceChanged() {
+    const info = state.info;
+    const source = state.source;
+    if (comparing || info?.kind !== 'folder' || !info.sourceHash || info.folder !== source || state.sourceProblem) {
+        return;
+    }
+    comparing = true;
+    try {
+        const changed = await hashFolderSource(source) !== info.sourceHash;
+        // Not if a build started (or another folder was chosen) meanwhile
+        if (!running && state.info?.builtAt === info.builtAt && state.source === source &&
+            changed !== !!state.sourceChanged) {
+            setState({sourceChanged: changed});
+        }
+    } finally {
+        comparing = false;
     }
 }
 

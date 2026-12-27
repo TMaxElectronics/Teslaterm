@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useState} from "react";
+import React, {useCallback, useEffect, useMemo, useState} from "react";
 import {Button, Modal} from "react-bootstrap";
 import {
     ConnectionSetup,
@@ -17,6 +17,7 @@ import {IPC_CONSTANTS_TO_RENDERER} from "../../common/IPCConstantsToRenderer";
 import {AdvancedOptions} from "../../common/Options";
 import {SimBuildState} from "../../common/SimProgram";
 import {SyncedUIConfig} from "../../common/UIConfig";
+import {isSimulatorType} from "../../common/constants";
 import {ExtraScreen, TopScreen} from "../App";
 import {selectFileForFRViewer} from "../flightrecord/FlightRecordingScreen";
 import {processIPC} from "../ipc/IPCProvider";
@@ -73,7 +74,7 @@ function uniqueName(base: string, taken: string[]) {
 }
 
 /** Polls the main process for serial ports / UD3s on the network to suggest in the forms */
-function useDeviceSuggestions(): DeviceSuggestions {
+function useDeviceSuggestions(showWSLHelp: () => any): DeviceSuggestions {
     const [serialPorts, setSerialPorts] = useState([]);
     const [udpDevices, setUDPDevices] = useState([]);
     const [cachedCoils, setCachedCoils] = useState([]);
@@ -84,16 +85,39 @@ function useDeviceSuggestions(): DeviceSuggestions {
     useIPCListener(IPC_CONSTANTS_TO_RENDERER.connect.setLastSimProgram, setLastSimProgram);
     const [simBuild, setSimBuild] = useState<SimBuildState>({built: undefined, source: ''});
     useIPCListener(IPC_CONSTANTS_TO_RENDERER.connect.simBuildState, setSimBuild);
+    const [simNeedsWSL, setSimNeedsWSL] = useState(false);
+    useIPCListener(IPC_CONSTANTS_TO_RENDERER.connect.simNeedsWSL, setSimNeedsWSL);
     useEffect(() => {
+        // Once each time this screen opens
+        processIPC.send(IPC_CONSTANTS_TO_MAIN.connect.checkSimPlatform, undefined);
         const request = () => processIPC.send(IPC_CONSTANTS_TO_MAIN.connect.requestSuggestions, undefined);
         request();
         const timer = setInterval(request, 10000);
         return () => clearInterval(timer);
     }, []);
     return useMemo(
-        () => ({cachedCoils, lastSimProgram, serialPorts, simBuild, udpDevices}),
-        [cachedCoils, lastSimProgram, serialPorts, simBuild, udpDevices],
+        () => ({cachedCoils, lastSimProgram, serialPorts, showWSLHelp, simBuild, simNeedsWSL, udpDevices}),
+        [cachedCoils, lastSimProgram, serialPorts, showWSLHelp, simBuild, simNeedsWSL, udpDevices],
     );
+}
+
+/** Windows without WSL: what a simulated coil needs and how to get it */
+function WSLHelpDialog(props: {show: boolean, onHide: () => any}) {
+    return <Modal show={props.show} onHide={props.onHide} centered>
+        <Modal.Header closeButton>
+            <Modal.Title>Simulated coils need WSL</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+            <p>
+                The simulator runs in WSL (Windows Subsystem for Linux), which is not installed on this PC.
+            </p>
+            <p>To install it, enter this command in a terminal and restart the PC:</p>
+            <pre className={'tt-command'}>wsl --install</pre>
+        </Modal.Body>
+        <Modal.Footer>
+            <Button variant={'primary'} onClick={props.onHide} autoFocus>OK</Button>
+        </Modal.Footer>
+    </Modal>;
 }
 
 interface TopBarProps extends ConnectScreenProps {
@@ -161,7 +185,9 @@ function TopBar(props: TopBarProps) {
 
 export function ConnectScreen(props: ConnectScreenProps) {
     const config = props.config;
-    const suggestions = useDeviceSuggestions();
+    const [wslHelpOpen, setWSLHelpOpen] = useState(false);
+    const showWSLHelp = useCallback(() => setWSLHelpOpen(true), []);
+    const suggestions = useDeviceSuggestions(showWSLHelp);
     const [entries, setEntries] = useState<CoilEntry[]>(
         () => config.connectionList.map((target) => makeEntry(target, false)),
     );
@@ -258,6 +284,10 @@ export function ConnectScreen(props: ConnectScreenProps) {
             return;
         }
         if (firmwareBlock) {
+            return;
+        }
+        if (suggestions.simNeedsWSL && targets.some((target) => isSimulatorType(target.type))) {
+            showWSLHelp();
             return;
         }
         setOpening({count: targets.length, names: targets.map((t) => entryDisplayName(config.favourites, t)),
@@ -518,5 +548,6 @@ export function ConnectScreen(props: ConnectScreenProps) {
             </aside>
         </main>
         {confirmDialog}
+        <WSLHelpDialog show={wslHelpOpen} onHide={() => setWSLHelpOpen(false)}/>
     </div>;
 }

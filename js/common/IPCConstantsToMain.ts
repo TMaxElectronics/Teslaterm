@@ -67,6 +67,8 @@ export const IPC_CONSTANTS_TO_MAIN = {
         // Connect to every coil in the list; more than one coil starts show (multicoil) mode
         connect: makeKey<ConnectRequest>('connect-to-coils'),
         requestSuggestions: makeKey<undefined>('request-connect-suggestions'),
+        // The connect screen was opened: can simulated coils run on this computer (WSL on Windows)?
+        checkSimPlatform: makeKey<undefined>('check-sim-platform'),
         // Choose the settings file of a simulated UD3 with the file dialog (the answer names the request)
         chooseSimConfigFile: makeKey<string>('choose-sim-config-file'),
         // Choose the simulator program with the file dialog (starting at the current one)

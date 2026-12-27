@@ -53,6 +53,8 @@ export interface SimBuildState {
     error?: string;
     // What the simulator that is built was made from
     info?: SimBuildInfo;
+    // Built from the source folder in use, and that source changed since
+    sourceChanged?: boolean;
     // The newest release of the UD3 firmware Teslaterm knows of (version without "v")
     latestRelease?: string;
 }
@@ -66,6 +68,8 @@ export interface SimBuildInfo {
     // The version as the simulated UD3 reports it ("3.1.0 (release, abc1234)", "custom, based on 3.0.1 (...)")
     description: string;
     folder?: string;
+    // Fingerprint of the folder's source files, to notice changes. Missing: built by an older Teslaterm
+    sourceHash?: string;
     // ISO time
     builtAt: string;
 }

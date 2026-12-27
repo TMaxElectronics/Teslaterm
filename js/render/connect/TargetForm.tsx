@@ -31,6 +31,10 @@ export interface DeviceSuggestions {
     lastSimProgram: string;
     // The simulator Teslaterm builds itself
     simBuild: SimBuildState;
+    // Windows without WSL: simulated coils can't run
+    simNeedsWSL: boolean;
+    // Tells how to get WSL
+    showWSLHelp: () => any;
 }
 
 export interface TargetFormProps {
@@ -97,23 +101,36 @@ function ModeSwitch<T extends string>(props: {
     </ToggleButtonGroup>;
 }
 
-function ConnectionTypeSelector(props: {type: UD3ConnectionType, setType: (type: UD3ConnectionType) => any}) {
+const NEEDS_WSL = 'Needs WSL (Windows Subsystem for Linux), which is not installed on this PC.';
+
+function ConnectionTypeSelector(props: {
+    type: UD3ConnectionType, setType: (type: UD3ConnectionType) => any, simNeedsWSL: boolean, showWSLHelp: () => any,
+}) {
     const current = getConnectionTypeInfo(props.type);
-    const items = CONNECTION_TYPE_INFO.map((info) => (
-        <Dropdown.Item
+    const items = CONNECTION_TYPE_INFO.map((info) => {
+        // Looks and reads as disabled, but still answers a click (or Enter): with how to get what is missing
+        const blocked = props.simNeedsWSL && isSimulatorType(info.type);
+        const select = () => {
+            if (blocked) {
+                props.showWSLHelp();
+            } else if (info.type !== current.type) {
+                // "Simulated Coil" is both simulator types: it keeps the Fibernet choice
+                props.setType(info.type);
+            }
+        };
+        return <Dropdown.Item
             key={info.type}
-            // "Simulated Coil" is both simulator types: it keeps the Fibernet choice
-            onClick={() => info.type !== current.type && props.setType(info.type)}
+            onClick={select}
             active={info.type === current.type}
-            className={'tt-type-item'}
+            className={'tt-type-item' + (blocked ? ' tt-type-item-blocked' : '')}
         >
             <Icon name={connectionTypeIcon(info.type)} className={'tt-type-item-icon'}/>
             <span>
                 <span className={'tt-type-item-label'}>{info.label}</span>
-                <span className={'tt-type-item-desc'}>{info.hint}</span>
+                <span className={'tt-type-item-desc'}>{blocked ? NEEDS_WSL : info.hint}</span>
             </span>
-        </Dropdown.Item>
-    ));
+        </Dropdown.Item>;
+    });
     return <TTDropdown
         title={<><Icon name={connectionTypeIcon(props.type)}/> {current.label}</>}
         variant={'outline-secondary'}
@@ -348,6 +365,12 @@ function SimBuildBox(props: {state: SimBuildState}) {
             <Icon name={'arrow-up-circle-fill'}/> UD3 firmware release {state.latestRelease} is out: download it to
             update the simulator.
         </div>}
+        {state.sourceChanged && !busy && <div className={'tt-sim-build-status tt-sim-build-changed'}>
+            <span><Icon name={'arrow-repeat'}/> The source changed since this build.</span>
+            <Button variant={'outline-primary'} size={'sm'} onClick={buildFolder}>
+                <Icon name={'hammer'}/> Build again
+            </Button>
+        </div>}
         {state.sourceProblem && !busy && <div className={'tt-sim-build-problem'}>
             <Icon name={'exclamation-triangle'}/> {state.sourceProblem}
             {state.built ? ' The simulator that is built already still works.' : ''}
@@ -367,7 +390,7 @@ function SimBuildBox(props: {state: SimBuildState}) {
                     <Icon name={'folder2-open'}/> Build from a folder…
                 </Button>
             </Hint>
-            {state.source && <Hint hint={'Build again from the source folder, e.g. after the source changed.'}>
+            {state.source && !state.sourceChanged && <Hint hint={'Build again from the source folder, e.g. after the source changed.'}>
                 <Button
                     variant={'outline-secondary'}
                     size={'sm'}
@@ -614,6 +637,8 @@ export function TargetForm(props: TargetFormProps) {
             <ConnectionTypeSelector
                 type={props.target.type}
                 setType={(type) => props.setTarget({...props.target, type})}
+                simNeedsWSL={props.suggestions.simNeedsWSL}
+                showWSLHelp={props.suggestions.showWSLHelp}
             />
         </Field>
         {fields}

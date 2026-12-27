@@ -61,6 +61,8 @@ export const IPC_CONSTANTS_TO_RENDERER = {
         setLastSimProgram: makeKey<string>('suggest-sim-program'),
         // Teslaterm's own simulator: source folder, whether it is built, build progress and failure
         simBuildState: makeKey<SimBuildState>('sim-build-state'),
+        // Simulated coils can't run on this computer: Windows without WSL
+        simNeedsWSL: makeKey<boolean>('sim-needs-wsl'),
         // Opening the coils failed before the first one was set up (the connect screen stays): why
         connectFailed: makeKey<string>('connect-failed'),
     },
