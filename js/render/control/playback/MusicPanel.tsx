@@ -6,7 +6,7 @@ import {FileUploadIPC} from "../../ipc/FileUpload";
 import {Hint, Icon, ResizeHandle, useConfirm, useStoredState} from "../../TTWidgets";
 import {actions} from "../Actions";
 import {coilColor, coilName, coilShort} from "../CoilModel";
-import {HoldButton, isKeyboardClick, useWheel} from "../Controls";
+import {isKeyboardClick, useWheel} from "../Controls";
 import {twinHost} from "../../preview/TwinHost";
 import {MediaState} from "../../../common/IPCConstantsToRenderer";
 import {barAt, bpmAt, programChangeAt} from "../../../common/SongTimeline";
@@ -306,15 +306,18 @@ export function Playlist(props: {model: ScreenModel, openFiles: () => any, overl
                     {(current || next) && <span className={'tt-song-tag' + (current ? ' tt-song-tag-current' : '')}>
                         {current ? (playing ? 'PLAYING' : 'LOADED') : 'NEXT'}
                     </span>}
-                    {showTools && !props.model.showMode && <span className={'tt-song-delete-wrap'}>
-                        <HoldButton
-                            holdMs={1500}
-                            className={'tt-song-delete'}
-                            label={'Remove song'}
-                            hint={'Hold for 1.5 seconds to remove this song from the playlist'}
-                            onTooShort={() => props.model.flash('Hold the delete button for 1.5 seconds')}
-                            onComplete={() => actions.removeSong(i)}
-                        ><Icon name={'trash'}/></HoldButton>
+                    {/* One click removes the song; locked in show mode (a double click must not load a song) */}
+                    {showTools && <span className={'tt-song-delete-wrap'} onDoubleClick={(ev) => ev.stopPropagation()}>
+                        <Hint hint={props.model.showMode ? 'Songs can\'t be removed in show mode.' :
+                            'Remove this song from the playlist'}>
+                            <button
+                                type={'button'}
+                                className={'tt-song-delete'}
+                                aria-label={'Remove song'}
+                                disabled={props.model.showMode}
+                                onClick={() => actions.removeSong(i)}
+                            ><Icon name={'trash'}/></button>
+                        </Hint>
                     </span>}
                 </div>;
             })}

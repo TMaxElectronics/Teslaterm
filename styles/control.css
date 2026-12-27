@@ -690,9 +690,15 @@
     background: var(--tt-accent);
 }
 
-.tt-song-delete .tt-hold-fill {
+.tt-song-delete:hover:not(:disabled) {
+    color: var(--tt-on-status);
     background: var(--tt-live);
-    opacity: 1;
+}
+
+.tt-song-delete:disabled {
+    color: var(--tt-muted);
+    background: var(--tt-surface-solid);
+    cursor: not-allowed;
 }
 
 .tt-playlist-foot {
