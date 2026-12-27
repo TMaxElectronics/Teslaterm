@@ -122,7 +122,11 @@ const SWITCH_AFTER_STOP_MS = 1500;
 
 // What a twin is set to for settings its coil's firmware doesn't have (see sendMissingDefaults).
 // min_music_pw: shortest pulse of a sounding note in µs, 0 = off (firmware without it never widens a pulse)
-const TWIN_DEFAULTS_FOR_OLDER_FIRMWARE: Array<[string, string]> = [['min_music_pw', '0']];
+// midi_volumescale: volume of all MIDI notes in %, 100 = no boost (as firmware without it plays)
+const TWIN_DEFAULTS_FOR_OLDER_FIRMWARE: Array<[string, string]> = [
+    ['min_music_pw', '0'],
+    ['midi_volumescale', '100'],
+];
 
 class PreviewRouter implements PreviewHooks {
     private readonly previewCoils = new Set<CoilID>();

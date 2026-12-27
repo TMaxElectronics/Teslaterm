@@ -92,7 +92,7 @@ export const UD3_SETTING_SECTIONS: SettingSection[] = [
         description: 'How notes are played: glide (portamento) and the synthesizer.',
         icon: 'music-note-beamed',
         id: 'music',
-        names: ['porta_max', 'porta_mode', 'synth', 'synth_filter', 'vol_mod'],
+        names: ['midi_volumescale', 'porta_max', 'porta_mode', 'synth', 'synth_filter', 'vol_mod'],
         prefixes: ['porta_', 'sid_'],
         title: 'Music and sound',
     },
@@ -348,6 +348,11 @@ export const UD3_SETTING_LABELS: {[name: string]: SettingInfo} = {
         label: 'External interrupter input',
     },
     // Music and sound
+    midi_volumescale: {
+        hint: 'Lifts all MIDI notes; 100 = no boost.',
+        label: 'MIDI volume boost',
+        unit: '%',
+    },
     porta_max: {
         hint: 'How long a glide takes at the maximum glide time (MIDI CC 5 = 127).',
         label: 'Max glide time',
