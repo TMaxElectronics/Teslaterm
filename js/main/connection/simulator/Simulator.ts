@@ -156,7 +156,9 @@ function readLines(stream: NodeJS.ReadableStream, onLine: (line: string) => void
     let rest = '';
     stream.setEncoding('utf8');
     stream.on('data', (chunk: string) => {
-        const lines = (rest + chunk).split(/\r?\n/);
+        // A lone \r ends a line too: the UD3 console's banner can end a line with \r only, and "UD3SIM_PORT=…"
+        // printed right after it was then glued to that line and not found
+        const lines = (rest + chunk).split(/\r\n|\r|\n/);
         rest = lines.pop();
         // The console uses terminal colours
         lines.forEach((line) => onLine(line.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')));

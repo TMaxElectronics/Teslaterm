@@ -143,6 +143,8 @@ export class SlidersIPC {
     private readonly commands: CommandInterface;
     private multicoil: boolean;
     private readonly delayedCommands = new Map<string, () => any>();
+    // Connected once since the coils were opened (prepareConnect)
+    private connectedBefore = false;
 
     constructor(processIPC: TemporaryIPC, coil: CoilID) {
         this.reinitState(false);
@@ -316,6 +318,20 @@ export class SlidersIPC {
         this.state = new SliderState();
         this.multicoil = multicoil;
         this.sendSliderSync();
+    }
+
+    /**
+     * Before each connect: the first one starts from the initial values, a reconnect (after a lost connection, or
+     * Disconnect / Reconnect in the coil tab) keeps the values the faders show, and startConf sends them again. Before,
+     * every reconnect reset the coil's duty and ontime faders to their maximum, which the master then let through.
+     */
+    public prepareConnect(multicoil: boolean) {
+        if (this.connectedBefore && multicoil === this.multicoil) {
+            this.sendSliderSync();
+        } else {
+            this.reinitState(multicoil);
+        }
+        this.connectedBefore = true;
     }
 
     public scheduleOntimeUpdate() {

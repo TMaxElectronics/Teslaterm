@@ -80,7 +80,7 @@ export class Connecting implements IConnectionState {
     private async connect() {
         this.state = State.connecting;
         connectStep(this.connection.getCoil(), 'open');
-        ipcs.sliders(this.connection.getCoil()).reinitState(isMulticoil());
+        ipcs.sliders(this.connection.getCoil()).prepareConnect(isMulticoil());
         await this.connection.startTerminal(
             TerminalHandle.automatic,
             (data) => telemetry.receive_main(
