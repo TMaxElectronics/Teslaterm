@@ -8,11 +8,12 @@ import {initLevelMeters} from "./media/mixer/LevelMeters";
 import {initErrorLog} from "./ErrorLog";
 import * as sid from "./sid/sid";
 import {loadConfig} from "./TTConfigLoader";
+import {settingsFile} from "./DataFolder";
 
 export let config: TTConfig;
 
 export function init() {
-    config = loadConfig("config.ini");
+    config = loadConfig(settingsFile("config.ini"));
     IPC.init();
     initErrorLog();
     initLevelMeters();

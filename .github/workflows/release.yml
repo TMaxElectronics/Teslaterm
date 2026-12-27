@@ -1,8 +1,29 @@
-# Every push and pull request: builds Teslaterm for Linux and Windows and keeps the unpacked folders as workflow
-# artifacts (teslaterm-linux, teslaterm-windows).
-# Push of a tag v<version>: also publishes a GitHub release for that tag with teslaterm-windows.zip and
-# teslaterm-linux.zip and generated release notes, but only if the tag is exactly "v" + the "version" in
-# package.json. Teslaterm's update check compares the app version with the newest release tag.
+# Every push and pull request: builds Teslaterm for Linux, Windows and macOS and keeps the results as workflow
+# artifacts: the unpacked folders (teslaterm-linux, teslaterm-windows) and the installers
+# (teslaterm-linux-installers, teslaterm-windows-installer, teslaterm-mac).
+# Push of a tag v<version>: also publishes a GitHub release for that tag with generated release notes, but only if
+# the tag is exactly "v" + the "version" in package.json. Teslaterm's update check compares the app version with the
+# newest release tag and opens the release's page; it does not depend on the names of the files.
+#
+# Files of a release:
+#   teslaterm-setup-windows.exe      Windows installer (for the current user, no administrator rights needed)
+#   teslaterm-windows.zip            Windows, unpacked folder as a zip (as before)
+#   teslaterm-linux-x86_64.AppImage  Linux, one file to make executable and start
+#   teslaterm-linux-amd64.deb        Linux package for Debian/Ubuntu (only if that step worked, see below)
+#   teslaterm-linux.zip              Linux, unpacked folder as a zip (as before)
+#   teslaterm-mac-arm64.dmg / -x64.dmg (and .zip)   macOS, Apple silicon / Intel (only if the macOS job worked)
+#   SHA256SUMS.txt                   checksums of all of them
+#
+# Nothing is signed: there is no Windows code signing certificate and no Apple developer certificate in this
+# repository's secrets. Windows shows a SmartScreen warning ("More info" > "Run anyway"), macOS refuses the first
+# start until the user allows it (System Settings > Privacy & Security > "Open Anyway"). The macOS app gets an
+# ad-hoc signature ("identity": "-" in package.json), which Apple silicon needs to start a program at all.
+#
+# The PC preview engine (assets/ud3synth/ud3synth.wasm) is the file committed in this repository: the build step
+# "node ud3synth/build.js --if-needed" only rebuilds it where the UD3 firmware source is next to it, which it is
+# not here.
+#
+# The installers part of this workflow (AppImage, deb, macOS, the release's file list) has not run on GitHub yet.
 name: Build, and release for tags
 on:
   push:
@@ -22,13 +43,30 @@ jobs:
           cache: npm
       - name: NPM install
         run: npm install --dev
-      - name: Build Electron
-        run: npm run package-linux
+      - name: Build Electron (unpacked folder and AppImage)
+        run: npm run dist-linux
       - name: Upload electron-linux
         uses: actions/upload-artifact@v4
         with:
           path: dist/linux-unpacked
           name: teslaterm-linux
+      # A .deb needs a maintainer and a homepage, which package.json does not name: the account that owns the
+      # repository is used. A failure here does not stop the build or the release.
+      - name: Build the Debian package
+        continue-on-error: true
+        run: >
+          npm run dist-linux-deb --
+          "-c.linux.maintainer=${GITHUB_REPOSITORY_OWNER} <${GITHUB_REPOSITORY_OWNER}@users.noreply.github.com>"
+          "-c.extraMetadata.homepage=https://github.com/${GITHUB_REPOSITORY}"
+          "-c.extraMetadata.description=Control software for UD3 Tesla coil drivers"
+      - name: Upload the Linux installers
+        uses: actions/upload-artifact@v4
+        with:
+          path: |
+            dist/*.AppImage
+            dist/*.deb
+          name: teslaterm-linux-installers
+          if-no-files-found: error
   build-windows:
     name: Build on Windows
     runs-on: windows-2025-vs2026
@@ -41,18 +79,53 @@ jobs:
           cache: npm
       - name: NPM install
         run: npm install --dev
-      - name: Build Electron
-        run: npm run package-windows
+      - name: Build Electron (unpacked folder and installer)
+        run: npm run dist-windows
       - name: Upload electron-windows
         uses: actions/upload-artifact@v4
         with:
           path: dist/win-unpacked
           name: teslaterm-windows
+      - name: Upload the Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          path: dist/teslaterm-setup-windows.exe
+          name: teslaterm-windows-installer
+          if-no-files-found: error
+  # Not needed for a release: if this job fails, the release is published without the macOS files.
+  build-mac:
+    name: Build on macOS (unsigned)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: NPM install
+        run: npm install --dev
+      - name: Build Electron (dmg and zip, Apple silicon and Intel)
+        env:
+          # No certificate: don't look for one in the runner's keychain
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npm run dist-mac
+      - name: Upload the macOS builds
+        uses: actions/upload-artifact@v4
+        with:
+          path: |
+            dist/*.dmg
+            dist/teslaterm-mac-*.zip
+          name: teslaterm-mac
+          if-no-files-found: error
   create-release:
     name: Create the release (tags v* only)
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    # always(): the macOS job may fail; Linux and Windows have to work
+    if: >-
+      always() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') &&
+      needs.build-linux.result == 'success' && needs.build-windows.result == 'success'
     runs-on: ubuntu-latest
-    needs: [build-linux, build-windows]
+    needs: [build-linux, build-windows, build-mac]
     permissions:
       contents: write
     steps:
@@ -72,7 +145,7 @@ jobs:
           path: windows
       - name: Zip the Windows build
         working-directory: windows
-        run: zip -r ../teslaterm-windows.zip .
+        run: mkdir -p ../release && zip -q -r ../release/teslaterm-windows.zip .
       - name: Download teslaterm-linux
         uses: actions/download-artifact@v4
         with:
@@ -80,11 +153,33 @@ jobs:
           path: linux
       - name: Zip the Linux build
         working-directory: linux
-        run: zip -r ../teslaterm-linux.zip .
+        run: zip -q -r ../release/teslaterm-linux.zip .
+      - name: Download the Windows installer
+        uses: actions/download-artifact@v4
+        with:
+          name: teslaterm-windows-installer
+          path: release
+      - name: Download the Linux installers
+        uses: actions/download-artifact@v4
+        with:
+          name: teslaterm-linux-installers
+          path: release
+      - name: Download the macOS builds
+        if: needs.build-mac.result == 'success'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: teslaterm-mac
+          path: release
+      - name: Checksums
+        working-directory: release
+        run: |
+          ls -l
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
       - name: Create the release and upload the builds
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
-          files: |
-            teslaterm-linux.zip
-            teslaterm-windows.zip
+          fail_on_unmatched_files: true
+          files: release/*

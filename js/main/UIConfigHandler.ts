@@ -21,11 +21,13 @@ import {CachedCoil, CoilMixerState, CoilSettings, FullUIConfig, SavedMixerState,
 import {UpdateMemory} from "../common/UpdateTypes";
 import {getOptionalUD3Connection} from "./connection/connection";
 import {getDefaultSerialPortForConfig} from "./connection/types/SerialCommon";
+import {settingsFile} from "./DataFolder";
 import {ipcs} from "./ipc/IPCProvider";
 
 
 let uiConfig: FullUIConfig | undefined;
-const FILENAME = 'tt-ui-config.json';
+// In the working directory when run from the source folder, in the user's data folder when installed
+const FILENAME = settingsFile('tt-ui-config.json');
 
 function makeDefaultAdvancedOptions(): AdvancedOptions {
     return {

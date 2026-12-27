@@ -6,7 +6,11 @@
     "start": "npm run tsc && node ud3synth/build.js --if-needed && electron .",
     "build-preview": "node ud3synth/build.js",
     "package-windows": "npm run tsc && node ud3synth/build.js --if-needed && node scripts/electron-builder.js --windows --dir",
-    "package-linux": "npm run tsc && node ud3synth/build.js --if-needed && node scripts/electron-builder.js --linux --dir"
+    "package-linux": "npm run tsc && node ud3synth/build.js --if-needed && node scripts/electron-builder.js --linux --dir",
+    "dist-windows": "npm run tsc && node ud3synth/build.js --if-needed && node scripts/electron-builder.js --windows nsis --publish never",
+    "dist-linux": "npm run tsc && node ud3synth/build.js --if-needed && node scripts/electron-builder.js --linux AppImage --publish never",
+    "dist-linux-deb": "npm run tsc && node ud3synth/build.js --if-needed && node scripts/electron-builder.js --linux deb --publish never",
+    "dist-mac": "npm run tsc && node ud3synth/build.js --if-needed && node scripts/electron-builder.js --mac dmg zip --x64 --arm64 --publish never"
   },
   "main": "js/main/main_electron.js",
   "dependencies": {
@@ -59,7 +63,35 @@
       "artifactName": "electron/${productName}-windows.${ext}"
     },
     "linux": {
-      "artifactName": "electron/${productName}-linux.${ext}"
+      "artifactName": "electron/${productName}-linux.${ext}",
+      "category": "Utility",
+      "synopsis": "Control software for UD3 Tesla coil drivers",
+      "desktop": {
+        "entry": {
+          "Name": "Teslaterm"
+        }
+      }
+    },
+    "nsis": {
+      "artifactName": "teslaterm-setup-windows.${ext}",
+      "oneClick": true,
+      "perMachine": false,
+      "shortcutName": "Teslaterm",
+      "uninstallDisplayName": "Teslaterm ${version}",
+      "deleteAppDataOnUninstall": false
+    },
+    "appImage": {
+      "artifactName": "teslaterm-linux-${arch}.${ext}"
+    },
+    "deb": {
+      "artifactName": "teslaterm-linux-${arch}.${ext}"
+    },
+    "mac": {
+      "artifactName": "teslaterm-mac-${arch}.${ext}",
+      "category": "public.app-category.utilities",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "notarize": false
     },
     "asarUnpack": [
       "js/main/connection/flightrecorder/FlightRecordingWorker.js"
@@ -77,7 +109,17 @@
       "!tt-ui-config.json",
       "!config.ini",
       "!scripts/**",
-      "!dist/**"
+      "!dist/**",
+      "!tt-*.zip",
+      "!**/*.tmp.*",
+      "!**/*.log",
+      "!*.md",
+      "!tsconfig.tsbuildinfo",
+      "!webpack.config.js",
+      "!.eslintrc.js",
+      "!.github/**",
+      "!.idea/**",
+      "!.cache/**"
     ]
   }
 }
