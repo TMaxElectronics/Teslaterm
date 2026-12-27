@@ -200,25 +200,41 @@ export function laterProgramChanges(data: MidiData, channel: number) {
     return result.sort((a, b) => a.tick - b.tick);
 }
 
-/** Adds a program change (or changes the one at that tick) */
-export function setProgramChangeAt(data: MidiData, channel: number, tick: number, program: number) {
+/**
+ * Sets the value of every event of a kind at a tick (`set` returns true for the events it changed), else adds `added`
+ * there. All of them: files often have the same change several times at one tick (in several tracks of the channel, or
+ * twice in one track), and the last one is the one that counts when playing.
+ */
+function setOrAddAt(data: MidiData, channel: number, tick: number, set: (event: MidiEvent) => boolean,
+                    added: MidiEvent) {
+    let found = false;
     for (const track of data.tracks) {
         for (const placed of toAbsolute(track)) {
-            if (placed.event.type === 'programChange' && placed.event.channel === channel && placed.tick === tick) {
-                placed.event.programNumber = program;
-                return;
+            if (placed.tick === tick && set(placed.event)) {
+                found = true;
             }
         }
+    }
+    if (found) {
+        return;
     }
     // Into the track that has most of the channel's events
     const counts = data.tracks.map((t) => t.filter((e) => 'channel' in e && e.channel === channel).length);
     const target = counts.indexOf(Math.max(...counts));
     const tracks = data.tracks.map(toAbsolute);
-    tracks[Math.max(0, target)].push({
-        event: {channel, deltaTime: 0, programNumber: program, type: 'programChange'},
-        tick,
-    });
+    tracks[Math.max(0, target)].push({event: added, tick});
     rebuild(data, tracks);
+}
+
+/** Adds a program change, or changes the ones at that tick */
+export function setProgramChangeAt(data: MidiData, channel: number, tick: number, program: number) {
+    setOrAddAt(data, channel, tick, (event) => {
+        if (event.type === 'programChange' && event.channel === channel) {
+            event.programNumber = program;
+            return true;
+        }
+        return false;
+    }, {channel, deltaTime: 0, programNumber: program, type: 'programChange'});
 }
 
 /**
@@ -238,27 +254,16 @@ export function setAllPrograms(data: MidiData, programFor: (channel: number) => 
     return changed;
 }
 
-/** Changes the glide time (CC 5) at that tick, or adds one there (like setProgramChangeAt) */
+/** Changes the glide times (CC 5) at that tick, or adds one there (like setProgramChangeAt) */
 export function setGlideAt(data: MidiData, channel: number, tick: number, value: number) {
     const cc = Math.max(0, Math.min(127, Math.round(value)));
-    for (const track of data.tracks) {
-        for (const placed of toAbsolute(track)) {
-            if (placed.event.type === 'controller' && placed.event.channel === channel &&
-                placed.event.controllerType === GLIDE_CC_KEY && placed.tick === tick) {
-                placed.event.value = cc;
-                return;
-            }
+    setOrAddAt(data, channel, tick, (event) => {
+        if (event.type === 'controller' && event.channel === channel && event.controllerType === GLIDE_CC_KEY) {
+            event.value = cc;
+            return true;
         }
-    }
-    // Into the track that has most of the channel's events
-    const counts = data.tracks.map((t) => t.filter((e) => 'channel' in e && e.channel === channel).length);
-    const target = counts.indexOf(Math.max(...counts));
-    const tracks = data.tracks.map(toAbsolute);
-    tracks[Math.max(0, target)].push({
-        event: {channel, controllerType: GLIDE_CC_KEY, deltaTime: 0, type: 'controller', value: cc},
-        tick,
-    });
-    rebuild(data, tracks);
+        return false;
+    }, {channel, controllerType: GLIDE_CC_KEY, deltaTime: 0, type: 'controller', value: cc});
 }
 
 /**

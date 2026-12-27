@@ -162,11 +162,9 @@ export function changeTrackProgram(channel: number, program: number) {
         if (!edited) {
             return;
         }
-        if (activeMidiPlayer) {
-            // In effect now: the coils switch at once (paused: on resume, which sends the program at the position)
-            playMidiEvent({channel, deltaTime: 0, programNumber: program, type: 'programChange'})
-                .catch((e) => console.error('Sending program change', e));
-        }
+        // In effect at the position: the coils switch at once (also paused, and stopped at a cue point after it)
+        playMidiEvent({channel, deltaTime: 0, programNumber: program, type: 'programChange'})
+            .catch((e) => console.error('Sending program change', e));
         getMixer()?.updatePhysicalMixer();
     }
     const key = `${media_state.settingsKey}:${channel}`;
@@ -230,6 +228,14 @@ function msToTick(ms: number) {
     return Math.max(0, Math.round(currentTempoMap?.msToTick(ms) ?? 0));
 }
 
+/**
+ * Where a change added at the play position goes: at or before it (rounded to the nearest tick it could land just
+ * after the position, and the dropdown there would still show the change before), after the start
+ */
+function addTick(ms: number) {
+    return Math.max(1, Math.floor((currentTempoMap?.msToTick(ms) ?? 0) + 1e-6));
+}
+
 async function saveAs() {
     const song = currentSongForSaving();
     if (!song || !mainWindow) {
@@ -280,7 +286,7 @@ async function handle(request: MidiEditRequest) {
             break;
         case 'programAt':
             editData((data) => {
-                setProgramChangeAt(data, request.channel, msToTick(request.ms), request.program);
+                setProgramChangeAt(data, request.channel, addTick(request.ms), request.program);
                 return undefined;
             });
             break;
