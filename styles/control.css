@@ -2512,55 +2512,90 @@ button.tt-sidebar-rail-btn:hover { color: var(--tt-text); }
     display: flex;
     flex: 1 0 auto;
     flex-direction: column;
-    gap: 8px;
+    gap: 12px;
 }
 
 /*
- * The sections are tiles in a grid of equal columns. SettingsTab.tsx counts the columns from the width
- * (--tt-set-columns), limits the width of the grid so that no tile gets wider than 560 px, and gives every tile the
- * number of small rows its height needs (masonry: no holes next to a tall tile).
+ * Overview: the sections are tiles of one size, in list order, row by row. SettingsTab.tsx counts the columns from
+ * the width (--tt-set-columns). The open section's panel is as wide as the grid, right below the row of its tile.
  */
 .tt-set-tiles {
     display: grid;
     grid-template-columns: repeat(var(--tt-set-columns, 1), minmax(0, 1fr));
-    grid-auto-rows: 4px;
-    grid-auto-flow: row dense;
-    column-gap: 12px;
-    align-items: start;
-    max-width: var(--tt-set-tiles-max, none);
+    gap: 12px;
 }
 
-.tt-set-section {
+.tt-set-tile-slot {
+    display: block;
     min-width: 0;
-    border: 1px solid var(--tt-border-strong);
-    border-radius: var(--tt-radius);
-    background: var(--tt-surface);
-    box-shadow: var(--tt-shadow-soft);
-    overflow: hidden;
+    height: 100px;
+    scroll-margin-top: calc(var(--tt-set-toolbar-height, 46px) + 6px);
 }
-/* A tile with a visual editor is two columns wide */
-.tt-set-multi .tt-set-section-wide { grid-column: span 2; }
 
-.tt-set-heading { margin: 0; font-size: inherit; }
-
-.tt-set-head {
-    display: flex;
-    align-items: center;
-    gap: 10px;
+.tt-set-tile {
+    position: relative;
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 4px 10px;
     width: 100%;
-    padding: 8px 12px 8px 8px;
-    border: 0;
+    height: 100%;
+    padding: 9px 12px 7px 10px;
+    border: 1px solid var(--tt-border-strong);
     border-radius: var(--tt-radius);
     color: var(--tt-text);
     background: var(--tt-raised);
+    box-shadow: var(--tt-shadow-soft);
     font: inherit;
     text-align: left;
 }
+.tt-set-tile:hover { background: var(--tt-raised-2); }
+.tt-set-tile:focus-visible { outline: 2px solid var(--tt-accent); outline-offset: 1px; }
+/* A section with changes that were not sent yet */
+.tt-set-tile-changed { box-shadow: inset 4px 0 0 var(--tt-accent), var(--tt-shadow-soft); }
+/* The open tile reaches down to its panel, like the tab of a folder */
+.tt-set-tile-open,
+.tt-set-tile-open:hover {
+    z-index: 1;
+    height: calc(100% + 13px);
+    padding-bottom: 20px;
+    border-color: var(--tt-accent);
+    border-bottom: 0;
+    border-radius: var(--tt-radius) var(--tt-radius) 0 0;
+    background: var(--tt-surface);
+}
+.tt-set-tile-open.tt-set-tile-changed { box-shadow: inset 4px 0 0 var(--tt-accent); }
+.tt-set-tile-open:not(.tt-set-tile-changed) { box-shadow: none; }
+.tt-set-tile-text { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.tt-set-tile .tt-set-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-set-tile .tt-set-description { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.tt-set-tile-foot { display: flex; grid-column: 1 / -1; align-items: center; gap: 8px; min-width: 0; }
+.tt-set-chevron { flex: 0 0 auto; margin-left: auto; color: var(--tt-muted); font-size: 12px; }
+.tt-set-tile-open .tt-set-chevron { color: var(--tt-accent-text); }
 
-.tt-set-section-open .tt-set-head { border-radius: var(--tt-radius) var(--tt-radius) 0 0; border-bottom: 1px solid var(--tt-border-strong); }
-.tt-set-head:hover { background: var(--tt-raised-2); }
-.tt-set-head:focus-visible { outline: 2px solid var(--tt-accent); outline-offset: -2px; }
-.tt-set-chevron { flex: 0 0 auto; width: 14px; color: var(--tt-muted); font-size: 12px; }
+.tt-set-panel {
+    grid-column: 1 / -1;
+    min-width: 0;
+    border: 1px solid var(--tt-accent);
+    border-radius: 0 0 var(--tt-radius) var(--tt-radius);
+    background: var(--tt-surface);
+}
+.tt-set-panel-head { display: flex; align-items: flex-start; gap: 12px; padding: 8px 8px 0 12px; }
+.tt-set-panel-head > .tt-set-description { flex: 1 1 auto; padding-top: 3px; font-size: 12.5px; }
+.tt-set-panel-head > .tt-hint-anchor { flex: 0 0 auto; }
+
+/* What a search found: one panel per section, with the section's name on top */
+.tt-set-result { border-color: var(--tt-border-strong); border-radius: var(--tt-radius); box-shadow: var(--tt-shadow-soft); overflow: hidden; }
+.tt-set-result-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    padding: 6px 12px 6px 8px;
+    border-bottom: 1px solid var(--tt-border-strong);
+    background: var(--tt-raised);
+    font-size: inherit;
+}
 
 .tt-set-head-icon {
     display: inline-flex;
@@ -2575,7 +2610,6 @@ button.tt-sidebar-rail-btn:hover { color: var(--tt-text); }
     font-size: 16px;
 }
 
-.tt-set-head-text { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
 .tt-set-title { color: var(--tt-text-strong); font-size: 15px; font-weight: 700; line-height: 1.25; }
 .tt-set-description { color: var(--tt-muted); font-size: 12px; line-height: 1.3; }
 .tt-set-count { flex: 0 0 auto; color: var(--tt-muted); font-size: 11.5px; white-space: nowrap; }
@@ -2595,10 +2629,19 @@ button.tt-sidebar-rail-btn:hover { color: var(--tt-text); }
 .tt-subtab-marker { padding: 0 6px; }
 .tt-tab-unsent { margin: 0 0 0 2px; }
 
-.tt-set-body { display: flex; flex-direction: column; gap: 10px; padding: 10px; }
+/* The visual editors first, at their limited width; the boxes of settings beside them where there is room, else below */
+.tt-set-body { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; padding: 10px; }
+.tt-set-editors { display: contents; }
+.tt-set-editors > .tt-set-visual { flex: 1 1 520px; min-width: 0; }
 
-/* The settings of a tile, one below the other; settings that belong together are in a box with a sub-heading */
-.tt-set-groups { display: flex; flex-direction: column; gap: 10px; }
+/* Settings that belong together are in a box with a sub-heading; the boxes are equal columns, as many as fit */
+.tt-set-groups {
+    display: grid;
+    flex: 1 1 440px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
+    gap: 10px;
+    min-width: 0;
+}
 .tt-set-box {
     min-width: 0;
     padding: 6px 10px 4px;
@@ -2614,17 +2657,12 @@ button.tt-sidebar-rail-btn:hover { color: var(--tt-text); }
     letter-spacing: 0.06em;
     text-transform: uppercase;
 }
-/* In a tile two columns wide the boxes stand side by side, and settings without a box are in two columns */
-.tt-set-section-wide .tt-set-groups {
+/* A section without sub-groups: one box as wide as the panel, its settings in the same columns */
+.tt-set-box-all { grid-column: 1 / -1; }
+.tt-set-box-all > .tt-set-rows {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
-    align-items: start;
-}
-.tt-set-section-wide .tt-set-group:not(.tt-set-box) { grid-column: 1 / -1; }
-.tt-set-section-wide .tt-set-group:not(.tt-set-box) > .tt-set-rows {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
-    column-gap: 24px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+    column-gap: 30px;
 }
 
 .tt-set-row {
@@ -2636,15 +2674,15 @@ button.tt-sidebar-rail-btn:hover { color: var(--tt-text); }
     border-top: 1px solid var(--tt-border);
     border-left: 3px solid transparent;
 }
-/* No line above the first setting of a box or tile (in two columns: a line above every one, so they line up) */
+/* No line above the first setting of a box (in columns: a line above every one, so they line up) */
 .tt-set-rows > .tt-set-row:first-child { border-top-color: transparent; }
-.tt-set-section-wide .tt-set-group:not(.tt-set-box) > .tt-set-rows > .tt-set-row { border-top-color: var(--tt-border); }
+.tt-set-box-all > .tt-set-rows > .tt-set-row { border-top-color: var(--tt-border); }
 
 .tt-set-row-changed { border-left-color: var(--tt-accent); background: var(--tt-accent-soft); }
 .tt-set-row-text { flex: 1 1 auto; min-width: 0; }
 .tt-set-row-text > .tt-hint-anchor { display: inline-block; max-width: 100%; }
 .tt-set-label { display: inline; margin: 0; color: var(--tt-text); font-size: 13px; font-weight: 500; cursor: help; }
-.tt-set-raw { margin-left: 8px; font-family: var(--tt-font-mono); font-size: 11px; font-weight: 400; color: var(--tt-muted); }
+.tt-set-raw { display: inline-block; margin-left: 8px; font-family: var(--tt-font-mono); font-size: 11px; font-weight: 400; color: var(--tt-muted); }
 .tt-set-help { color: var(--tt-muted); font-size: 11.5px; line-height: 1.35; overflow-wrap: anywhere; }
 .tt-set-row-field { display: flex; flex: 0 0 auto; flex-direction: column; align-items: flex-end; gap: 1px; width: 170px; }
 .tt-set-field { display: flex; align-items: center; justify-content: flex-end; gap: 6px; width: 100%; min-height: 28px; }
@@ -2712,7 +2750,7 @@ button.tt-sidebar-rail-btn:hover { color: var(--tt-text); }
     display: flex;
     flex-direction: column;
     gap: 8px;
-    /* A box like the boxes of settings below it; never wider than this, also in a wide tile */
+    /* A box like the boxes of settings below it; never wider than this, also in a wide panel */
     max-width: 908px;
     padding: 10px 12px 12px;
     border: 1px solid var(--tt-border);
@@ -2751,10 +2789,6 @@ button.tt-sidebar-rail-btn:hover { color: var(--tt-text); }
 .tt-limits-line { stroke: var(--tt-muted); stroke-width: 1; stroke-dasharray: 2 3; }
 .tt-limits-duty { fill: none; stroke: var(--tt-warn-strong); stroke-width: 1.5; stroke-dasharray: 5 3; }
 
-@media (max-width: 1000px) {
-    .tt-set-description { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-}
-
 /* Sliders of the visual editors (also the label styles of the setup assistant) */
 .tt-quick-row {
     display: flex;
@@ -2770,7 +2804,6 @@ button.tt-sidebar-rail-btn:hover { color: var(--tt-text); }
 .tt-set-visual .tt-quick-range { flex: 1 1 120px; width: auto; min-width: 90px; max-width: 220px; }
 .tt-set-visual .tt-quick-value { flex: 0 0 170px; }
 .tt-set-visual-picture > .tt-hint-anchor { display: block; }
-.tt-set-section { scroll-margin-top: var(--tt-set-toolbar-height, 46px); }
 .tt-quick-value { flex: 0 0 64px; font-family: var(--tt-font-mono); font-size: 12px; color: var(--tt-muted); }
 .tt-quick-dirty.form-control { border-color: var(--tt-accent); }
 .tt-option-tools { display: inline-flex; gap: 2px; flex: 0 0 auto; text-transform: none; }
