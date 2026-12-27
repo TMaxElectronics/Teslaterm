@@ -91,6 +91,8 @@ class PreviewRouter implements PreviewHooks {
     private vms?: {name: string, programs: FullVMSData};
     // Range scales in the VMS frames a twin got last (the twin gets the bytes its coil's firmware gets)
     private twinRangeScale = new Map<CoilID, boolean>();
+    // The same for the burst length (a twin of a coil without it gets a map without burst writes)
+    private twinBurst = new Map<CoilID, boolean>();
     private processIPC: MainIPC;
     // Simulated coils (docs 01): offline coils emulated from the settings cached at their last connect. They stay
     // simulated when the real coil connects again, until the user switches to it.
@@ -282,7 +284,8 @@ class PreviewRouter implements PreviewHooks {
     /** A twin made before its coil connected (or with other firmware) gets the presets as this coil reads them */
     private refreshTwinVMS(coil: CoilID) {
         const support = vmsSupportOf(coil, this.coilNames.get(coil));
-        if (this.twins.has(coil) && this.twinRangeScale.get(coil) !== support.rangeScale) {
+        if (this.twins.has(coil) && (this.twinRangeScale.get(coil) !== support.rangeScale ||
+            this.twinBurst.get(coil) !== support.burst)) {
             this.sendVMS(coil);
         }
     }
@@ -294,6 +297,7 @@ class PreviewRouter implements PreviewHooks {
         }
         const support = vmsSupportOf(coil, this.coilNames.get(coil));
         this.twinRangeScale.set(coil, support.rangeScale);
+        this.twinBurst.set(coil, support.burst);
         const frames = twinFramesFor(this.vms.programs, support).map((frame) => Array.from(frame));
         this.send({coil, frames, type: 'vms'});
     }
@@ -482,6 +486,7 @@ class PreviewRouter implements PreviewHooks {
             if (!candidates.includes(coil) || !this.needsTwin(coil)) {
                 this.twins.delete(coil);
                 this.twinRangeScale.delete(coil);
+                this.twinBurst.delete(coil);
                 this.send({coil, type: 'destroy'});
             }
         }
