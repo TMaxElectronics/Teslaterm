@@ -40,7 +40,7 @@ function Sparkline(props: {points: number[]}) {
  * Overlay in the bottom left corner of the block graph: the values the VMS sets on the newest previewed voice right
  * now (the last note started; ud3synth_voice_values), with
  * a small graph of the last seconds. Volume, frequency and ontime are always shown, other values if the map's blocks
- * change them.
+ * change them (the burst length in pulses, 0 = continuous).
  */
 export function VoiceOverlay(props: {engine?: PreviewEngine, map: BlockMap}) {
     const [current, setCurrent] = useState<number[]>();
@@ -55,6 +55,11 @@ export function VoiceOverlay(props: {engine?: PreviewEngine, map: BlockMap}) {
                 const next: Histories = {};
                 VOICE_VALUE_ORDER.forEach((value, i) => {
                     const points = old[value] || [];
+                    // A value the engine doesn't give (older build, e.g. no burst length) gets no graph
+                    if (state.values && state.values[i] === undefined) {
+                        next[value] = [];
+                        return;
+                    }
                     next[value] = [...points.slice(-(HISTORY - 1)), state.values ? state.values[i] / 1e6 : 0];
                 });
                 return next;
@@ -72,7 +77,8 @@ export function VoiceOverlay(props: {engine?: PreviewEngine, map: BlockMap}) {
     return <div className={'tt-vov'} aria-label={'Values of the previewed note'}>
         {shown.map((value) => {
             const info = targetInfo(value);
-            const model = current ? current[VOICE_VALUE_ORDER.indexOf(value)] / 1e6 : undefined;
+            const raw = current?.[VOICE_VALUE_ORDER.indexOf(value)];
+            const model = raw === undefined ? undefined : raw / 1e6;
             return <div className={'tt-vov-row'} key={value}>
                 <span className={'tt-vov-name'}>{info.name}</span>
                 <span className={'tt-vov-value'}>{model === undefined ? '–' : formatDisplay(info, model)}</span>

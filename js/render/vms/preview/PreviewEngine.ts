@@ -27,11 +27,14 @@ export interface PreviewState {
     values?: number[];
 }
 
-/** Order of PreviewState.values (ud3synth_voice_values) */
+/**
+ * Order of PreviewState.values (ud3synth_voice_values). An engine can give fewer values than listed (older builds: no
+ * burst length): the missing ones are undefined.
+ */
 export const VOICE_VALUE_ORDER = [
     KnownValue.onTime, KnownValue.volume, KnownValue.frequency, KnownValue.noise, KnownValue.circ1, KnownValue.circ2,
     KnownValue.circ3, KnownValue.circ4, KnownValue.HyperVoice_Count, KnownValue.HyperVoice_Volume,
-    KnownValue.HyperVoice_Phase,
+    KnownValue.HyperVoice_Phase, KnownValue.burstLength,
 ];
 
 export type PreviewListener = (state: PreviewState) => any;

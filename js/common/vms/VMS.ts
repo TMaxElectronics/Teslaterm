@@ -42,7 +42,11 @@ export const AFFECTED_VALUES: AffectedValue[] = [
     KnownValue.HyperVoice_Count, KnownValue.HyperVoice_Phase, KnownValue.HyperVoice_Volume,
 ];
 
-/** Values a block can read as a variable. Not the burst length: the UD3 doesn't give it back (reads 0) */
+/**
+ * Values a block can read as a variable. Not the burst length: a UD3 with vms_burst gives it back, but only the length
+ * a block last wrote (not the pulses left), and a UD3 without it doesn't know the value. The editor's value overlay
+ * shows it (ud3synth_voice_values)
+ */
 export function isReadableValue(value: KnownValue) {
     return value !== KnownValue.burstLength;
 }
