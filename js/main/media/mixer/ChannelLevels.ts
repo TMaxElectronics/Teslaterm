@@ -1,11 +1,12 @@
 import {MidiEvent} from "midi-file";
+import {withVelocityGain} from "../../../common/MidiVelocityGain";
 import {VolumeChannel} from "../../../common/MixerTypes";
 
 /*
  * How loud each track plays right now (0..1), for the X-Touch's level meters. Worked out from what is sent to the
  * coils, not from audio, so it costs next to nothing:
- * - MIDI: the velocity of the loudest note held on the channel. A note that was shorter than a meter update still
- *   shows for a moment.
+ * - MIDI: the velocity of the loudest note held on the channel, as the coils play it (with the UD3's velocity gain).
+ *   A note that was shorter than a meter update still shows for a moment.
  * - SID: each voice's envelope (attack / decay / sustain / release like the SID chip, simplified to straight lines)
  *   times the SID's master volume. The noise track shows the voices that play noise.
  * The song's level before the mixer (faders, mute and solo don't change it).
@@ -48,7 +49,7 @@ export function clearMidiLevels() {
     lastNoteOn.length = 0;
 }
 
-function midiLevel(channel: number) {
+function midiLevel(channel: number, velocityGain: boolean) {
     let velocity = 0;
     for (const v of heldNotes[channel]?.values() ?? []) {
         velocity = Math.max(velocity, v);
@@ -57,7 +58,7 @@ function midiLevel(channel: number) {
     if (last && Date.now() - last.at < MIDI_PEAK_HOLD_MS) {
         velocity = Math.max(velocity, last.velocity);
     }
-    return velocity / 127;
+    return (velocityGain ? withVelocityGain(velocity) : velocity) / 127;
 }
 
 // ---- SID ----
@@ -134,10 +135,10 @@ function sidLevel(channel: VolumeChannel) {
     return typeof channel === 'number' ? sidLevels[channel] ?? 0 : 0;
 }
 
-/** Level of a track of the playing song, 0..1 */
-export function channelLevel(channel: VolumeChannel, sid: boolean) {
+/** Level of a track of the playing song, 0..1. velocityGain: the UD3 raises MIDI velocities (not for SID) */
+export function channelLevel(channel: VolumeChannel, sid: boolean, velocityGain: boolean) {
     if (sid) {
         return sidLevel(channel);
     }
-    return typeof channel === 'number' ? midiLevel(channel) : 0;
+    return typeof channel === 'number' ? midiLevel(channel, velocityGain) : 0;
 }

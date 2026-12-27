@@ -2,6 +2,7 @@ import {CoilID} from "../../common/constants";
 import {IPC_CONSTANTS_TO_MAIN} from "../../common/IPCConstantsToMain";
 import {IPC_CONSTANTS_TO_RENDERER, UD3ConfigOption, UD3ConfigType} from "../../common/IPCConstantsToRenderer";
 import {SynthType} from "../../common/MediaTypes";
+import {undoVelocityGain} from "../../common/MidiVelocityGain";
 import {PreviewSyncState, TwinMessage} from "../../common/PreviewTypes";
 import {FullVMSData} from "../../common/vms/VMS";
 import {loadVMSFromFile} from "../../common/vms/VMSFileIO";
@@ -642,6 +643,11 @@ class PreviewRouter implements PreviewHooks {
         // Like Connected.sendMIDI: the synth is switched to MIDI whenever MIDI is sent
         this.switchTwinSynth(coil, twin, SynthType.MIDI);
         trackNotes(twin.notes, bytes);
+        // The PC synth always has the velocity gain: undone for a coil whose firmware doesn't have it
+        if ((bytes[0] & 0xf0) === NOTE_ON && bytes[2] > 0 &&
+            !vmsSupportOf(coil, this.coilNames.get(coil)).velocityGain) {
+            bytes = [bytes[0], bytes[1], undoVelocityGain(bytes[2])];
+        }
         // The time the message belongs to: song events keep their exact timing, anything else is "now". Live mode:
         // played at once (the fixed delay that keeps a song's notes evenly spaced would only add latency)
         const at = media_state.live ? undefined : playingEventTime() ?? Date.now();

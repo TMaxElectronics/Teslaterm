@@ -4,10 +4,11 @@ import {IPC_CONSTANTS_TO_RENDERER} from "../../../common/IPCConstantsToRenderer"
 import {PlayerActivity} from "../../../common/MediaTypes";
 import {VolumeChannel} from "../../../common/MixerTypes";
 import {LevelMeterState} from "../../../common/SurfaceTypes";
-import {getCoils} from "../../connection/connection";
+import {getCoils, getConnectedCoils, getMixer} from "../../connection/connection";
 import {ipcs, processIPC} from "../../ipc/IPCProvider";
 import {isCoilInPreview, isCoilSimulated} from "../../preview/PreviewState";
 import {isSID, media_state} from "../media_player";
+import {vmsSupportOf} from "../../vms/VMSCoilSupport";
 import {channelLevel} from "./ChannelLevels";
 
 /*
@@ -60,12 +61,24 @@ export function coilLevel(coil: CoilID) {
     return samples && samples.length > 0 ? samples.reduce((sum, s) => sum + s.level, 0) / samples.length : 0;
 }
 
+/** One meter per track for all coils: with the velocity gain if any connected coil that plays the track has it */
+function hasVelocityGain(channel: VolumeChannel) {
+    const mixer = getMixer();
+    return typeof channel === 'number' && getConnectedCoils().some(
+        (coil) => (mixer?.isRoutedTo(coil, channel) ?? true) && vmsSupportOf(coil).velocityGain,
+    );
+}
+
 /** How loud a track of the song plays now (0 unless playing) */
 export function trackLevel(channel: VolumeChannel) {
     if (media_state.live) {
-        return channelLevel(channel, false);
+        return channelLevel(channel, false, hasVelocityGain(channel));
     }
-    return media_state.state === PlayerActivity.playing ? channelLevel(channel, isSID(media_state.type)) : 0;
+    if (media_state.state !== PlayerActivity.playing) {
+        return 0;
+    }
+    const sid = isSID(media_state.type);
+    return channelLevel(channel, sid, !sid && hasVelocityGain(channel));
 }
 
 function sendToScreen() {

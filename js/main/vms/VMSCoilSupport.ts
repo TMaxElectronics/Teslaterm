@@ -1,5 +1,6 @@
 import {
     CoilID,
+    FEATURE_MIDI_VEL_GAIN,
     FEATURE_VMS_BURST,
     FEATURE_VMS_DELAY_BLOCK,
     FEATURE_VMS_NOISE_DEPTH,
@@ -23,10 +24,15 @@ export interface CoilVMSSupport {
     // The noise percentage sets the depth of the jitter (older firmware: nearly on/off). The PC synth always has it, so
     // the twin of an older coil plays noise between 0 and 100 % weaker than the coil (SessionVMS says so)
     noiseDepth: boolean;
+    // Note-on velocities are played × 1.27 (common/MidiVelocityGain.ts). The PC synth always does that, so the twin of
+    // an older coil gets them scaled down (PreviewRouter)
+    velocityGain: boolean;
 }
 
 // Current firmware: for the editor's own preview and coils that were never connected in this session
-const CURRENT: CoilVMSSupport = {burst: true, delayBlock: true, noiseDepth: true, portamento: true, rangeScale: true};
+const CURRENT: CoilVMSSupport = {
+    burst: true, delayBlock: true, noiseDepth: true, portamento: true, rangeScale: true, velocityGain: true,
+};
 
 // Last seen per UD3 name, for the PC twin of a coil that went offline
 const lastSeen = new Map<string, CoilVMSSupport>();
@@ -40,6 +46,7 @@ export function vmsSupportOf(coil: CoilID, coilName?: string): CoilVMSSupport {
             noiseDepth: connection.getFeatureValue(FEATURE_VMS_NOISE_DEPTH) === '1',
             portamento: connection.getFeatureValue(FEATURE_VMS_PORTAMENTO) === '1',
             rangeScale: connection.getFeatureValue(FEATURE_VMS_RANGE_SCALE) === '1',
+            velocityGain: connection.getFeatureValue(FEATURE_MIDI_VEL_GAIN) === '1',
         };
         const name = connection.getUDName();
         if (name) {

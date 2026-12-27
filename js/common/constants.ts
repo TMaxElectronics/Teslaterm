@@ -53,6 +53,9 @@ export const FEATURE_VMS_NOISE_DEPTH = "vms_noise_depth";
 // UD3 firmware that sends the tuning sweep as data ("tune sweep" / "tune stop", TT_TUNE_* frames). Missing = older
 // firmware (only "tune", which draws a picture)
 export const FEATURE_TUNE_DATA = "tune_data";
+// UD3 firmware that plays MIDI note-on velocities × 1.27, clipped at 127 (MidiVelocityGain.ts). Missing = older firmware:
+// velocities as they are
+export const FEATURE_MIDI_VEL_GAIN = "midi_vel_gain";
 export const LAST_SUPPORTED_PROTOCOL = 3.0;
 export const MIN_MULTICOIL_PROTOCOL = 3.0;
 
