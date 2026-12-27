@@ -131,6 +131,8 @@ function sliderForUnit(info: UnitInfo): SliderScale | undefined {
 /** A constant in display units, or "take from a variable" */
 // The absolute frequency's unit without the 1 to 20000 Hz limit: for a sine's amplitude (a swing of 0 Hz is fine)
 const UNCLAMPED_HZ = {...targetInfo(KnownValue.freqCurrent), fromDisplay: (d: number) => Math.max(0, d) / 1e5};
+// ... and signed, for a Linear block's step on it (it may fall)
+const SIGNED_HZ = {...targetInfo(KnownValue.freqCurrent), fromDisplay: (d: number) => d / 1e5};
 
 function ValueField(props: {label: string, help: string, value: ConstantOrValue, info: UnitInfo,
     // A slider next to the number (constants only)
@@ -183,7 +185,10 @@ function ValueField(props: {label: string, help: string, value: ConstantOrValue,
                 ...(fitted.rangeScale ? {rangeScale: fitted.rangeScale} : {})});
         };
         // A new range goes from 0 to 1 of the field's unit (e.g. 0 to 100 %)
-        const defaultHigh = scale >= 1000 ? scale : 127;
+        // (not above the unit's highest value: 20000 Hz for the absolute frequency)
+        const highest = info.fromDisplay(1e12) * scale;
+        const defaultHigh = Math.min(scale >= 1000 ? scale : 127, Number.isFinite(highest) && highest > 0 ? highest :
+            Infinity);
         const unmapped = (k: KnownValue) => {
             const {rangeScale, ...rest} = value;
             return {...rest, rangeEnd: 0, rangeStart: 0, value: k};
@@ -364,7 +369,7 @@ function ModulationFields(props: {block: Block, update: (patch: Partial<Block>) 
                 label={'Step per period'}
                 help={'Added every period; negative to fall'}
                 value={m.slope}
-                info={info}
+                info={block.target === KnownValue.freqCurrent ? SIGNED_HZ : info}
                 scale={getConstantScale(AmbiguousValue.param1, m.type)}
                 readOnly={props.readOnly}
                 onChange={(slope) => set({...m, slope})}
@@ -502,12 +507,22 @@ export function Inspector(props: InspectorProps) {
                     title={info.help}
                     onChange={(ev) => {
                         const target = Number(ev.target.value) as AffectedValue;
-                        const value = block.targetFactor;
                         // To the absolute frequency: a number from another value (e.g. 100 % = 1) would be 100 kHz
-                        // there, so it is brought into 1 to 20000 Hz (only on this change, presets aren't rewritten)
-                        update(target === KnownValue.freqCurrent && value.type === 'constant' ?
-                            {target, targetFactor: {type: 'constant', value: targetInfo(target).fromDisplay(
-                                targetInfo(target).toDisplay(value.value))}} : {target});
+                        // there, so it is brought into 1 to 20000 Hz (only on this change, presets aren't rewritten):
+                        // the target value, a sine's centre
+                        if (target !== KnownValue.freqCurrent) {
+                            update({target});
+                            return;
+                        }
+                        const hz = targetInfo(target);
+                        const inRange = (v: ConstantOrValue): ConstantOrValue => v.type === 'constant' ?
+                            {type: 'constant', value: hz.fromDisplay(hz.toDisplay(v.value))} : v;
+                        const m = block.modulation;
+                        update({
+                            modulation: m.type === ModulationType.sine ? {...m, offset: inRange(m.offset)} : m,
+                            target,
+                            targetFactor: inRange(block.targetFactor),
+                        });
                     }}
                 >
                     {AFFECTED_VALUES.map((v) => <option key={v} value={v}>{targetInfo(v).name}</option>)}

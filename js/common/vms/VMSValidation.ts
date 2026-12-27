@@ -399,7 +399,8 @@ function absoluteFrequencyOutside(block: Block): string | undefined {
         return undefined;
     }
     const info = targetInfo(KnownValue.freqCurrent);
-    const value = block.targetFactor;
+    // A sine doesn't use its target value: what it sets swings around its centre
+    const value = block.modulation.type === ModulationType.sine ? block.modulation.offset : block.targetFactor;
     let ends: number[];
     if (value.type === 'constant') {
         ends = [info.toDisplay(value.value)];
@@ -573,8 +574,9 @@ export function validateProgram(program: Program): Issue[] {
                 issues.push({
                     ...where,
                     level: 'warning',
-                    message: `Block #${block.uid} sets the absolute frequency to ${outside}, outside 1 to 20000 Hz. ` +
-                        'Enter a frequency in that range.',
+                    message: `Block #${block.uid} ${block.modulation.type === ModulationType.sine ?
+                        'swings the absolute frequency around' : 'sets the absolute frequency to'} ${outside}, ` +
+                        'outside 1 to 20000 Hz. Enter a frequency in that range.',
                 });
             }
             if (block.modulation.type === ModulationType.sine && block.outputBlocks.length > 0 && !block.persistent) {
