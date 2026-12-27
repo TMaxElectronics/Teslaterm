@@ -509,6 +509,9 @@ export function ControllerDrawLane(props: {
         };
         const drawn = stroke.current;
         ctx.textAlign = 'right';
+        // The text at the top right, or at the bottom right where the line runs along the top there
+        const rightValue = drawn && last.current ? last.current.value : valueAtMs(values, view.startMs + view.lengthMs);
+        const textY = rightValue !== undefined && yOf(rightValue) < height / 3 ? height - DRAW_PAD - 4 : DRAW_PAD + 4;
         if (drawn && drawn.size > 0) {
             const keys = [...drawn.keys()].sort((a, b) => a - b);
             const from = keys[0];
@@ -521,7 +524,7 @@ export function ControllerDrawLane(props: {
             if (point) {
                 ctx.fillStyle = strong;
                 ctx.fillText((carry.current ? 'Keeps ' : '') + valueText(point.value), width - 6,
-                    DRAW_PAD + 4);
+                    textY);
             }
         } else {
             if (values.length > 0) {
@@ -532,7 +535,7 @@ export function ControllerDrawLane(props: {
             const point = hovered !== undefined ? values[hovered] : undefined;
             if (!point && props.enabled) {
                 ctx.fillStyle = text;
-                ctx.fillText('Right-drag keeps the last value', width - 6, DRAW_PAD + 4);
+                ctx.fillText('Right-drag keeps the last value', width - 6, textY);
             }
             if (point) {
                 ctx.strokeStyle = strong;
@@ -540,7 +543,7 @@ export function ControllerDrawLane(props: {
                 ctx.strokeRect(Math.round(xOf(point.ms)) - 4, yOf(point.value) - 4, 8, 8);
                 ctx.fillStyle = strong;
                 ctx.fillText(`${formatTime(point.ms)}: ${valueText(point.value)}`, width - 6,
-                    DRAW_PAD + 4);
+                    textY);
             }
         }
         ctx.textAlign = 'left';
