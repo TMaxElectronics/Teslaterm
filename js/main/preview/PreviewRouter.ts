@@ -161,8 +161,7 @@ class PreviewRouter implements PreviewHooks {
         }
         this.switchTwinSynth(coil, twin, SynthType.SID);
         // SID times are process.hrtime microseconds; the twins need wall clock time (Date.now() based)
-        const wallTime = Date.now() * 1000 + (time - microtime.now());
-        this.send({coil, registers: Array.from(registers), time: wallTime, type: 'sid'});
+        this.send({coil, registers: Array.from(registers), time: microtime.toWallClock(time), type: 'sid'});
         return false;
     }
 

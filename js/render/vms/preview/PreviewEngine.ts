@@ -94,6 +94,32 @@ function audioClockOffset(context: BaseAudioContext) {
     return offset;
 }
 
+/*
+ * Mapping from the wall clock (Date.now(), which the main process stamps notes and SID frames with) to the page clock
+ * (performance.now()). It is measured, not taken from performance.timeOrigin: the page clock never jumps, but the wall
+ * clock does when Windows corrects the PC's time. After such a correction (2026-12-27: 3 s back) the two differed by
+ * that much until Teslaterm was restarted, every time stamp was mapped 3 s into the past, and everything played the
+ * moment it arrived instead of at its time: SID frames come four at a time, so three of four were heard for a
+ * millisecond and the fourth for 80 ms.
+ * Date.now() counts whole milliseconds: the offset is averaged over the calls (to well below a millisecond) and jumps
+ * when the wall clock does.
+ */
+let wallClockOffset: number | undefined;
+const WALL_JUMP_MS = 5;
+const WALL_FOLLOW = 0.02;
+
+/** performance.now() time (ms) of a Date.now() time */
+function pageTimeOf(atMs: number) {
+    // The middle of the millisecond Date.now() is in
+    const sample = Date.now() + 0.5 - performance.now();
+    if (wallClockOffset === undefined || Math.abs(sample - wallClockOffset) > WALL_JUMP_MS) {
+        wallClockOffset = sample;
+    } else {
+        wallClockOffset += (sample - wallClockOffset) * WALL_FOLLOW;
+    }
+    return atMs - wallClockOffset;
+}
+
 export class PreviewEngine {
     /**
      * A new simulated UD3. With a shared output it plays into that output and close() leaves the context open;
@@ -217,7 +243,7 @@ export class PreviewEngine {
         if (known !== undefined) {
             return known;
         }
-        const time = audioClockOffset(this.context) + (atMs - performance.timeOrigin) / 1000;
+        const time = audioClockOffset(this.context) + pageTimeOf(atMs) / 1000;
         this.rememberedTimes.set(atMs, time);
         if (this.rememberedTimes.size > REMEMBERED_TIMES) {
             this.rememberedTimes.delete(this.rememberedTimes.keys().next().value);
