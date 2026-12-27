@@ -542,6 +542,7 @@ function updateMixerState(mixer: SavedMixerState): LoadedMixerState {
     }
     const uniqueChannels: number[] = [];
     const programsByChannel = new Map<ChannelID, number[]>();
+    // In percent (CC 7 value 127 = 100 %), as the mixer uses it
     const volumesByChannel = new Map<ChannelID, number[]>();
     const namesByTrack = new Map<number, string[]>();
     const tracksByChannel = new Map<ChannelID, number[]>();
@@ -588,7 +589,7 @@ function updateMixerState(mixer: SavedMixerState): LoadedMixerState {
         const oldSettings = result.faders.masterSettings.channelSettings[channel] || {};
         if (!('volumePercent' in oldSettings)) {
             result.faders.masterSettings.channelSettings[channel] = {
-                volumePercent: volume * 100 / 127,
+                volumePercent: volume,
                 ...oldSettings,
             };
         }
