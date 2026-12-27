@@ -1,5 +1,5 @@
 import {Block, BlockId, BlockMap, ConstantOrValue, KnownValue, ModulationType, NoteOffBehavior, Program} from "./VMS";
-import {changesValue, isDelay} from "./VMSDelays";
+import {changesValue, isDelay, OLD_JUMP_WAIT_MS} from "./VMSDelays";
 import {isMappedVariable, rangeFactor} from "./VMSRanges";
 import {MAX_SINE_STEP} from "./VMSSpeed";
 import {isMidiCC, MAX_ABSOLUTE_HZ, MIN_ABSOLUTE_HZ, MODULATION_INFO, sourceName, targetInfo} from "./VMSUnits";
@@ -107,7 +107,8 @@ export function rangeCollisions(program: Program): Array<[number, number]> {
  *   starts next blocks). A sine never reaches its target, so it runs until the key is released.
  * - Releasing the key ends every running (normal) block and starts its off block. A block without an off block just
  *   ends; the release blocks of the other running blocks keep going. If none of them has an off block, current
- *   firmware silences the voice, released firmware leaves it at its last values: stuck if it still sounds.
+ *   firmware silences the voice, released firmware leaves it at its last values: stuck if it still sounds (a warning,
+ *   since current firmware handles it).
  * - The note ends when the volume (or the ontime) is 0, or with a finite burst (burst length above 0, also one that
  *   can't reach 0 from a variable): the voice plays the rest of the pulses and stops (user 2026-12-27: a burst is a
  *   valid end). A sustain block that keeps writing the burst length starts a new burst every period: no end. If no
@@ -295,15 +296,20 @@ function checkStuckNotes(map: BlockMap, label: string, mapIndex: number): Issue[
         const offBlocks = ids.map((id) => findIn(map, id)?.offBlock).filter((id) => id !== undefined);
         if (offBlocks.length === 0) {
             // No release starts. Current firmware silences the voice then (VMS_nextBlock, VMS_silenceVoice); released
-            // firmware only removes the blocks and the voice keeps its last values: stuck if it still sounds. Not a
-            // state with a Jump about to run (a Jump runs the moment it starts, before a release can be noticed) or a
-            // Delay waiting (Delays need a current firmware, which cuts the note)
-            const jumpPending = state.running.some((e) => !e.endsWith('!') &&
-                [ModulationType.step, ModulationType.delay].includes(findIn(map, Number(e))?.modulation.type));
-            if (!jumpPending && !silent(state, map)) {
+            // firmware only removes the blocks and the voice keeps its last values: stuck if it still sounds. A
+            // warning, not an error: only older firmware gets it wrong. Not a state that lasts only a few ms: a Jump
+            // or Delay that waits at most OLD_JUMP_WAIT_MS before it moves on (current firmware runs a Jump at once,
+            // older firmware first waits its period; older firmware gets a Delay as a Jump that waits its time,
+            // withoutDelayBlocks). A longer wait counts: a release during it gets stuck on older firmware.
+            const shortWait = state.running.some((e) => {
+                const block = e.endsWith('!') ? undefined : findIn(map, Number(e));
+                return block && [ModulationType.step, ModulationType.delay].includes(block.modulation.type) &&
+                    block.periodMS <= OLD_JUMP_WAIT_MS;
+            });
+            if (!shortWait && !silent(state, map)) {
                 issues.push({
                     blockId: ids[0],
-                    level: 'error',
+                    level: 'warning',
                     mapIndex,
                     message: `${label}: if the key is released while ${list(ids)} ${ids.length > 1 ? 'run' : 'runs'}, ` +
                         `nothing starts (no off block) and the volume is still up. Current UD3 firmware cuts the ` +

@@ -246,19 +246,19 @@ export function blockValueText(modulation: Modulation, targetFactor: ConstantOrV
 
 export const MODULATION_INFO: {[type in ModulationType]: {name: string, icon: string, help: string}} = {
     [ModulationType.exp]: {
-        help: 'Multiplies the value by a factor every period until it reaches the target: above 1 it rises ' +
-            '(starting from at least 0.1 %), below 1 it falls',
+        help: 'Changes the value by the same ratio every period until it reaches the target: rising starts slowly ' +
+            '(from at least 0.1 %) and speeds up, falling starts fast and slows down',
         icon: 'graph-up-arrow',
         name: 'Exponential',
     },
     [ModulationType.exp_inverse]: {
-        help: 'Approaches the target from below, shrinking the remaining difference by a factor every period ' +
-            '(use a factor below 1). For falling values use Exponential with a factor below 1.',
+        help: 'Rises towards the target: fast at first, slowing down as it gets close. For falling values use ' +
+            'Exponential.',
         icon: 'graph-down-arrow',
         name: 'Exponential (towards target)',
     },
     [ModulationType.linear]: {
-        help: 'Adds a fixed step every period until it reaches the target',
+        help: 'Changes the value at an even speed until it reaches the target',
         icon: 'slash-lg',
         name: 'Linear',
     },
@@ -320,7 +320,7 @@ export function describeBlock(target: AffectedValue, modulation: Modulation, tar
     const constant = (v: ConstantOrValue, f: (n: number) => string) => v.type === 'constant' ? f(v.value) :
         `from ${sourceName(v.value)}`;
     // The speed in a quantity people think in (VMSSpeed), where there is one
-    const speed = speedText(target, modulation, periodMS);
+    const speed = speedText(target, modulation, periodMS, targetFactor);
     if (speed && modulation.type !== ModulationType.sine) {
         return `${info.name} ${verb} ${to}, ${speed}`;
     }

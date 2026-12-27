@@ -13,7 +13,7 @@ import {
     ModulationType,
     RANGE_SCALE_FACTORS,
 } from "../../../common/vms/VMS";
-import {changeBlockType, MIN_PERIOD_MS, setSustain} from "../../../common/vms/VMSOperations";
+import {changeBlockType, makeInitialModulation, MIN_PERIOD_MS, setSustain} from "../../../common/vms/VMSOperations";
 import {isDelay, isInstantJump} from "../../../common/vms/VMSDelays";
 import {
     describeBlock,
@@ -30,7 +30,9 @@ import {BlockRole} from "../../../common/vms/VMSValidation";
 import {AmbiguousValue, getConstantScale} from "../../../common/vms/LegacyVMSParser";
 import {fitRange, isMappedVariable, RANGE_MAX, RANGE_MIN, rangeFactor} from "../../../common/vms/VMSRanges";
 import {Hint, Icon, useStoredState} from "../../TTWidgets";
-import {roundSpeed, solveSpeed, speedView, SpeedView, withinTolerance} from "../../../common/vms/VMSSpeed";
+import {
+    approachSpeedNote, roundSpeed, solveSpeed, speedView, SpeedView, withinTolerance,
+} from "../../../common/vms/VMSSpeed";
 import {GraphSelection} from "./BlockGraph";
 import {NumberField} from "./NumberField";
 
@@ -140,6 +142,8 @@ function ValueField(props: {label: string, help: string, value: ConstantOrValue,
     slider?: SliderScale,
     // Firmware units per model unit of a constant here (getConstantScale): turns a mapped (raw) result into units
     scale: number,
+    // The constant when "take from a variable" is unticked (default 0; a speed needs a value that moves)
+    untick?: number,
     onChange: (v: ConstantOrValue) => any, readOnly: boolean}) {
     const {value, info, scale} = props;
     const fromVariable = value.type === 'value';
@@ -305,7 +309,7 @@ function ValueField(props: {label: string, help: string, value: ConstantOrValue,
                         className={'form-check-input'}
                         checked={fromVariable}
                         disabled={props.readOnly}
-                        onChange={() => props.onChange(fromVariable ? {type: 'constant', value: 0} :
+                        onChange={() => props.onChange(fromVariable ? {type: 'constant', value: props.untick ?? 0} :
                             {rangeEnd: 0, rangeStart: 0, type: 'value', value: KnownValue.circ1})}
                     /> take from a variable
                 </label>
@@ -346,6 +350,14 @@ function ValueField(props: {label: string, help: string, value: ConstantOrValue,
 function hasSpeed(block: Block) {
     return [ModulationType.exp, ModulationType.exp_inverse, ModulationType.linear, ModulationType.sine]
         .includes(block.modulation.type);
+}
+
+/** The speed (factor, step) of a new block of the type: what unticking "take from a variable" sets */
+function defaultSpeed(type: ModulationType) {
+    const m = makeInitialModulation(type, {type: ModulationType.step});
+    const speed = m.type === ModulationType.sine ? m.timeIncrement : m.type === ModulationType.linear ? m.slope :
+        m.type === ModulationType.exp || m.type === ModulationType.exp_inverse ? m.growthFactor : undefined;
+    return speed?.type === 'constant' ? speed.value : undefined;
 }
 
 /** The variable a speed takes when "take from a variable" is ticked (like ValueField) */
@@ -411,8 +423,8 @@ function SpeedField(props: {block: Block, view: SpeedView, update: (patch: Parti
         </div>
         {current && (differs || current.fromMS !== current.toMS) && <div className={'tt-note'}>
             {missed ? <>The closest possible is {roundSpeed(current.reached)} {view.unit} (typed {current.typed}). </> :
-                differs && <>{roundSpeed(current.reached)} {view.unit} is as close to {current.typed} as the UD3
-                    gets. </>}
+                differs && <>{roundSpeed(current.reached)} {view.unit} is the closest to {current.typed} at a period
+                    of {current.toMS} ms. </>}
             {current.fromMS !== current.toMS && <>The period changed from {current.fromMS} to {current.toMS} ms to get
                 {missed ? ' this close' : ' there'} (at {current.fromMS} ms it can't get within 2 %).</>}
         </div>}
@@ -449,8 +461,9 @@ function ModulationFields(props: {block: Block, update: (patch: Partial<Block>) 
         case ModulationType.delay:
             return null;
         case ModulationType.exp:
-        case ModulationType.exp_inverse:
-            return <ValueField
+        case ModulationType.exp_inverse: {
+            const note = props.raw ? undefined : approachSpeedNote(block.target, m);
+            return <>{note && <div className={'tt-note'}>{note}</div>}<ValueField
                 label={m.type === ModulationType.exp ? 'Factor per period' : 'Remaining difference per period'}
                 help={m.type === ModulationType.exp ?
                     'The value is multiplied by this every period: above 1 it rises, below 1 it falls' :
@@ -459,9 +472,11 @@ function ModulationFields(props: {block: Block, update: (patch: Partial<Block>) 
                 info={UNITLESS}
                 slider={m.type === ModulationType.exp ? FACTOR_SLIDER : REMAINING_SLIDER}
                 scale={getConstantScale(AmbiguousValue.param1, m.type)}
+                untick={defaultSpeed(m.type)}
                 readOnly={props.readOnly}
                 onChange={(growthFactor) => set({...m, growthFactor})}
-            />;
+            /></>;
+        }
         case ModulationType.linear:
             return <ValueField
                 label={'Step per period'}
@@ -469,6 +484,7 @@ function ModulationFields(props: {block: Block, update: (patch: Partial<Block>) 
                 value={m.slope}
                 info={block.target === KnownValue.freqCurrent ? SIGNED_HZ : info}
                 scale={getConstantScale(AmbiguousValue.param1, m.type)}
+                untick={defaultSpeed(m.type)}
                 readOnly={props.readOnly}
                 onChange={(slope) => set({...m, slope})}
             />;
@@ -487,6 +503,7 @@ function ModulationFields(props: {block: Block, update: (patch: Partial<Block>) 
                     value={m.timeIncrement}
                     info={{...UNITLESS, decimals: 0, unit: ''}}
                     scale={getConstantScale(AmbiguousValue.param3, m.type)}
+                    untick={defaultSpeed(m.type)}
                     readOnly={props.readOnly}
                     onChange={(timeIncrement) => set({...m, timeIncrement})}
                 />

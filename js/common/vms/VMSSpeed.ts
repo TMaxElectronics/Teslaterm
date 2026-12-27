@@ -184,8 +184,10 @@ export function speedKind(target: AffectedValue, modulation: Modulation, periodM
         case ModulationType.exp_inverse: {
             const g = constantOf(modulation.growthFactor);
             const param1 = g === undefined ? undefined : wireConstant(g, EXP_SCALE);
-            // At 1000 or more the firmware's direction is falling: it jumps straight to the target
-            return param1 !== undefined && param1 > 0 && param1 < 1000 ? 'approachTime' : undefined;
+            // At 1000 or more the firmware's direction is falling: it jumps straight to the target. Not on the absolute
+            // frequency: the UD3 jumps once less than 10000 (1 kHz there) is left, so most changes are done on the
+            // first run and a time would be wrong (approachSpeedNote)
+            return param1 !== undefined && param1 > 0 && param1 < 1000 && unit !== 'hz' ? 'approachTime' : undefined;
         }
         case ModulationType.linear: {
             const slope = constantOf(modulation.slope);
@@ -198,6 +200,16 @@ export function speedKind(target: AffectedValue, modulation: Modulation, periodM
         default:
             return undefined;
     }
+}
+
+/** Why a block shows the stored numbers although its type has a speed, where it isn't obvious, or undefined */
+export function approachSpeedNote(target: AffectedValue, modulation: Modulation) {
+    if (modulation.type !== ModulationType.exp_inverse || unitOf(target) !== 'hz') {
+        return undefined;
+    }
+    return 'No time shown here: on the absolute frequency the UD3 jumps straight to the target once less than 1 kHz ' +
+        'is left, so a change of up to 1 kHz is done on the first update. For a slower glide use Linear (Hz per ' +
+        'second) or an Exponential.';
 }
 
 /** The quantity of a stored number (param1, or the sine step) at a period, unrounded */
@@ -521,11 +533,12 @@ export function speedView(target: AffectedValue, modulation: Modulation, periodM
             const octave = unit === 'factor' || unit === 'hz';
             const up = kind === 'doubleTime';
             return {
+                detail: unit !== 'hz' ? undefined : up ? 'From below 100 Hz the UD3 starts the curve at 100 Hz.' :
+                    'Once it is below 500 Hz the UD3 jumps straight to the target (a target below 500 Hz is reached ' +
+                    'early).',
                 help: (octave ? `The time for one octave ${up ? 'up' : 'down'} (the frequency ${up ? 'doubles' :
                     'halves'}).` : `The time in which the value ${up ? 'doubles' : 'halves'}.`) +
-                    ` Stored as ×${param / 1000} every ${every}.` + (unit === 'hz' ? ' On the absolute frequency the ' +
-                        'UD3 starts a rising curve at 100 Hz at the least and ends a falling one at 0 below 500 Hz.' :
-                        ''),
+                    ` Stored as ×${param / 1000} every ${every}.`,
                 kind,
                 label: octave ? `Time per octave ${up ? 'up' : 'down'}` : `Time to ${up ? 'double' : 'halve'}`,
                 rising: up,
@@ -561,21 +574,35 @@ export function speedView(target: AffectedValue, modulation: Modulation, periodM
     }
 }
 
-/** A short text of the speed for sentences, e.g. "about 2 % left after 390 ms", or undefined */
-export function speedText(target: AffectedValue, modulation: Modulation, periodMS: number) {
+/**
+ * A short text of the speed for sentences, e.g. "about 2 % left after 390 ms", or undefined. With the target (a
+ * constant), a time to a target between 0 and 100 % is the time to that target.
+ */
+export function speedText(target: AffectedValue, modulation: Modulation, periodMS: number,
+                          targetFactor?: ConstantOrValue) {
     const view = speedView(target, modulation, periodMS);
     if (!view) {
         return undefined;
     }
     const ms = (v: number) => msText(v);
+    const to = constantOf(targetFactor) === undefined ? undefined : wireConstant(constantOf(targetFactor), UNITY);
+    const percent = unitOf(target) === 'percent';
+    const param = storedParam(view.kind, modulation);
     switch (view.kind) {
         case 'sineHz':
             return `${view.value} Hz`;
         case 'fallTime':
+            if (to !== undefined && to > 0) {
+                // Stops at its target: the time to 0 says nothing about it
+                return percent ? `from 100 % in ${ms(expFallRuns(param, UNITY, to) * periodMS)}` : undefined;
+            }
             return `about 2 % left after ${ms(view.value)}`;
         case 'approachTime':
             return `there in about ${ms(view.value)}`;
         case 'riseTime':
+            if (to !== undefined && to > 0 && to < UNITY) {
+                return `from 0 in ${ms(expRiseRuns(param, 0, to) * periodMS)}`;
+            }
             return `0 to 100 % in ${ms(view.value)}`;
         case 'doubleTime':
         case 'halfTime': {
