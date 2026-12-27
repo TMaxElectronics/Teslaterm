@@ -1,15 +1,16 @@
 import React, {useEffect, useRef, useState} from "react";
-import {Dropdown, Modal, Overlay, Popover} from "react-bootstrap";
+import {Modal, Overlay, Popover} from "react-bootstrap";
 import {webUtils} from "electron";
 import {IPC_CONSTANTS_TO_MAIN} from "../../../common/IPCConstantsToMain";
 import {IPC_CONSTANTS_TO_RENDERER, VMSSessionState} from "../../../common/IPCConstantsToRenderer";
 import {Block, BlockId, BlockMap, FullVMSData} from "../../../common/vms/VMS";
 import {applyLayout} from "../../../common/vms/VMSLayout";
 import {findFreeId} from "../../../common/vms/VMSOperations";
-import {builtInDefaultMap, makeRange, TEMPLATES} from "../../../common/vms/VMSTemplates";
+import {builtInDefaultMap, makeRange, Template, TemplateGroup, TEMPLATES} from "../../../common/vms/VMSTemplates";
 import {noteName} from "../../../common/vms/VMSUnits";
 import {computeRoles, findIn, Issue, normalizeMap, validateProgram} from "../../../common/vms/VMSValidation";
-import {ContextMenu, ContextMenuEntry, ContextMenuState, openContextMenu} from "../../ContextMenu";
+import {ContextMenu, ContextMenuEntry, ContextMenuItem, ContextMenuState, MenuEntries, openContextMenu} from
+    "../../ContextMenu";
 import {processIPC} from "../../ipc/IPCProvider";
 import {useDropCallback} from "../../ScreenWithDrop";
 import {useIPCListener} from "../../TTComponent";
@@ -398,20 +399,37 @@ export function VmsEditorScreen(props: VmsEditorScreenProps) {
         }
     };
     const readOnlyHint = 'The built-in presets can\'t be changed';
+    /**
+     * Entries of the Add menu (toolbar) and of "add" in the right-click menu: the blocks, the templates and in those the
+     * examples (opening in place). Names only, the description is the hover hint. at: where right-clicked
+     */
+    const addEntries = (blockHeader: string, templateHeader: string, at?: Point): ContextMenuEntry[] => {
+        const item = (t: Template): ContextMenuItem => ({
+            disabled: readOnly,
+            disabledHint: readOnlyHint,
+            hint: t.help,
+            icon: t.icon ?? 'diagram-3',
+            label: t.name,
+            onSelect: () => addTemplate(TEMPLATES.indexOf(t), at),
+        });
+        const group = (g: TemplateGroup) => TEMPLATES.filter((t) => t.group === g).map(item);
+        return [
+            {kind: 'header', label: blockHeader},
+            ...group('block'),
+            {kind: 'divider'},
+            {kind: 'header', label: templateHeader},
+            ...group('template'),
+            {entries: group('example'), hint: 'Bigger examples to learn from, e.g. bursts of pulses.', icon: 'collection',
+                kind: 'submenu', label: 'Examples'},
+        ];
+    };
     /** Right-click on the block graph: add a block where it was clicked, delete what is selected */
     const openGraphMenu = (ev: React.MouseEvent, at: Point, sel: GraphSelection) => {
         const ids = selectedBlockIds(sel);
         const what = sel?.kind === 'connection' ? 'connection' : ids.length > 1 ? `${ids.length} blocks` : 'block';
         const entries: ContextMenuEntry[] = [
-            {kind: 'header', label: 'Add block here'},
-            ...TEMPLATES.map((t, i): ContextMenuEntry => ({
-                disabled: readOnly,
-                disabledHint: readOnlyHint,
-                hint: `${t.help}. It is placed where you right-clicked.`,
-                icon: 'plus-lg',
-                label: t.name,
-                onSelect: () => addTemplate(i, at),
-            })),
+            // Placed where the graph was right-clicked
+            ...addEntries('Add block here', 'Add template here', at),
             {kind: 'divider'},
             {
                 danger: true,
@@ -677,11 +695,8 @@ export function VmsEditorScreen(props: VmsEditorScreenProps) {
                         openMenu={openGraphMenu}
                         toolbar={!readOnly && <>
                             <TTDropdown title={<><Icon name={'plus-lg'}/> Add</>} variant={'outline-secondary'}
-                                className={'tt-vadd'} menuMinWidth={260}>
-                                {TEMPLATES.map((t, i) => <Dropdown.Item as={'button'} key={t.name} onClick={() => addTemplate(i)}>
-                                    <div>{t.name}</div>
-                                    <div className={'tt-note'}>{t.help}</div>
-                                </Dropdown.Item>)}
+                                className={'tt-vadd'} menuClassName={'tt-entry-menu tt-vadd-menu'} menuMinWidth={210}>
+                                <MenuEntries entries={addEntries('Block', 'Templates')}/>
                             </TTDropdown>
                         </>}
                     />

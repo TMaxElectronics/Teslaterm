@@ -1,4 +1,5 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from "react";
+import {Placement} from "react-bootstrap/types";
 import {Hint, Icon} from "./TTWidgets";
 
 /*
@@ -22,7 +23,17 @@ export interface ContextMenuItem {
     onSelect: () => any;
 }
 
-export type ContextMenuEntry = ContextMenuItem | {kind: 'header', label: string} | {kind: 'divider'};
+/** Entries that open in place below their name (clicking the name keeps the menu open), like "Color theme" in ⋯ */
+export interface ContextMenuSubmenu {
+    kind: 'submenu';
+    label: string;
+    icon?: string;
+    hint?: string;
+    entries: ContextMenuItem[];
+}
+
+export type ContextMenuEntry = ContextMenuItem | ContextMenuSubmenu | {kind: 'header', label: string} |
+    {kind: 'divider'};
 
 export interface ContextMenuAt {
     x: number;
@@ -50,6 +61,14 @@ export function ContextMenu(props: {at: ContextMenuAt, entries: ContextMenuEntry
     // Keep the menu on the screen: measured once it is drawn, then moved up / left as far as needed (from the click
     // position, so it doesn't move further on every render)
     const [shift, setShift] = useState({x: 0, y: 0});
+    // A submenu opening in place makes the menu taller: measure again then
+    const [, setResized] = useState(0);
+    useEffect(() => {
+        const watch = menu.current && window.ResizeObserver ?
+            new ResizeObserver(() => setResized((n) => n + 1)) : undefined;
+        watch?.observe(menu.current);
+        return () => watch?.disconnect();
+    }, []);
     useLayoutEffect(() => {
         const box = menu.current?.getBoundingClientRect();
         if (!box) {
@@ -103,26 +122,70 @@ export function ContextMenu(props: {at: ContextMenuAt, entries: ContextMenuEntry
         left: Math.max(0, at.x + shift.x),
         top: Math.max(0, at.y + shift.y),
     };
-    return <div ref={menu} className={'dropdown-menu show tt-context-menu'} style={style} role={'menu'} tabIndex={-1}
-        aria-label={props.label} onContextMenu={(ev) => ev.preventDefault()}>
+    return <div ref={menu} className={'dropdown-menu show tt-context-menu tt-entry-menu'} style={style} role={'menu'}
+        tabIndex={-1} aria-label={props.label} onContextMenu={(ev) => ev.preventDefault()}>
+        <MenuEntries entries={props.entries} close={props.close} hintSide={hintSide}/>
+    </div>;
+}
+
+function MenuItem(props: {entry: ContextMenuItem, close: () => any, hintSide: Placement}) {
+    const {entry} = props;
+    const button = <button type={'button'} role={'menuitem'} disabled={entry.disabled}
+        className={'dropdown-item' + (entry.danger && !entry.disabled ? ' tt-danger-item' : '')}
+        onClick={() => {
+            props.close();
+            entry.onSelect();
+        }}>
+        {entry.icon && <Icon name={entry.icon}/>}
+        <span className={'tt-context-menu-label'}>{entry.label}</span>
+        {entry.shortcut && <span className={'tt-shortcut'}>{entry.shortcut}</span>}
+    </button>;
+    const hint = entry.disabled ? entry.disabledHint ?? entry.hint : entry.hint;
+    return <Hint hint={hint} placement={props.hintSide}>{button}</Hint>;
+}
+
+function Submenu(props: {entry: ContextMenuSubmenu, close: () => any, hintSide: Placement}) {
+    const [open, setOpen] = useState(false);
+    const {entry} = props;
+    return <>
+        <Hint hint={entry.hint} placement={props.hintSide}>
+            <button type={'button'} role={'menuitem'} aria-expanded={open}
+                className={'dropdown-item tt-submenu-toggle'}
+                onClick={(ev) => {
+                    // Opens in place: the menu stays open (a dropdown closes on clicks that reach it)
+                    ev.stopPropagation();
+                    setOpen(!open);
+                }}>
+                {entry.icon && <Icon name={entry.icon}/>}
+                <span className={'tt-context-menu-label'}>{entry.label}</span>
+                <Icon name={open ? 'chevron-down' : 'chevron-right'} className={'tt-submenu-chevron'}/>
+            </button>
+        </Hint>
+        {open && <div className={'tt-submenu'} role={'group'} aria-label={entry.label}>
+            {entry.entries.map((item, i) => <MenuItem key={i} entry={item} close={props.close}
+                hintSide={props.hintSide}/>)}
+        </div>}
+    </>;
+}
+
+/**
+ * The entries of a menu in the look of ContextMenu: also for a TTDropdown (menuClassName 'tt-entry-menu'), so a toolbar
+ * menu and a right-click menu with the same entries look and behave the same. close: called before an item's onSelect
+ * (a TTDropdown closes by itself)
+ */
+export function MenuEntries(props: {entries: ContextMenuEntry[], close?: () => any, hintSide?: Placement}) {
+    const close = props.close ?? (() => undefined);
+    const hintSide = props.hintSide ?? 'right';
+    return <>
         {props.entries.map((entry, i) => {
             if (entry.kind === 'divider') {
                 return <div key={i} className={'dropdown-divider'}/>;
             } else if (entry.kind === 'header') {
                 return <div key={i} className={'dropdown-header'}>{entry.label}</div>;
+            } else if (entry.kind === 'submenu') {
+                return <Submenu key={i} entry={entry} close={close} hintSide={hintSide}/>;
             }
-            const button = <button type={'button'} role={'menuitem'} disabled={entry.disabled}
-                className={'dropdown-item' + (entry.danger && !entry.disabled ? ' tt-danger-item' : '')}
-                onClick={() => {
-                    props.close();
-                    entry.onSelect();
-                }}>
-                {entry.icon && <Icon name={entry.icon}/>}
-                <span className={'tt-context-menu-label'}>{entry.label}</span>
-                {entry.shortcut && <span className={'tt-shortcut'}>{entry.shortcut}</span>}
-            </button>;
-            const hint = entry.disabled ? entry.disabledHint ?? entry.hint : entry.hint;
-            return <Hint key={i} hint={hint} placement={hintSide}>{button}</Hint>;
+            return <MenuItem key={i} entry={entry} close={close} hintSide={hintSide}/>;
         })}
-    </div>;
+    </>;
 }

@@ -625,3 +625,9 @@
 /* The row box must hold the whole grid (columns 866 + gaps 56 + padding 16 + border 2), else the last cells stick out */
 .tt-vrl-row { min-width: 940px; padding: 2px 8px; }
 .tt-vrl-row .form-check-input { width: 14px; height: 14px; }
+
+/* "+ Add" menu of the block graph and the editor's right-click menus (MenuEntries): compact, names only, the
+   descriptions are hover hints */
+.tt-vadd-menu .dropdown-item, .tt-context-menu .dropdown-item { padding: 3px 10px; font-size: 13px; }
+.tt-vadd-menu .dropdown-header, .tt-context-menu .dropdown-header { padding: 4px 10px 1px; }
+.tt-vadd-menu .dropdown-divider, .tt-context-menu .dropdown-divider { margin: 4px 0; }

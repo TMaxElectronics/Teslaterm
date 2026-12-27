@@ -43,10 +43,21 @@ export function TTDropdown(props: DropdownProps) {
         }
         const rect = buttonRef.current.getBoundingClientRect();
         const width = Math.max(rect.width, props.menuMinWidth ?? 190);
-        const maxHeight = Math.min(340, Math.max(160, win.innerHeight - 16));
-        let top = rect.bottom + 4;
-        if (top + Math.min(maxHeight, 240) > win.innerHeight) {
-            top = Math.max(8, rect.top - Math.min(maxHeight, 240) - 4);
+        const cap = Math.min(340, Math.max(160, win.innerHeight - 16));
+        // Below the button if the menu (its real height once drawn) fits there or there is more room than above;
+        // otherwise above it. Never taller than the room on its side: the rest scrolls
+        const content = menuRef.current?.firstElementChild as HTMLElement | null;
+        const wanted = Math.min(cap, content ? content.scrollHeight + 2 : 240);
+        const below = win.innerHeight - rect.bottom - 12;
+        const above = rect.top - 12;
+        let top: number;
+        let maxHeight: number;
+        if (wanted <= below || below >= above) {
+            top = rect.bottom + 4;
+            maxHeight = Math.min(cap, Math.max(120, below));
+        } else {
+            maxHeight = Math.min(cap, above);
+            top = Math.max(8, rect.top - 4 - Math.min(wanted, maxHeight));
         }
         // The menu can be wider than its minimum (long entries): keep the real width inside the window
         const shownWidth = Math.max(width, menuRef.current?.offsetWidth ?? 0);
@@ -82,6 +93,9 @@ export function TTDropdown(props: DropdownProps) {
         const ResizeObs = (win as Window & typeof globalThis).ResizeObserver;
         const sizeWatch = menuRef.current && ResizeObs ? new ResizeObs(() => placeMenu()) : undefined;
         sizeWatch?.observe(menuRef.current);
+        if (menuRef.current?.firstElementChild) {
+            sizeWatch?.observe(menuRef.current.firstElementChild);
+        }
         doc.addEventListener('mousedown', onPointerDown);
         doc.addEventListener('keydown', onKeyDown);
         win.addEventListener('resize', onViewportChange);
@@ -107,7 +121,7 @@ export function TTDropdown(props: DropdownProps) {
             <DropdownMenu
                 show={true}
                 onClick={() => setShown(false)}
-                style={{position: 'static', display: 'block', width: '100%'}}
+                style={{display: 'block', maxHeight: menuStyle.maxHeight, position: 'static', width: '100%'}}
             >
                 {props.children}
             </DropdownMenu>
