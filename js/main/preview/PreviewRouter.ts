@@ -108,8 +108,9 @@ class PreviewRouter implements PreviewHooks {
     private twinRangeScale = new Map<CoilID, boolean>();
     // The same for the burst length (a twin of a coil without it gets a map without burst writes)
     private twinBurst = new Map<CoilID, boolean>();
-    // Per UD3 name: the release it ran exactly when it was last connected, for twins of offline coils
-    private readonly releases = new Map<string, EngineRequest | undefined>();
+    // The release each coil ran exactly when it was last connected, for twins of offline coils. Not by UD3 name: several
+    // coils can have the same (default) name and different firmware
+    private readonly releases = new Map<CoilID, EngineRequest | undefined>();
     private processIPC: MainIPC;
     // Simulated coils (docs 01): offline coils emulated from the settings cached at their last connect. They stay
     // simulated when the real coil connects again, until the user switches to it.
@@ -420,7 +421,7 @@ class PreviewRouter implements PreviewHooks {
         }
         this.coilNames.set(coil, name);
         // The UD3's features are known by now
-        this.releases.set(name, exactRelease(this.reportedVersion(coil)));
+        this.releases.set(coil, exactRelease(this.reportedVersion(coil)));
         this.refreshTwinVMS(coil);
         this.refreshEngine(coil);
         setCoilCache(name, {
@@ -475,6 +476,7 @@ class PreviewRouter implements PreviewHooks {
         this.previewCoils.clear();
         this.simulatedCoils.clear();
         this.coilNames.clear();
+        this.releases.clear();
         this.listen.clear();
         this.realNotes.clear();
         this.programs.clear();
@@ -528,8 +530,8 @@ class PreviewRouter implements PreviewHooks {
 
     /** The firmware release whose engine the coil's twin should run; undefined: the built-in one */
     private wantedRelease(coil: CoilID): EngineRequest | undefined {
-        const version = this.reportedVersion(coil);
-        return version.fwVersion ? exactRelease(version) : this.releases.get(this.coilNames.get(coil));
+        // A connected coil that reports no version has firmware from before versions: the built-in engine
+        return getConnectedCoils().includes(coil) ? exactRelease(this.reportedVersion(coil)) : this.releases.get(coil);
     }
 
     /**

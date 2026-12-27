@@ -83,8 +83,8 @@ export function UpdateSettingsDialog(props: {show: boolean, onHide: () => any}) 
                 />
                 <div className={'tt-update-explain'}>
                     While this is on, Teslaterm asks github.com at most once a day for the newest UD3 firmware
-                    ({state.firmwareRepo}), Fibernet firmware ({state.fibernetRepo}) and Teslaterm ({state.appRepo});
-                    the question says nothing about you, and nothing is downloaded unless you ask.
+                    ({state.firmwareRepo}), Fibernet firmware ({state.fibernetRepo}) and Teslaterm ({state.appRepo}),
+                    says nothing about you, and downloads by itself only the preview engine of a coil's firmware release.
                 </div>
                 <div className={'tt-update-status'}>
                     <div>
