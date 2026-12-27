@@ -1215,8 +1215,8 @@ export class XTouchSurface {
     private turnGlide(strip: number, channel: number, value: number) {
         const refused = changeTrackGlide(channel, value);
         if (refused) {
-            // The file's glide change at the play position can only be edited while the song is stopped
-            this.flash(strip, 'Stop!');
+            // Show mode: the file's glide change at the play position can't be edited
+            this.flash(strip, 'Locked');
             return;
         }
         this.glideTurns.set(channel, {at: Date.now(), value});

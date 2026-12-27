@@ -60,7 +60,9 @@ function applyMixerState(state: LoadedMixerState) {
     const channelNames = new Map<ChannelID, string>();
     const channelPrograms = new Map<ChannelID, number>();
     for (const channel of state.channels) {
-        channelNames.set(channel.id, channel.name || `Channel ${channel.id}`);
+        // 1-based like on the screen (MIDI channel 0 is "Channel 1")
+        channelNames.set(channel.id, channel.name ||
+            `Channel ${typeof channel.id === 'number' ? channel.id + 1 : channel.id}`);
     }
     mixer.setChannelNames(channelNames);
     mixer.setProgramsByVoice(channelPrograms);

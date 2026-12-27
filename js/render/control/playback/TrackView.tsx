@@ -1,6 +1,7 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from "react";
 import {MediaState} from "../../../common/IPCConstantsToRenderer";
 import {barAt, barStartMs, NOTE_FIELDS, SongTimeline} from "../../../common/SongTimeline";
+import {DEFAULT_GLIDE_MAX_MS, formatGlide} from "../../../common/Glide";
 import {Hint, Icon} from "../../TTWidgets";
 import {actions} from "../Actions";
 import {formatTime, isPlaying, positionNow} from "../ScreenModel";
@@ -110,6 +111,8 @@ export interface NoteLaneProps {
     colors: string[];
     // The track's sustain pedal is ignored (track tools): no "held by the pedal" tails
     sustainOff?: boolean;
+    // The max glide time (ms) the glide time changes are shown with (the coil's porta_max)
+    glideMaxMs?: number;
 }
 
 // Opacity of the part of a note the sustain pedal holds after its note-off, relative to the note bar
@@ -139,6 +142,32 @@ function drawProgramChanges(ctx: CanvasRenderingContext2D, programs: Array<{ms: 
     ctx.restore();
 }
 
+/**
+ * Glide time changes (CC 5) after the start: like the program changes, with "G" and the glide time, labelled at the
+ * bottom (so a program change at the same time stays readable)
+ */
+function drawGlideChanges(ctx: CanvasRenderingContext2D, glides: Array<{ms: number, value: number}>,
+                          view: TrackViewWindow, width: number, height: number, color: string, maxMs: number) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.setLineDash([2, 4]);
+    ctx.font = 'bold 10px sans-serif';
+    ctx.textBaseline = 'bottom';
+    for (const glide of glides) {
+        if (glide.ms < view.startMs || glide.ms > view.startMs + view.lengthMs) {
+            continue;
+        }
+        const x = Math.round((glide.ms - view.startMs) / view.lengthMs * width) + 0.5;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+        ctx.stroke();
+        ctx.fillText(`G ${formatGlide(glide.value, maxMs)}`, x + 3, height - 1);
+    }
+    ctx.restore();
+}
+
 export function NoteLane(props: NoteLaneProps) {
     const theme = useThemeKey();
     const {timeline, channel, view, colors} = props;
@@ -148,6 +177,8 @@ export function NoteLane(props: NoteLaneProps) {
         drawBarLines(ctx, timeline, view, width, height, resolveColor(element, 'var(--tt-border)'));
         drawProgramChanges(ctx, timeline.programs?.[channel] || [], view, width, height,
             resolveColor(element, 'var(--tt-accent-text)'));
+        drawGlideChanges(ctx, timeline.glides?.[channel] || [], view, width, height,
+            resolveColor(element, 'var(--tt-sim-text)'), props.glideMaxMs ?? DEFAULT_GLIDE_MAX_MS);
         if (notes.length === 0) {
             return;
         }
@@ -220,7 +251,7 @@ export function NoteLane(props: NoteLaneProps) {
                 ctx.fillRect(x, y + noteHeight, w, Math.min(2, noteHeight / 2 + 0.5));
             }
         }
-    }, [timeline, channel, view.startMs, view.lengthMs, colors.join(), theme, props.sustainOff]);
+    }, [timeline, channel, view.startMs, view.lengthMs, colors.join(), theme, props.sustainOff, props.glideMaxMs]);
     return <canvas ref={ref} className={'tt-lane'} aria-hidden={true}/>;
 }
 

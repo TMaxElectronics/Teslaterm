@@ -10,7 +10,7 @@ import {processIPC} from "../../ipc/IPCProvider";
 import {Hint, Icon} from "../../TTWidgets";
 import {actions} from "../Actions";
 import {HFader} from "../Controls";
-import {formatTime, isPaused, isPlaying, positionNow, ScreenModel} from "../ScreenModel";
+import {formatTime, isPaused, isPlaying, positionNow, ScreenModel, useTicker} from "../ScreenModel";
 
 /*
  * Track tools of the Music tab (main/midi/MidiEdits.ts): a right-click menu on a MIDI track (transpose, simplify
@@ -122,33 +122,32 @@ const PROGRAM_PICK_PX = 8;
 // The glide fader shows the value it was moved to this long, until the change has come back from the main process
 const GLIDE_ECHO_MS = 600;
 
+/** The max glide time (ms) whose times a track shows: of the first of its coils whose UD3 has portamento */
+export function trackGlideMax(coils: CoilInfo[]) {
+    const first = coils.find((c) => c.glideMax !== null) ?? coils[0];
+    return {first, maxMs: glideMaxOrDefault(first?.glideMax)};
+}
+
 /**
  * Glide time of the track (MIDI CC 5) as a fader, like the preset dropdown: it shows and changes the file's glide change
- * at the play position (only while stopped), else the track's glide time at the start (sent to the coils at once,
- * saved with the song). It follows the song: during playback and after a jump it shows the glide time in effect there.
+ * in effect at the play position (also while the song plays: the coils get it at once), else the track's glide time at
+ * the start (sent to the coils at once, saved with the song). It follows the song: during playback and after a jump it
+ * shows the glide time in effect there.
  */
 function GlideFader(props: {model: ScreenModel, channel: number, startGlide: number, coils: CoilInfo[]}) {
     const {model, channel} = props;
     // The times are those of the first coil the track plays on whose UD3 has portamento (each UD3 has its own max
     // glide time, porta_max)
-    const first = props.coils.find((c) => c.glideMax !== null) ?? props.coils[0];
-    const maxMs = glideMaxOrDefault(first?.glideMax);
+    const {first, maxMs} = trackGlideMax(props.coils);
     const format = (cc: number) => formatGlide(cc, maxMs);
-    const stopped = !isPlaying(model.media) && !isPaused(model.media);
     const change = glideChangeAt(model.timeline, channel, positionNow(model.media) ?? 0);
     const changes = model.timeline?.glides?.[channel]?.length ?? 0;
     const [moved, setMoved] = useState<{value: number, at: number}>();
     const fromSong = change ? change.value : props.startGlide;
     const value = moved && Date.now() - moved.at < GLIDE_ECHO_MS ? moved.value : fromSong;
     const pick = (cc: number) => {
-        if (!change) {
-            actions.setGlide(channel, cc);
-        } else if (stopped) {
-            sendMidiEdit({channel, kind: 'glideAt', ms: change.ms, value: cc});
-        } else {
-            model.flash('Stop the song first to change a glide change of the file');
-            return;
-        }
+        // Main decides by its own play position which one changes (main/midi/MidiEdits.ts changeTrackGlide)
+        sendMidiEdit({channel, kind: 'trackGlide', value: cc});
         setMoved({at: Date.now(), value: cc});
     };
     // Other coils of the track with another max glide time, and coils whose UD3 has no portamento
@@ -166,11 +165,12 @@ function GlideFader(props: {model: ScreenModel, channel: number, startGlide: num
             `${others.join(', ')}. `}
         {without.length > 0 && `${without.join(', ')}: the UD3 firmware has no portamento (no glide there). `}
         {changes === 0 ? 'Sent to the coils at once and saved with the song.' :
-            `The file changes the glide time ${changes} time${changes === 1 ? '' : 's'} during the song: the fader ` +
-            'shows the one in effect at the play position and changes ' + (change ? `the change at ` +
-                `${formatTime(change.ms)} (only while the song is stopped; Undo takes it back).` :
-                'the glide time at the start, before the first change.')}
-        {' '}Drag or use the mouse wheel; double-click sets it to Off.
+            `The track also changes its glide time ${changes} time${changes === 1 ? '' : 's'} in the file (marked ` +
+            'G… on its lane): the fader shows and changes ' + (change ? `the glide time change at ` +
+                `${formatTime(change.ms)}, the one at the play position.` :
+                'the glide time at the start, before the first change.') + ' Also while the song plays: the coils ' +
+            'get it at once, the other glide time changes stay as they are.'}
+        {' '}Drag or use the mouse wheel; double-click sets it to Off. Below: add or remove glide time changes.
     </>;
     return <Hint hint={hint} placement={'right'} className={'tt-track-menu-fader'}>
         <HFader
@@ -180,7 +180,6 @@ function GlideFader(props: {model: ScreenModel, channel: number, startGlide: num
             max={GLIDE_CC_MAX}
             defaultValue={0}
             format={format}
-            disabled={!!change && !stopped}
             onChange={pick}
         />
     </Hint>;
@@ -228,6 +227,8 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
             window.removeEventListener('keydown', onKey);
         };
     }, []);
+    // While the song plays: the play position (the glide fader, "Add ... at", the change to remove) moves on
+    useTicker(isPlaying(model.media), 200);
     const stopped = !isPlaying(model.media) && !isPaused(model.media);
     const position = positionNow(model.media) ?? 0;
     const programs = model.timeline?.programs?.[at.channel] || [];
@@ -237,6 +238,14 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
     const picked = at.atMs !== undefined && props.pxPerMs ? programs.find((pc) =>
         Math.abs(pc.ms - at.atMs) * props.pxPerMs <= PROGRAM_PICK_PX) : undefined;
     const active = picked ?? programChangeAt(model.timeline, at.channel, position);
+    // The same for the glide time changes (G… marks)
+    const glides = model.timeline?.glides?.[at.channel] || [];
+    const allGlides = Object.values(model.timeline?.glides || {}).reduce((n, list) => n + list.length, 0);
+    const pickedGlide = at.atMs !== undefined && props.pxPerMs ? glides.find((g) =>
+        Math.abs(g.ms - at.atMs) * props.pxPerMs <= PROGRAM_PICK_PX) : undefined;
+    const activeGlide = pickedGlide ?? glideChangeAt(model.timeline, at.channel, position);
+    const glideNow = glideChangeAt(model.timeline, at.channel, position)?.value ?? props.startGlide;
+    const {maxMs: glideMaxMs} = trackGlideMax(props.glideCoils);
     const sustainOff = state.sustainOff.includes(at.channel);
     const panArmed = state.panRecord.includes(at.channel);
     const run = (request: MidiEditRequest) => {
@@ -288,6 +297,20 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
             'the song like the other settings.')}
         <div className={'dropdown-divider'}/>
         <GlideFader model={model} channel={at.channel} startGlide={props.startGlide} coils={props.glideCoils}/>
+        {header('Glide time changes')}
+        {item(`Add a glide time change at ${formatTime(position)}`, {channel: at.channel, kind: 'glideAt',
+            ms: position, value: glideNow}, stopped && position > 0,
+            !stopped ? 'Stop the song first' : position <= 0 ? 'Go to a position after the start first (the ' +
+                'start is the glide time fader without a change before it)' : 'Adds a glide time change here (with ' +
+                `the glide time in effect now, ${formatGlide(glideNow, glideMaxMs)}); set its time with the fader ` +
+                'above while the play position is after it')}
+        {item(activeGlide ? `Remove the glide time change at ${formatTime(activeGlide.ms)} ` +
+                `(${formatGlide(activeGlide.value, glideMaxMs)})` : 'Remove the glide time change here',
+            {channel: at.channel, kind: 'removeGlide', ms: activeGlide?.ms}, stopped && !!activeGlide,
+            editHint ?? (activeGlide ? 'From there on the glide time before it applies' :
+                'No glide time change at or before the play position'))}
+        {item(`Remove all glide time changes (${glides.length})`, {channel: at.channel, kind: 'removeGlide'},
+            stopped && glides.length > 0, editHint ?? 'The glide time fader applies to the whole song then')}
         <div className={'dropdown-divider'}/>
         {header('Pan')}
         {item((panArmed ? '✓ ' : '') + 'Record pan while playing', {channel: at.channel, kind: 'panRecord',
@@ -326,6 +349,9 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
         {item(`Remove all program changes in this file (${allPrograms})`, {kind: 'removeAllPrograms'},
             stopped && allPrograms > 0, editHint ?? 'Removes the program changes after the start in every track: the ' +
                 'preset dropdowns apply to the whole song then')}
+        {item(`Remove all glide time changes in this file (${allGlides})`, {kind: 'removeAllGlides'},
+            stopped && allGlides > 0, editHint ?? 'Removes the glide time changes after the start in every track: ' +
+                'the glide time faders apply to the whole song then')}
         <div className={'dropdown-divider'}/>
         {item('Undo', {kind: 'undo'}, state.canUndo && stopped)}
     </div>;

@@ -187,17 +187,37 @@ export function limitVoices(data: MidiData, channel: number, voices: number) {
     return shortened;
 }
 
-/** Program changes of a channel after the start (the one at the start is the track's sound preset dropdown) */
-export function laterProgramChanges(data: MidiData, channel: number) {
-    const result: Array<{tick: number, program: number}> = [];
+/**
+ * The changes of a channel a track edits like its program: program changes, glide times (CC 5). Each returns the
+ * event's value, undefined for other events.
+ */
+export type ChangeKind = 'program' | 'glide';
+
+function changeValue(kind: ChangeKind, event: MidiEvent, channel: number): number | undefined {
+    if (kind === 'program') {
+        return event.type === 'programChange' && event.channel === channel ? event.programNumber : undefined;
+    }
+    return event.type === 'controller' && event.channel === channel && event.controllerType === GLIDE_CC_KEY ?
+        event.value : undefined;
+}
+
+/** Changes of a channel after the start, by tick (the value at the start is the track's dropdown / glide setting) */
+export function laterChanges(data: MidiData, channel: number, kind: ChangeKind) {
+    const result: Array<{tick: number, value: number}> = [];
     for (const track of data.tracks) {
         for (const placed of toAbsolute(track)) {
-            if (placed.event.type === 'programChange' && placed.event.channel === channel && placed.tick > 0) {
-                result.push({program: placed.event.programNumber, tick: placed.tick});
+            const value = changeValue(kind, placed.event, channel);
+            if (value !== undefined && placed.tick > 0) {
+                result.push({tick: placed.tick, value});
             }
         }
     }
     return result.sort((a, b) => a.tick - b.tick);
+}
+
+/** Program changes of a channel after the start (the one at the start is the track's sound preset dropdown) */
+export function laterProgramChanges(data: MidiData, channel: number) {
+    return laterChanges(data, channel, 'program').map((c) => ({program: c.value, tick: c.tick}));
 }
 
 /**
@@ -359,11 +379,16 @@ export function deleteChannel(data: MidiData, channel: number) {
     data.header.numTracks = keep.length;
 }
 
-/** Removes program changes after the start: the one at `tick`, or all of them */
+/** Removes program changes after the start: the ones at `tick`, or all of them */
 export function removeProgramChanges(data: MidiData, channel: number, tick?: number) {
+    return removeChanges(data, channel, 'program', tick);
+}
+
+/** Removes changes (program, glide time) after the start: the ones at `tick`, or all of them */
+export function removeChanges(data: MidiData, channel: number, kind: ChangeKind, tick?: number) {
     let removed = 0;
     const tracks = data.tracks.map((track) => toAbsolute(track).filter((placed) => {
-        const drop = placed.event.type === 'programChange' && placed.event.channel === channel && placed.tick > 0 &&
+        const drop = changeValue(kind, placed.event, channel) !== undefined && placed.tick > 0 &&
             (tick === undefined || placed.tick === tick);
         if (drop) {
             ++removed;

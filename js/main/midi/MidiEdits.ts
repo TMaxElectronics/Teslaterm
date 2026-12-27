@@ -13,7 +13,7 @@ import {media_state} from "../media/media_player";
 import {getDefaultVolumes, getUIConfig, setSongSustainOff} from "../UIConfigHandler";
 import {getMixer} from "../connection/connection";
 import {buildControllerMessage} from "./MidiMessages";
-import {activeMidiPlayer, playMidiEvent, playMidiMessage} from "./MidiComms";
+import {activeMidiPlayer, playMidiEvent, playMidiMessage, sendGlide} from "./MidiComms";
 import {SendThrottle} from "../SendThrottle";
 import {
     canRedoMidiEdit,
@@ -21,7 +21,6 @@ import {
     currentMidiFile,
     currentSongForSaving,
     currentTempoMap,
-    fileGlideChangeAt,
     filePanAt,
     getUnsavedMidiSettings,
     redoMidiEdit,
@@ -32,9 +31,11 @@ import {
 } from "./midi_file";
 import {
     deleteChannel,
+    laterChanges,
     laterProgramChanges,
     splitChannel,
     limitVoices,
+    removeChanges,
     removeProgramChanges,
     replacePanRange,
     setGlideAt,
@@ -48,7 +49,8 @@ import {
  * The track tools of the Music tab (right-click on a track): edits of the notes and program changes go into the
  * loaded file's data (undo / redo, saved with Save / Save as, asked about like the song settings); "sustain off" is a
  * song setting. Edits only while the song is stopped: the player plays the data it started with. Exception: the program
- * of a track (changeTrackProgram) also while playing, as it moves no event (MidiPlayer.adoptData).
+ * and the glide time of a track (changeTrackProgram, changeTrackGlide) also while playing, as they move no event
+ * (MidiPlayer.adoptData).
  */
 
 const SUSTAIN_CC = 64;
@@ -167,40 +169,74 @@ export function changeTrackProgram(channel: number, program: number) {
             .catch((e) => console.error('Sending program change', e));
         getMixer()?.updatePhysicalMixer();
     }
-    const key = `${media_state.settingsKey}:${channel}`;
-    if (changes.length > 0 && !programNoteShown.has(key)) {
-        programNoteShown.add(key);
-        const name = mixer?.getChannelName(channel) ?? `Channel ${channel + 1}`;
-        const what = change ? `the change at ${songTime(change.ms)}` :
-            `the program at the start (until the first change at ${songTime(changes[0].ms)})`;
-        processIPC?.send(IPC_CONSTANTS_TO_RENDERER.noteFlash, {
-            ms: PROGRAM_NOTE_MS,
-            text: `${name} changes its program ${changes.length} time${changes.length === 1 ? '' : 's'} during the ` +
-                `song (the P… marks on its lane). Only ${what} was replaced; the other changes still happen as ` +
-                'before.',
-        });
-    }
+    noteChangesOnce('program', channel, changes, change);
 }
 
-// The glide fader / encoder over a glide change of the file: the file is edited at most this often while it moves
-const glideEditThrottle = new SendThrottle<number>(100);
+/**
+ * The first edit per track, kind and song of a track that changes its program / glide time during the song: a note
+ * says that only the change at the play position (or the value at the start) was replaced
+ */
+function noteChangesOnce(kind: 'program' | 'glide', channel: number, changes: Array<{ms: number}>,
+                         change: {ms: number} | undefined) {
+    const key = `${media_state.settingsKey}:${kind}:${channel}`;
+    if (changes.length === 0 || programNoteShown.has(key)) {
+        return;
+    }
+    programNoteShown.add(key);
+    const name = getMixer()?.getChannelName(channel) ?? `Channel ${channel + 1}`;
+    const thing = kind === 'program' ? 'program' : 'glide time';
+    const what = change ? `the change at ${songTime(change.ms)}` :
+        `the ${thing} at the start (until the first change at ${songTime(changes[0].ms)})`;
+    processIPC?.send(IPC_CONSTANTS_TO_RENDERER.noteFlash, {
+        ms: PROGRAM_NOTE_MS,
+        text: `${name} changes its ${thing} ${changes.length} time${changes.length === 1 ? '' : 's'} during the ` +
+            `song (the ${kind === 'program' ? 'P' : 'G'}… marks on its lane). Only ${what} was replaced; the other ` +
+            'changes still happen as before.',
+    });
+}
+
+// The glide fader / encoder over a glide change of the file: the file is edited at most this often per change while
+// it moves (key: channel and tick of the change)
+const glideEditThrottle = new SendThrottle<string>(100);
 
 /**
  * The glide fader of a track (menu) or its X-Touch encoder was moved: like the preset dropdown, it changes the file's
- * glide change (CC 5) at the play position if there is one (only while stopped), else the track's glide time at the
- * start (sent to the coils at once, saved with the song). Returns why nothing changed, if so.
+ * glide changes (CC 5) in effect at the play position if there is one (also while playing or paused: the coils get it
+ * at once; later changes stay), else the track's glide time at the start (sent to the coils at once, saved with the
+ * song). Returns why nothing changed, if so (show mode).
  */
 export function changeTrackGlide(channel: number, value: number): string | undefined {
-    const change = media_state.type === MediaFileType.midi && !media_state.live ?
-        fileGlideChangeAt(channel, media_state.positionMs ?? 0) : undefined;
-    if (!change) {
-        getMixer()?.setGlideForChannel(channel, value);
+    const mixer = getMixer();
+    const live = media_state.type !== MediaFileType.midi || media_state.live || !currentMidiFile || !currentTempoMap;
+    if (live) {
+        mixer?.setGlideForChannel(channel, value);
         return undefined;
     }
-    if (media_state.state !== PlayerActivity.idle) {
-        return 'Stop the song first to change a glide change of the file';
+    const position = media_state.positionMs ?? 0;
+    const changes = laterChanges(currentMidiFile, channel, 'glide')
+        .map((c) => ({...c, ms: currentTempoMap.tickToMs(c.tick)}));
+    const change = changes.filter((c) => c.ms <= position).pop();
+    if (!change) {
+        mixer?.setGlideForChannel(channel, value);
+    } else {
+        if (refusedInShowMode('Editing tracks')) {
+            return 'Editing tracks is locked in show mode';
+        }
+        const cc = Math.max(0, Math.min(127, Math.round(value)));
+        glideEditThrottle.run(`${channel}:${change.tick}`, () => {
+            const edited = editData((data) => {
+                setGlideAt(data, channel, change.tick, cc);
+                return undefined;
+            }, `glide ${channel} ${change.tick}`, true);
+            if (edited) {
+                // In effect at the position: the coils get it at once (in every state, like the program)
+                sendGlide(channel, cc).catch((e) => console.error('Sending glide', e));
+                mixer?.updatePhysicalMixer();
+                sendEditState();
+            }
+        });
     }
-    void handle({channel, kind: 'glideAt', ms: change.ms, value});
+    noteChangesOnce('glide', channel, changes, change);
     return undefined;
 }
 
@@ -261,6 +297,11 @@ async function handle(request: MidiEditRequest) {
         changeTrackProgram(request.channel, request.program);
         return;
     }
+    // Same for the glide time
+    if (request.kind === 'trackGlide') {
+        changeTrackGlide(request.channel, request.value);
+        return;
+    }
     if (refusedInShowMode('Editing tracks')) {
         return;
     }
@@ -290,32 +331,32 @@ async function handle(request: MidiEditRequest) {
                 return undefined;
             });
             break;
-        case 'glideAt': {
-            const {channel, value} = request;
-            const tick = msToTick(request.ms);
-            glideEditThrottle.run(channel, () => editData((data) => {
-                setGlideAt(data, channel, tick, value);
+        case 'glideAt':
+            editData((data) => {
+                setGlideAt(data, request.channel, addTick(request.ms), request.value);
                 return undefined;
-            }, `glide ${channel} ${tick}`));
+            });
             break;
-        }
         case 'removeProgram':
+        case 'removeGlide': {
+            const kind = request.kind === 'removeProgram' ? 'program' : 'glide';
             editData((data) => {
                 if (request.ms === undefined) {
-                    removeProgramChanges(data, request.channel);
+                    removeChanges(data, request.channel, kind);
                     return undefined;
                 }
-                // The program change at that position (the list the screen shows is in ms)
+                // The change at that position (the list the screen shows is in ms)
                 const tick = msToTick(request.ms);
-                const nearest = laterProgramChanges(data, request.channel)
-                    .reduce((best, pc) => best === undefined || Math.abs(pc.tick - tick) < Math.abs(best.tick - tick) ?
-                        pc : best, undefined as {tick: number} | undefined);
+                const nearest = laterChanges(data, request.channel, kind)
+                    .reduce((best, c) => best === undefined || Math.abs(c.tick - tick) < Math.abs(best.tick - tick) ?
+                        c : best, undefined as {tick: number} | undefined);
                 if (nearest) {
-                    removeProgramChanges(data, request.channel, nearest.tick);
+                    removeChanges(data, request.channel, kind, nearest.tick);
                 }
                 return undefined;
             });
             break;
+        }
         case 'splitChannel': {
             let moves: ReturnType<typeof splitChannel> = [];
             editData((data) => {
@@ -352,6 +393,16 @@ async function handle(request: MidiEditRequest) {
                 }
                 return removed > 0 ? `${removed} program change${removed === 1 ? '' : 's'} removed` :
                     'No program changes after the start';
+            });
+            break;
+        case 'removeAllGlides':
+            editData((data) => {
+                let removed = 0;
+                for (let channel = 0; channel < 16; ++channel) {
+                    removed += removeChanges(data, channel, 'glide');
+                }
+                return removed > 0 ? `${removed} glide time change${removed === 1 ? '' : 's'} removed` :
+                    'No glide time changes after the start';
             });
             break;
         case 'resetPresets': {

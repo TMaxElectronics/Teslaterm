@@ -10,10 +10,17 @@ export type MidiEditRequest =
     {kind: 'trackProgram', channel: number, program: number} |
     // Adds a program change at a position, or changes the one there
     {kind: 'programAt', channel: number, ms: number, program: number} |
-    // Changes the file's glide time change (CC 5) at a position (the one the glide fader shows), or adds one there
+    // The track's glide fader / X-Touch encoder: changes the glide time in effect at the play position, like the
+    // program (the file's glide time change there, also while playing, else the track's glide time at the start)
+    {kind: 'trackGlide', channel: number, value: number} |
+    // Adds a glide time change (CC 5) at a position, or changes the one there
     {kind: 'glideAt', channel: number, ms: number, value: number} |
     // Removes the program change at a position (from the list in the state), or all after the start
     {kind: 'removeProgram', channel: number, ms?: number} |
+    // Removes the glide time change at a position, or all after the start
+    {kind: 'removeGlide', channel: number, ms?: number} |
+    // Removes the glide time changes after the start in all channels
+    {kind: 'removeAllGlides'} |
     // Several tracks of the file share this channel: all but the first move to free channels
     {kind: 'splitChannel', channel: number} |
     // Removes a channel with all its events (a track of the file that only held it goes too)
