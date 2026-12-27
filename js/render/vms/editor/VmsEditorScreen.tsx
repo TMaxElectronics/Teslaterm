@@ -17,6 +17,7 @@ import {TTDropdown} from "../../TTDropdown";
 import {Hint, Icon, useConfirm} from "../../TTWidgets";
 import {BlockGraph, BlockMove, ConnectionKind, GraphSelection, Point, selectedBlockIds} from "./BlockGraph";
 import {VoiceOverlay} from "./VoiceOverlay";
+import {StuckNoteWarning} from "./StuckNoteWarning";
 import {PreviewEngine} from "../preview/PreviewEngine";
 import {Inspector} from "./Inspector";
 import {RangeBar} from "./RangeBar";
@@ -664,7 +665,10 @@ export function VmsEditorScreen(props: VmsEditorScreenProps) {
                         setStart={(id) => updateMap((m) => m.startBlock = id)}
                         copySelected={() => copyBlocks(selectedBlockIds(selection))}
                         paste={pasteBlocks}
-                        overlay={<VoiceOverlay engine={previewEngine} map={map}/>}
+                        overlay={<>
+                            <VoiceOverlay engine={previewEngine} map={map}/>
+                            <StuckNoteWarning engine={previewEngine} programs={programs} programIndex={programIndex}/>
+                        </>}
                         endGesture={() => gestureStart.current && pushUndo(gestureStart.current)}
                         arrange={arrange}
                         connect={connect}

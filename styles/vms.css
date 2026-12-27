@@ -348,6 +348,30 @@
 .tt-vov-value { font-family: var(--tt-font-mono); text-align: right; }
 .tt-vov-graph polyline { fill: none; stroke: var(--tt-accent); stroke-width: 1.2; }
 
+/* Preview: a note ran out of blocks while still sounding (StuckNoteWarning), floating at the bottom of the graph */
+.tt-vstuck {
+    position: absolute;
+    left: 50%;
+    bottom: 8px;
+    z-index: 5;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    width: min(460px, calc(100% - 16px));
+    padding: 8px 6px 8px 12px;
+    transform: translateX(-50%);
+    border: 1px solid var(--tt-warn);
+    border-radius: 8px;
+    color: var(--tt-text);
+    background: color-mix(in srgb, var(--tt-surface-solid) 85%, var(--tt-warn));
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    font-size: 12px;
+}
+.tt-vstuck-icon { margin-top: 2px; color: var(--tt-warn-text); font-size: 16px; }
+.tt-vstuck-title { color: var(--tt-warn-text); font-weight: 600; }
+.tt-vstuck .tt-note { margin-top: 4px; }
+.tt-vstuck-close { padding: 0 4px; color: var(--tt-muted); }
+
 /* Test note fader in the preview bar */
 .tt-vms-note-fader { display: inline-flex; align-items: center; gap: 6px; }
 .tt-vms-note-fader .form-range { width: 140px; }

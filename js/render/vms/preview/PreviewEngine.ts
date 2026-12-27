@@ -25,6 +25,24 @@ export interface PreviewState {
     dutyPercent?: number;
     // Values of the sounding voice in VOICE_VALUE_ORDER (firmware factors, 1e6 = 1.0); undefined if none sounds
     values?: number[];
+    // Voices the firmware's safety net silenced since the last state (see StuckVoice); undefined with engines that
+    // don't report them
+    stuck?: StuckVoice[];
+}
+
+/**
+ * A voice whose last block ended (or that had no block left at its note-off) while its volume was still above 0: the
+ * firmware cuts it off (VMS_silenceVoice), firmware before that safety net left the note sounding (a stuck note).
+ * Reported by the worklet's state message as `stuck` (from ud3synth_take_stuck)
+ */
+export interface StuckVoice {
+    // The block that ended last (ID as in the map; 0xffff = built-in default block, undefined = not known)
+    blockId?: number;
+    // Volume and ontime factors right before the cut (1e6 = 100 %)
+    volume: number;
+    onTime?: number;
+    // MIDI note of the voice
+    note?: number;
 }
 
 /**
@@ -199,7 +217,8 @@ export class PreviewEngine {
                     break;
                 case 'state':
                     this.listeners.forEach((l) => l({audioLevel: message.audioLevel, blocks: message.blocks,
-                        dutyPercent: message.dutyPercent, values: message.values, voiceOn: message.voiceOn}));
+                        dutyPercent: message.dutyPercent, stuck: message.stuck, values: message.values,
+                        voiceOn: message.voiceOn}));
                     break;
                 case 'alarm':
                     this.alarms.push(message.message);
