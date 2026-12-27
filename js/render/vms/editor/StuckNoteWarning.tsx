@@ -79,8 +79,9 @@ export function StuckNoteWarning(props: {engine?: PreviewEngine, programs: Progr
                 cuts it off here, and so does current UD3 firmware, but older firmware keeps it playing.
             </div>
             <div className={'tt-note'}>
-                Fix: end the note with a block that sets the volume to 0 (an off block, e.g. a Jump to 0 %), or keep a
-                sustain block running until the key is released.
+                Fix: the blocks that may be running when the key is released need an off block (their bottom dot),
+                and the release has to end with the volume at 0 (e.g. a Jump to 0 %) or with a burst. While the key is
+                held, end with a sustain block.
             </div>
         </div>
         <Hint hint={'Close this warning. It comes back for this program after you change the presets or start the ' +

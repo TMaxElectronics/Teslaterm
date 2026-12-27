@@ -104,8 +104,9 @@ export function rangeCollisions(program: Program): Array<[number, number]> {
  * time.
  * - A block that reaches its target starts its next blocks and ends. A sustain block keeps running instead (and never
  *   starts next blocks). A sine never reaches its target, so it runs until the key is released.
- * - Releasing the key ends every running (normal) block and starts its off block. A block without an off block sets
- *   the voice to 0 for a moment, but the release blocks of the other running blocks keep going.
+ * - Releasing the key ends every running (normal) block and starts its off block. A block without an off block just
+ *   ends; the release blocks of the other running blocks keep going. If none of them has an off block, current
+ *   firmware silences the voice, released firmware leaves it at its last values: stuck if it still sounds.
  * - The note ends when the volume (or the ontime) is 0, or with a finite burst (burst length above 0, also one that
  *   can't reach 0 from a variable): the voice plays the rest of the pulses and stops (user 2026-12-27: a burst is a
  *   valid end). A sustain block that keeps writing the burst length starts a new burst every period: no end. If no
@@ -292,7 +293,24 @@ function checkStuckNotes(map: BlockMap, label: string, mapIndex: number): Issue[
         const ids = state.running.map((e) => Number(e.replace('!', '')));
         const offBlocks = ids.map((id) => findIn(map, id)?.offBlock).filter((id) => id !== undefined);
         if (offBlocks.length === 0) {
-            // Every running block sets the voice to 0: the note stops at once
+            // No release starts. Current firmware silences the voice then (VMS_nextBlock, VMS_silenceVoice); released
+            // firmware only removes the blocks and the voice keeps its last values: stuck if it still sounds. Not a
+            // state with a Jump about to run (a Jump runs the moment it starts, before a release can be noticed) or a
+            // Delay waiting (Delays need a current firmware, which cuts the note)
+            const jumpPending = state.running.some((e) => !e.endsWith('!') &&
+                [ModulationType.step, ModulationType.delay].includes(findIn(map, Number(e))?.modulation.type));
+            if (!jumpPending && !silent(state, map)) {
+                issues.push({
+                    blockId: ids[0],
+                    level: 'error',
+                    mapIndex,
+                    message: `${label}: if the key is released while ${list(ids)} ${ids.length > 1 ? 'run' : 'runs'}, ` +
+                        `nothing starts (no off block) and the volume is still up. Current UD3 firmware cuts the ` +
+                        'note then, older firmware keeps it playing: it gets stuck. Connect an off block (bottom dot) ' +
+                        'that brings the volume to 0 (or ends with a burst).',
+                });
+                break;
+            }
             continue;
         }
         const releaseStart: SimState = {...state, last: undefined, running: addEntries(map, [], offBlocks)};

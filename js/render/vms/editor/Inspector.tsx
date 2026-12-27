@@ -406,7 +406,7 @@ export interface InspectorProps {
     removeConnection: (from: BlockId, type: 'next' | 'off', to: BlockId) => any;
     connect: (from: BlockId, type: 'next' | 'off', to: BlockId) => any;
     deleteBlocks: (ids: BlockId[]) => any;
-    // Copies of the blocks, without their connections
+    // Copies of the blocks with their connections (copy and paste in the same range)
     duplicate: (ids: BlockId[]) => any;
 }
 
@@ -446,8 +446,9 @@ export function Inspector(props: InspectorProps) {
         return <div className={'tt-vi'}>
             <div className={'tt-vi-title'}>{selection.ids.length} blocks selected</div>
             <div className={'tt-note'}>
-                Drag one of them to move all. Shift+click adds or removes a block; Ctrl+C / Ctrl+V copies them
-                (without their connections).
+                Drag one of them to move all. Shift+click adds or removes a block; Ctrl+C / Ctrl+V copies them with
+                their connections (in another note range or program, connections to blocks that weren't copied are
+                left out).
             </div>
             {!props.readOnly && <div className={'tt-vi-actions'}>
                 <button type={'button'} className={'btn btn-outline-secondary btn-sm'}
@@ -575,7 +576,8 @@ export function Inspector(props: InspectorProps) {
                 </Hint>
             </label>}
             <div className={'tt-vi-actions'}>
-                <Hint hint={'An exact copy of this block, without its connections (Ctrl+D)'}>
+                <Hint hint={'An exact copy of this block, with the same next and off blocks (Ctrl+D). Nothing leads ' +
+                    'to the copy yet.'}>
                     <button type={'button'} className={'btn btn-outline-secondary btn-sm'}
                         onClick={() => props.duplicate([block.uid])}><Icon name={'copy'}/> Duplicate</button>
                 </Hint>
