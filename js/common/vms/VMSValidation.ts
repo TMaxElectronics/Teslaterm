@@ -1,7 +1,7 @@
 import {Block, BlockId, BlockMap, ConstantOrValue, KnownValue, ModulationType, NoteOffBehavior, Program} from "./VMS";
 import {changesValue, isDelay} from "./VMSDelays";
 import {isMappedVariable, rangeFactor} from "./VMSRanges";
-import {isMidiCC, MODULATION_INFO, sourceName, targetInfo} from "./VMSUnits";
+import {isMidiCC, MAX_ABSOLUTE_HZ, MIN_ABSOLUTE_HZ, MODULATION_INFO, sourceName, targetInfo} from "./VMSUnits";
 import {drumRangeText, isDrumProgram} from "./GMDrums";
 
 /**
@@ -390,6 +390,32 @@ function volumeBeforeBurst(map: BlockMap): Array<[Block, Block]> {
     return [...found.values()];
 }
 
+/**
+ * The value(s) a block writes to the absolute frequency outside MIN_ABSOLUTE_HZ..MAX_ABSOLUTE_HZ (in Hz, after the
+ * unit conversion), as text; undefined if inside, or not known (a variable used as it is)
+ */
+function absoluteFrequencyOutside(block: Block): string | undefined {
+    if (!changesValue(block) || block.target !== KnownValue.freqCurrent) {
+        return undefined;
+    }
+    const info = targetInfo(KnownValue.freqCurrent);
+    const value = block.targetFactor;
+    let ends: number[];
+    if (value.type === 'constant') {
+        ends = [info.toDisplay(value.value)];
+    } else if (isMappedVariable(value)) {
+        // Firmware units (×1,000,000 of the model value) at both ends of the source
+        const factor = rangeFactor(value);
+        const high = value.value === KnownValue.freqCurrent ? value.rangeStart + (value.rangeEnd - value.rangeStart) / 2 :
+            value.rangeEnd;
+        ends = [value.rangeStart * factor, high * factor].map((raw) => info.toDisplay(raw / 1e6));
+    } else {
+        return undefined;
+    }
+    const bad = ends.filter((hz) => hz < MIN_ABSOLUTE_HZ - 1e-6 || hz > MAX_ABSOLUTE_HZ + 1e-6);
+    return bad.length === 0 ? undefined : bad.map((hz) => `${+hz.toFixed(1)} Hz`).join(' and ');
+}
+
 /** Burst length (KnownValue.burstLength): blocks that would make the note play continuously, and how it sounds */
 function checkBurst(map: BlockMap, label: string, mapIndex: number, roles: Map<BlockId, BlockRole>): Issue[] {
     const issues: Issue[] = [];
@@ -540,6 +566,15 @@ export function validateProgram(program: Program): Issue[] {
                         'notices the key release only when it runs, so the release can start up to ' +
                         `${block.periodMS} ms late. Give it a shorter period (5 ms is usual). To repeat something ` +
                         'slowly, loop a Delay and a Jump instead (like the template "5 pulses every beat").',
+                });
+            }
+            const outside = absoluteFrequencyOutside(block);
+            if (outside) {
+                issues.push({
+                    ...where,
+                    level: 'warning',
+                    message: `Block #${block.uid} sets the absolute frequency to ${outside}, outside 1 to 20000 Hz. ` +
+                        'Enter a frequency in that range.',
                 });
             }
             if (block.modulation.type === ModulationType.sine && block.outputBlocks.length > 0 && !block.persistent) {

@@ -31,6 +31,10 @@ const percent = (name: string, help: string): UnitInfo => ({
 // period >> 10), so a model value of 1 is about 360°
 const PHASE_SCALE = 1e6 / 977 / 1024 * 360;
 
+/** Range of the absolute frequency target in the editor, in Hz (VMSValidation flags presets outside it) */
+export const MIN_ABSOLUTE_HZ = 1;
+export const MAX_ABSOLUTE_HZ = 20000;
+
 /** Longest burst the UD3 takes (2147 × 1,000,000 is the largest 32-bit value) */
 export const MAX_BURST_LENGTH = 2147;
 
@@ -57,8 +61,10 @@ const TARGETS: {[value: number]: UnitInfo} = {
     },
     [KnownValue.freqCurrent]: {
         decimals: 0,
-        fromDisplay: (d) => d / 1e5,
-        help: 'A fixed frequency instead of the note\'s (e.g. for drums). At most 10 kHz.',
+        // Entered values (also the ends of a variable's range) stay within 1 to 20000 Hz (user 2026-12-27)
+        fromDisplay: (d) => Math.min(MAX_ABSOLUTE_HZ, Math.max(MIN_ABSOLUTE_HZ, d)) / 1e5,
+        help: 'A fixed frequency instead of the note\'s (e.g. for drums), 1 to 20000 Hz. The UD3 firmware so far ' +
+            'plays at most 10 kHz: it plays higher values at 10 kHz.',
         name: 'Frequency (absolute)',
         toDisplay: (m) => m * 1e5,
         unit: 'Hz',

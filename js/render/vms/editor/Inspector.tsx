@@ -11,6 +11,7 @@ import {
     KnownValue,
     Modulation,
     ModulationType,
+    RANGE_SCALE_FACTORS,
 } from "../../../common/vms/VMS";
 import {changeBlockType, MIN_PERIOD_MS, setSustain} from "../../../common/vms/VMSOperations";
 import {isDelay, isInstantJump} from "../../../common/vms/VMSDelays";
@@ -128,6 +129,9 @@ function sliderForUnit(info: UnitInfo): SliderScale | undefined {
 }
 
 /** A constant in display units, or "take from a variable" */
+// The absolute frequency's unit without the 1 to 20000 Hz limit: for a sine's amplitude (a swing of 0 Hz is fine)
+const UNCLAMPED_HZ = {...targetInfo(KnownValue.freqCurrent), fromDisplay: (d: number) => Math.max(0, d) / 1e5};
+
 function ValueField(props: {label: string, help: string, value: ConstantOrValue, info: UnitInfo,
     // A slider next to the number (constants only)
     slider?: SliderScale,
@@ -158,6 +162,18 @@ function ValueField(props: {label: string, help: string, value: ConstantOrValue,
         // New ends in firmware units: range start, end and scale for them
         const setEnds = (low: number, high: number, k: VariableKind = kind, base = value) => {
             const fitted = fitRange(low, k === 'frequency' ? 2 * high - low : high);
+            // A unit with a lowest value (the absolute frequency: 1 Hz) whose end rounds below it in the range's
+            // steps: one step up (a frequency range of 0..20 kHz has steps of 100 Hz)
+            const lowest = info.fromDisplay(-1e12) * scale;
+            if (Number.isFinite(lowest) && lowest > 0) {
+                const step = RANGE_SCALE_FACTORS[fitted.rangeScale ?? 0] ?? 1;
+                if (fitted.rangeStart * step < lowest) {
+                    fitted.rangeStart = Math.ceil(lowest / step);
+                }
+                if (k !== 'frequency' && fitted.rangeEnd * step < lowest) {
+                    fitted.rangeEnd = Math.ceil(lowest / step);
+                }
+            }
             if (k === 'helper' && fitted.rangeStart === fitted.rangeEnd) {
                 // Equal ends would mean "use the helper value as it is"
                 fitted.rangeEnd += 1;
@@ -356,7 +372,7 @@ function ModulationFields(props: {block: Block, update: (patch: Partial<Block>) 
         case ModulationType.sine:
             return <>
                 <ValueField label={'Amplitude'} help={'How far the value swings up and down'} value={m.scale}
-                    info={info} slider={sliderForUnit(info)} scale={getConstantScale(AmbiguousValue.param1, m.type)}
+                    info={block.target === KnownValue.freqCurrent ? UNCLAMPED_HZ : info} slider={sliderForUnit(info)} scale={getConstantScale(AmbiguousValue.param1, m.type)}
                     readOnly={props.readOnly} onChange={(scale) => set({...m, scale})}/>
                 <ValueField label={'Centre'} help={'The value it swings around'} value={m.offset}
                     info={info} slider={sliderForUnit(info)} scale={getConstantScale(AmbiguousValue.param2, m.type)}
@@ -484,7 +500,15 @@ export function Inspector(props: InspectorProps) {
                     className={'form-select form-select-sm'}
                     value={block.target}
                     title={info.help}
-                    onChange={(ev) => update({target: Number(ev.target.value) as AffectedValue})}
+                    onChange={(ev) => {
+                        const target = Number(ev.target.value) as AffectedValue;
+                        const value = block.targetFactor;
+                        // To the absolute frequency: a number from another value (e.g. 100 % = 1) would be 100 kHz
+                        // there, so it is brought into 1 to 20000 Hz (only on this change, presets aren't rewritten)
+                        update(target === KnownValue.freqCurrent && value.type === 'constant' ?
+                            {target, targetFactor: {type: 'constant', value: targetInfo(target).fromDisplay(
+                                targetInfo(target).toDisplay(value.value))}} : {target});
+                    }}
                 >
                     {AFFECTED_VALUES.map((v) => <option key={v} value={v}>{targetInfo(v).name}</option>)}
                 </select>
