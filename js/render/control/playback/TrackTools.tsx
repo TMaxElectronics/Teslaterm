@@ -337,14 +337,14 @@ const answeredPresetOffers = new Set<string>();
  * A MIDI file whose program numbers don't fit the loaded VMS presets: offers to give every track the first preset
  * (channel 10 a drum preset, if there is one), also every program change of the file. Goes away when pressed.
  */
-export function PresetOffer(props: {model: ScreenModel, programs: string[]}) {
+export function PresetOffer(props: {model: ScreenModel, programs: string[], drumPrograms?: number[]}) {
     const problem = props.model.media.presetProblem;
     const [, setAnswered] = useState(0);
     const key = `${props.model.media.title}|${problem}`;
     if (!problem || props.model.showMode || answeredPresetOffers.has(key)) {
         return null;
     }
-    const drums = props.programs[drumPresetIndex(props.programs)];
+    const drums = props.programs[drumPresetIndex(props.programs, props.drumPrograms)];
     return <div className={'tt-log-prompt'}>
         This file isn't prepared for the loaded VMS presets ({problem}).
         <span className={'tt-spacer'}/>

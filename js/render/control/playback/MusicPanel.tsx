@@ -1215,7 +1215,8 @@ export function MusicPanel(props: MusicPanelProps) {
             </> : hasSong ? <>
                 <Transport model={model}/>
                 {model.media.type === MediaFileType.midi &&
-                    <PresetOffer model={model} programs={config?.midiPrograms || []}/>}
+                    <PresetOffer model={model} programs={config?.midiPrograms || []}
+                        drumPrograms={config?.midiDrumPrograms}/>}
                 <TrackList {...props}/>
             </> : <div className={'tt-load-card'}>
                 <Icon name={'music-note-beamed'} className={'tt-load-icon'}/>

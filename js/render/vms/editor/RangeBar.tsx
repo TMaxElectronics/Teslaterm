@@ -1,6 +1,7 @@
 import React, {useRef, useState} from "react";
 import {BlockMap} from "../../../common/vms/VMS";
 import {noteName} from "../../../common/vms/VMSUnits";
+import {drumRangeText} from "../../../common/vms/GMDrums";
 import {Hint} from "../../TTWidgets";
 
 export interface RangeBarProps {
@@ -20,6 +21,8 @@ const NOTES = 128;
 
 /** All note ranges of a program on one bar from MIDI note 0 to 127 */
 export function RangeBar(props: RangeBarProps) {
+    // A drum map: ranges named by their drums
+    const drum = props.maps.some((m) => !!m.options.drumMap);
     const bar = useRef<HTMLDivElement>(null);
     const [drag, setDrag] = useState<{left: number, right: number}>();
     const noteAt = (clientX: number) => {
@@ -60,13 +63,14 @@ export function RangeBar(props: RangeBarProps) {
         >{noteName(octave * 12)}</span>)}
         {props.maps.map((map, i) => {
             const {startNote, endNote} = map.options;
-            return <Hint key={i} hint={`Range ${i + 1}: ${noteName(startNote)} to ${noteName(endNote)}. Click to edit.`}>
+            const what = drum ? drumRangeText(map.options) : `${noteName(startNote)} to ${noteName(endNote)}`;
+            return <Hint key={i} hint={`Range ${i + 1}: ${what}. Click to edit.`}>
                 <button
                     type={'button'}
                     className={'tt-vrange-seg' + (i === props.selected ? ' tt-vrange-seg-on' : '')}
                     style={{left: `${startNote / NOTES * 100}%`, width: `${(endNote - startNote + 1) / NOTES * 100}%`}}
                     onClick={() => props.select(i)}
-                >{noteName(startNote)}–{noteName(endNote)}</button>
+                >{drum ? drumRangeText(map.options) : `${noteName(startNote)}–${noteName(endNote)}`}</button>
             </Hint>;
         })}
         {props.playingNote !== undefined && <span

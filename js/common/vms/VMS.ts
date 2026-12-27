@@ -186,6 +186,10 @@ export interface MapOptions {
     enableDamper: boolean;
     // Glide from the previous note's pitch on the same channel (MAP_ENA_PORTAMENTO; glide time from MIDI CC 5)
     enablePortamento: boolean;
+    // The program is a drum map (GMDrums.isDrumProgram): the editor names the notes by drum, Teslaterm gives it MIDI
+    // channel 10 when it picks presets. Teslaterm's own mark: on the coil a spare bit of the range's flags
+    // (MAP_TT_DRUM, 0x02), which the UD3 doesn't use but keeps; undefined = no
+    drumMap?: boolean;
 }
 
 export interface BlockMap {

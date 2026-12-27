@@ -2,6 +2,7 @@ import {Block, BlockId, BlockMap, ConstantOrValue, KnownValue, ModulationType, N
 import {changesValue, isDelay} from "./VMSDelays";
 import {isMappedVariable, rangeFactor} from "./VMSRanges";
 import {isMidiCC, MODULATION_INFO, sourceName, targetInfo} from "./VMSUnits";
+import {drumRangeText, isDrumProgram} from "./GMDrums";
 
 /**
  * start: first block of the range. normal: runs while the key is held. inverted: release chain, starts when the key is
@@ -473,7 +474,8 @@ export function validateProgram(program: Program): Issue[] {
         });
     }
     program.maps.forEach((map, mapIndex) => {
-        const label = `Range ${mapIndex + 1}`;
+        // In a drum map the range is named by its drum(s) too
+        const label = `Range ${mapIndex + 1}` + (isDrumProgram(program) ? ` (${drumRangeText(map.options)})` : '');
         if (!findIn(map, map.startBlock)) {
             issues.push({level: 'error', mapIndex, message: `${label} has no start block`});
             return;

@@ -6,6 +6,7 @@ import {IPC_CONSTANTS_TO_RENDERER, VMSSessionState} from "../../../common/IPCCon
 import {Block, BlockId, BlockMap, FullVMSData} from "../../../common/vms/VMS";
 import {applyLayout} from "../../../common/vms/VMSLayout";
 import {findFreeId, pasteCopies} from "../../../common/vms/VMSOperations";
+import {isDrumProgram} from "../../../common/vms/GMDrums";
 import {builtInDefaultMap, makeRange, Template, TemplateGroup, TEMPLATES} from "../../../common/vms/VMSTemplates";
 import {noteName} from "../../../common/vms/VMSUnits";
 import {computeRoles, findIn, Issue, normalizeMap, validateProgram} from "../../../common/vms/VMSValidation";
@@ -403,7 +404,14 @@ export function VmsEditorScreen(props: VmsEditorScreenProps) {
             return;
         }
         const id = findFreeId(programs);
-        commit((d) => d[programIndex].maps.push(makeRange(id, freeNotes[0], freeNotes[1])));
+        commit((d) => {
+            const range = makeRange(id, freeNotes[0], freeNotes[1]);
+            // A drum map's new range is a drum range too
+            if (isDrumProgram(d[programIndex])) {
+                range.options.drumMap = true;
+            }
+            d[programIndex].maps.push(range);
+        });
         setMapIndex(program.maps.length);
     };
     /** Deletes the selected blocks, or the selected connection (Delete key, right-click menu) */
@@ -584,6 +592,7 @@ export function VmsEditorScreen(props: VmsEditorScreenProps) {
                             }}
                         >
                             <span className={'tt-grow'}>{programTitle(i)}</span>
+                            {isDrumProgram(p) && <Hint hint={'Drum map'}><Icon name={'vinyl'}/></Hint>}
                             {bad && <Icon name={'x-circle-fill'} className={'tt-text-danger'}/>}
                         </button>;
                     })}
@@ -604,6 +613,25 @@ export function VmsEditorScreen(props: VmsEditorScreenProps) {
                         onFocus={() => gestureStart.current = programs}
                         onBlur={() => gestureStart.current && pushUndo(gestureStart.current)}
                     />
+                    <Hint hint={'A drum map: every range is a drum (General MIDI, MIDI channel 10). The ranges then ' +
+                        'show drum names instead of note numbers, and "Set all to preset" gives channel 10 this ' +
+                        'preset. Stored with the presets, also on the coil.'} placement={'bottom'}>
+                        <label className={'tt-check-label tt-vms-drum-check'}>
+                            <input type={'checkbox'} className={'form-check-input'}
+                                disabled={readOnly || program.maps.length === 0} checked={isDrumProgram(program)}
+                                onChange={(ev) => {
+                                    const on = ev.target.checked;
+                                    commit((d) => d[programIndex].maps.forEach((m) => {
+                                        if (on) {
+                                            m.options.drumMap = true;
+                                        } else {
+                                            delete m.options.drumMap;
+                                        }
+                                    }));
+                                }}/>
+                            <Icon name={'vinyl'}/> Drum map
+                        </label>
+                    </Hint>
                     <IssueChip issues={issues} onPick={(issue) => {
                         if (issue.mapIndex !== undefined) {
                             setMapIndex(issue.mapIndex);

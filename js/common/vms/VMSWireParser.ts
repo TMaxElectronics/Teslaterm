@@ -30,6 +30,8 @@ const FLAG_VOLUME = 0x20;
 const FLAG_DAMPER = 0x10;
 const FLAG_PORTAMENTO = 0x08;
 const FLAG_FREQ_MODE = 0x01;
+// Teslaterm's drum map mark (VMSWireFormat FLAGS.MAP_TT_DRUM)
+const FLAG_TT_DRUM = 0x02;
 
 interface WireBlock {
     block: Block;
@@ -180,6 +182,7 @@ function parseMapEntry(data: Buffer): {options: MapOptions, startBlock: number} 
                 : {type: 'fixed', frequencyHz: frequencyRaw},
             startNote,
             volumeScale: data[5] / 255,
+            ...((flags & FLAG_TT_DRUM) !== 0 ? {drumMap: true} : {}),
         },
         startBlock: readU16(data, 7),
     };

@@ -354,7 +354,7 @@ async function handle(request: MidiEditRequest) {
             // values change, the player takes the edited file (undo restores the file's program changes)
             const mixer = getMixer();
             const names = getUIConfig().syncedConfig.midiPrograms;
-            const drums = drumPresetIndex(names);
+            const drums = drumPresetIndex(names, getUIConfig().syncedConfig.midiDrumPrograms);
             const programFor = (channel: number) => channel === 9 && drums >= 0 ? drums : 0;
             let changed = 0;
             const needed = currentMidiFile && media_state.type === MediaFileType.midi &&

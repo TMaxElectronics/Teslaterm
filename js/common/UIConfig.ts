@@ -57,6 +57,8 @@ export interface SyncedUIConfig {
     mainView: MainView;
     centralTelemetry: string[];
     midiPrograms: string[];
+    // Indices of the VMS presets marked as drum map (GMDrums.isDrumProgram); undefined/empty: none marked
+    midiDrumPrograms?: number[];
     // The keyboard's media keys (Play/Pause, Stop, Next, Previous) control the player (main/MediaKeys.ts). Off unless
     // switched on: while they are in use, other programs (music players, browsers) don't get them. true (from the
     // first version, a switch) means 'all'; read it with mediaKeyMode()

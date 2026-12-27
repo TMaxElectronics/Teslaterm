@@ -1,6 +1,7 @@
 import React from "react";
 import {BlockMap, MapOptions, Program} from "../../../common/vms/VMS";
 import {noteName} from "../../../common/vms/VMSUnits";
+import {drumLabel, GM_DRUMS, isDrumProgram} from "../../../common/vms/GMDrums";
 import {rangeCollisions} from "../../../common/vms/VMSValidation";
 import {Hint, Icon, useStoredState} from "../../TTWidgets";
 import {NumberField} from "./NumberField";
@@ -52,6 +53,28 @@ function NoteInput(props: {value: number, min: number, max: number, label: strin
     </span>;
 }
 
+// Notes that aren't General MIDI drums, for the drum dropdowns (existing ranges may use them)
+const OTHER_NOTES = Array.from({length: 128}, (_, note) => note).filter((note) => !GM_DRUMS.has(note));
+
+/**
+ * A note of a drum map's range as a dropdown of the General MIDI drums ("36 Bass Drum 1"), the other notes below them.
+ * Typing jumps to a drum by its number (the dropdown's own search by the start of the name)
+ */
+function DrumInput(props: {value: number, label: string, onChange: (v: number) => any}) {
+    return <Hint hint={`${props.label}: General MIDI drum (channel 10) and its note number. Type the number to jump ` +
+        'to it. Other notes are listed below the drums.'}>
+        <select className={'form-select form-select-sm tt-vrl-drum'} aria-label={props.label} value={props.value}
+            onChange={(ev) => props.onChange(Number(ev.target.value))}>
+            <optgroup label={'General MIDI drums'}>
+                {[...GM_DRUMS.keys()].map((note) => <option key={note} value={note}>{drumLabel(note)}</option>)}
+            </optgroup>
+            <optgroup label={'Other notes'}>
+                {OTHER_NOTES.map((note) => <option key={note} value={note}>{drumLabel(note)}</option>)}
+            </optgroup>
+        </select>
+    </Hint>;
+}
+
 function FrequencyCell(props: {options: MapOptions, update: (patch: Partial<MapOptions>) => any}) {
     const freq = props.options.noteFrequency;
     const mode = freq.type === 'fixed' ? 'fixed' : freq.midiNotes === 0 ? 'note' : 'offset';
@@ -96,6 +119,7 @@ export function RangeList(props: RangeListProps) {
     const colliding = new Set(collisions.flat());
     const partners = (i: number) => collisions.filter((c) => c.includes(i)).map(([a, b]) => (a === i ? b : a) + 1);
     const maps = props.program.maps;
+    const drum = isDrumProgram(props.program);
     const onContextMenu = (ev: React.MouseEvent) => {
         // Text fields keep their own menu
         if (!props.openMenu || (ev.target as HTMLElement).closest('input, select, textarea')) {
@@ -120,7 +144,7 @@ export function RangeList(props: RangeListProps) {
                 </span>
             </Hint>}
         </button>
-        {open && maps.length > 0 && <div className={'tt-vrl-table'} role={'table'}>
+        {open && maps.length > 0 && <div className={'tt-vrl-table' + (drum ? ' tt-vrl-drums' : '')} role={'table'}>
             <div className={'tt-vrl-row tt-vrl-header'} role={'row'}>
                 <span>#</span>
                 <span>From</span>
@@ -153,10 +177,20 @@ export function RangeList(props: RangeListProps) {
                         undefined}
                 >
                     <span className={'tt-vrl-index'}>{i + 1}</span>
-                    <NoteInput value={o.startNote} min={0} max={127} label={'First note'}
-                        onChange={(v) => update({startNote: v})}/>
-                    <NoteInput value={o.endNote} min={0} max={127} label={'Last note'}
-                        onChange={(v) => update({endNote: v})}/>
+                    {drum ? <>
+                        <DrumInput value={o.startNote} label={'First drum'} onChange={(v) =>
+                            // One drum per range is usual: "To" follows "From" while they are the same (or To would
+                            // end up below From)
+                            update(o.endNote === o.startNote || o.endNote < v ? {endNote: v, startNote: v} :
+                                {startNote: v})}/>
+                        <DrumInput value={o.endNote} label={'Last drum'} onChange={(v) =>
+                            update(v < o.startNote ? {endNote: v, startNote: v} : {endNote: v})}/>
+                    </> : <>
+                        <NoteInput value={o.startNote} min={0} max={127} label={'First note'}
+                            onChange={(v) => update({startNote: v})}/>
+                        <NoteInput value={o.endNote} min={0} max={127} label={'Last note'}
+                            onChange={(v) => update({endNote: v})}/>
+                    </>}
                     <FrequencyCell options={o} update={update}/>
                     <NumberField label={'Volume'} value={Math.round(o.volumeScale * 100)} unit={'%'} min={0} max={100}
                         onCommit={(v) => update({volumeScale: Math.min(1, Math.max(0, v / 100))})}/>

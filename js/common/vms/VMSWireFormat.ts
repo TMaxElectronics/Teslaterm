@@ -175,6 +175,9 @@ enum FLAGS {
     MAP_ENA_DAMPER = 0x10,
     MAP_ENA_PORTAMENTO = 0x08,
     MAP_FREQ_MODE = 0x01,
+    // Not a UD3 flag: Teslaterm's drum map mark (MapOptions.drumMap). The UD3 doesn't use this bit, stores the flags
+    // byte as it is and gives it back on readback
+    MAP_TT_DRUM = 0x02,
 }
 
 function serializeMapEntry(entry: BlockMap, littleEndian: boolean) {
@@ -204,6 +207,9 @@ function serializeMapEntry(entry: BlockMap, littleEndian: boolean) {
     }
     if (frequency.type === 'offset') {
         flag |= FLAGS.MAP_FREQ_MODE;
+    }
+    if (options.drumMap) {
+        flag |= FLAGS.MAP_TT_DRUM;
     }
     // TODO Blocks with no outputs should get VMS_FLAG_ISBLOCKPERSISTENT (?) May be done in UD3?
     buf.writeUint8(flag);

@@ -631,3 +631,12 @@
 .tt-vadd-menu .dropdown-item, .tt-context-menu .dropdown-item { padding: 3px 10px; font-size: 13px; }
 .tt-vadd-menu .dropdown-header, .tt-context-menu .dropdown-header { padding: 4px 10px 1px; }
 .tt-vadd-menu .dropdown-divider, .tt-context-menu .dropdown-divider { margin: 4px 0; }
+
+/* Drum map (GMDrums): From and To are drum dropdowns ("36 Bass Drum 1"), so those columns are wider */
+.tt-vrl-drums .tt-vrl-row {
+    grid-template-columns: 28px 165px 165px minmax(170px, 1.2fr) 82px minmax(310px, 2fr) 50px 26px;
+    min-width: 1070px;
+}
+.tt-vrl-drum.form-select { min-height: 0; padding: 1px 26px 1px 6px; font-size: 12px; }
+.tt-vrl-drums .tt-hint-anchor { min-width: 0; }
+.tt-vms-drum-check { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 12px; }

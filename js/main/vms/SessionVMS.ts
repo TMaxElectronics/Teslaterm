@@ -26,6 +26,7 @@ import {
 import {CoilVMSSupport, vmsSupportOf} from "./VMSCoilSupport";
 import {convertOldJumps, JumpConversion, OLD_JUMP_WAIT_MS, usesDelayBlocks} from "../../common/vms/VMSDelays";
 import {applyLayout} from "../../common/vms/VMSLayout";
+import {isDrumProgram} from "../../common/vms/GMDrums";
 
 /*
  * The VMS presets of this Teslaterm session (docs 04). Teslaterm starts with the file chosen in the advanced options
@@ -160,7 +161,10 @@ export function sendSessionState() {
 /** The presets changed: preview, program names for the track list */
 function sessionChanged() {
     previewRouter.setVMS(session.name, session.programs);
-    setUIConfig({midiPrograms: session.programs.map((p) => p.name)});
+    setUIConfig({
+        midiDrumPrograms: session.programs.map((p, i) => isDrumProgram(p) ? i : -1).filter((i) => i >= 0),
+        midiPrograms: session.programs.map((p) => p.name),
+    });
     sendSessionState();
 }
 
