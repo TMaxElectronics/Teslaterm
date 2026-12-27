@@ -5,7 +5,7 @@ import {IPC_CONSTANTS_TO_MAIN} from "../../../common/IPCConstantsToMain";
 import {IPC_CONSTANTS_TO_RENDERER, VMSSessionState} from "../../../common/IPCConstantsToRenderer";
 import {Block, BlockId, BlockMap, FullVMSData} from "../../../common/vms/VMS";
 import {applyLayout} from "../../../common/vms/VMSLayout";
-import {findFreeId} from "../../../common/vms/VMSOperations";
+import {findFreeId, pasteCopies} from "../../../common/vms/VMSOperations";
 import {builtInDefaultMap, makeRange, Template, TemplateGroup, TEMPLATES} from "../../../common/vms/VMSTemplates";
 import {noteName} from "../../../common/vms/VMSUnits";
 import {computeRoles, findIn, Issue, normalizeMap, validateProgram} from "../../../common/vms/VMSValidation";
@@ -137,7 +137,8 @@ export function VmsEditorScreen(props: VmsEditorScreenProps) {
     const [redoStack, setRedoStack] = useState<FullVMSData[]>([]);
     const gestureStart = useRef<FullVMSData>(undefined);
     // Copied blocks (Ctrl+C), pasted without their connections
-    const clipboard = useRef<Block[]>([]);
+    // Copied blocks (as they were, with their connections) and the start block of the map they came from
+    const clipboard = useRef<{blocks: Block[], start?: BlockId}>({blocks: []});
     const [previewEngine, setPreviewEngine] = useState<PreviewEngine>();
     // Always the latest presets: edits that come in late (e.g. a field committed when its block is deselected) must
     // not undo changes made in between
@@ -304,26 +305,41 @@ export function VmsEditorScreen(props: VmsEditorScreenProps) {
         setSelection(undefined);
     };
     const copyBlocks = (ids: BlockId[]) => {
-        clipboard.current = structuredClone(map?.blocks.filter((b) => ids.includes(b.uid)) || []);
-        if (clipboard.current.length > 0) {
-            flashStatus(`Copied ${clipboard.current.length} block${clipboard.current.length > 1 ? 's' : ''}`);
+        const blocks = structuredClone(map?.blocks.filter((b) => ids.includes(b.uid)) || []);
+        clipboard.current = {blocks, start: map?.startBlock};
+        if (blocks.length > 0) {
+            flashStatus(`Copied ${blocks.length} block${blocks.length > 1 ? 's' : ''}`);
         }
     };
-    /** Exact copies of the copied blocks (new IDs, no connections), a little offset from the originals */
+    /**
+     * Copies of the copied blocks with new IDs, a little offset from the originals (also into another range or
+     * program). Connections between them are kept with the new IDs; one to a block that wasn't copied stays only in
+     * the range it was copied from (pasteCopies). One undo step
+     */
     const pasteBlocks = () => {
-        if (!map || clipboard.current.length === 0) {
+        const copied = clipboard.current;
+        if (!map || copied.blocks.length === 0) {
             return;
         }
-        let id = findFreeId(latestPrograms.current);
-        const copies = clipboard.current.map((b) => ({
-            ...structuredClone(b), offBlock: undefined, outputBlocks: [], uid: id++,
-            visualX: b.visualX + 30, visualY: b.visualY + 30,
-        }));
+        const pasted = pasteCopies(copied.blocks, map, findFreeId(latestPrograms.current), 30, copied.start);
         // Pasting again offsets again
-        clipboard.current = clipboard.current.map((b) => ({...b, visualX: b.visualX + 30, visualY: b.visualY + 30}));
-        updateMap((m) => m.blocks.push(...copies));
-        setSelection(copies.length === 1 ? {id: copies[0].uid, kind: 'block'} :
-            {ids: copies.map((b) => b.uid), kind: 'blocks'});
+        clipboard.current = {...copied,
+            blocks: copied.blocks.map((b) => ({...b, visualX: b.visualX + 30, visualY: b.visualY + 30}))};
+        updateMap((m) => {
+            m.blocks.push(...pasted.blocks);
+            // Into an empty range: the pasted blocks are what it plays
+            if (!findIn(m, m.startBlock) && pasted.entry !== undefined) {
+                m.startBlock = pasted.entry;
+            }
+        });
+        const count = pasted.blocks.length;
+        if (pasted.droppedLinks > 0) {
+            flashStatus(`Pasted ${count} block${count > 1 ? 's' : ''}. ${pasted.droppedLinks} connection` +
+                `${pasted.droppedLinks > 1 ? 's' : ''} to blocks that weren't copied ${pasted.droppedLinks > 1 ?
+                    'were' : 'was'} left out: those blocks aren't in this range`);
+        }
+        setSelection(count === 1 ? {id: pasted.blocks[0].uid, kind: 'block'} :
+            {ids: pasted.blocks.map((b) => b.uid), kind: 'blocks'});
     };
     const duplicate = (ids: BlockId[]) => {
         copyBlocks(ids);

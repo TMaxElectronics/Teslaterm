@@ -93,6 +93,51 @@ export function findFreeId(programs: FullVMSData): BlockId {
     }
 }
 
+export interface PastedBlocks {
+    blocks: Block[];
+    // Connections to blocks outside the copied ones that were removed, because the target map doesn't hold that block
+    droppedLinks: number;
+    // The copy to start the map with if it has no start block yet: the copy of the copied blocks' entry
+    entry?: BlockId;
+}
+
+/**
+ * Copies of copied blocks for pasting into `target`, with new IDs from firstId on. Connections between the copied
+ * blocks (next and off) are kept and point to the new copies (loops too). A connection to a block that wasn't copied
+ * stays if `target` holds that block (pasting into the map it was copied from; block IDs are unique over all programs),
+ * otherwise it is removed: an ID left over could hit another block on the coil. `offset` moves the copies on the grid
+ */
+export function pasteCopies(copied: Block[], target: BlockMap, firstId: BlockId, offset = 0,
+                            sourceStart?: BlockId): PastedBlocks {
+    const newIds = new Map<BlockId, BlockId>();
+    copied.forEach((b, i) => newIds.set(b.uid, firstId + i));
+    const inTarget = new Set(target.blocks.map((b) => b.uid));
+    let droppedLinks = 0;
+    const link = (id: BlockId): BlockId | undefined => {
+        if (newIds.has(id)) {
+            return newIds.get(id);
+        } else if (inTarget.has(id)) {
+            return id;
+        }
+        ++droppedLinks;
+        return undefined;
+    };
+    const blocks = copied.map((b) => {
+        const copy = structuredClone(b);
+        copy.uid = newIds.get(b.uid);
+        copy.outputBlocks = b.outputBlocks.map(link).filter((id) => id !== undefined);
+        copy.offBlock = b.offBlock === undefined ? undefined : link(b.offBlock);
+        copy.visualX = b.visualX + offset;
+        copy.visualY = b.visualY + offset;
+        return copy;
+    });
+    // The entry: the copied start block, else the first copied block that no other copied block leads to
+    const reached = new Set(copied.flatMap((b) => b.outputBlocks));
+    const entryOriginal = sourceStart !== undefined && newIds.has(sourceStart) ? sourceStart :
+        copied.find((b) => !reached.has(b.uid) && !copied.some((o) => o.offBlock === b.uid))?.uid ?? copied[0]?.uid;
+    return {blocks, droppedLinks, entry: entryOriginal === undefined ? undefined : newIds.get(entryOriginal)};
+}
+
 export function addConnection(blocks: Block[], blockA: BlockId, connA: BlockIO, blockB: BlockId, connB: BlockIO) {
     if ((connA === 'in') === (connB === 'in') || blockA === blockB) {
         // Input to input or output to output, both not valid
