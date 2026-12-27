@@ -739,7 +739,8 @@ export function VmsEditorScreen(props: VmsEditorScreenProps) {
                         openMenu={openGraphMenu}
                         toolbar={!readOnly && <>
                             <TTDropdown title={<><Icon name={'plus-lg'}/> Add</>} variant={'outline-secondary'}
-                                className={'tt-vadd'} menuClassName={'tt-entry-menu tt-vadd-menu'} menuMinWidth={210}>
+                                className={'tt-vadd'} menuClassName={'tt-entry-menu tt-vadd-menu'} menuMinWidth={210}
+                                menuMaxHeight={460}>
                                 <MenuEntries entries={addEntries('Block', 'Templates')}/>
                             </TTDropdown>
                         </>}

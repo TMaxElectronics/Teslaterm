@@ -14,6 +14,8 @@ export interface DropdownProps {
     menuClassName?: string;
     // Minimum width of the menu in pixels (it is never narrower than the toggle button)
     menuMinWidth?: number;
+    // Tallest the menu gets (if the window has the room), default 340 px; the rest scrolls
+    menuMaxHeight?: number;
     disabled?: boolean;
     ariaLabel?: string;
 }
@@ -43,7 +45,7 @@ export function TTDropdown(props: DropdownProps) {
         }
         const rect = buttonRef.current.getBoundingClientRect();
         const width = Math.max(rect.width, props.menuMinWidth ?? 190);
-        const cap = Math.min(340, Math.max(160, win.innerHeight - 16));
+        const cap = Math.min(props.menuMaxHeight ?? 340, Math.max(160, win.innerHeight - 16));
         // Below the button if the menu (its real height once drawn) fits there or there is more room than above;
         // otherwise above it. Never taller than the room on its side: the rest scrolls
         const content = menuRef.current?.firstElementChild as HTMLElement | null;
