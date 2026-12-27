@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Builds the synth wrapper natively (Linux/WSL, gcc) together with a test program that renders notes and prints pulse
 # counts. The same sources (sources.sh) are compiled to WebAssembly by build.js.
-# Usage: ud3synth/build-native.sh [path to the UD3 repo, default: ./UD3]
+# Usage: preview/build-native.sh
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-UD3="$(cd "${1:-$HERE/../UD3}" && pwd)"
+UD3="$(cd "$HERE/.." && pwd)"
 OUT="$HERE/build-native"
 mkdir -p "$OUT"
 source "$HERE/sources.sh"

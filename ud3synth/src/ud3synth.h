@@ -3,7 +3,15 @@
 
 #include <stdint.h>
 
+/*
+ * Version of the interface below (the WebAssembly exports, the memory they use and the meaning of their data; written
+ * down in ../README.md). Raise it when an export is removed or changes its meaning, or when the page needs a new one:
+ * Teslaterm only loads engines whose number it knows. Firmware changes that only change the sound don't raise it.
+ */
+#define UD3SYNTH_ABI_VERSION 1
+
 /* Public API of the UD3 synth preview (also the WebAssembly exports) */
+uint32_t ud3synth_abi_version(void);
 int ud3synth_init(uint32_t sampleRate);
 /* Ontime (param "pw") in µs: the MIDI synth scales every note's ontime from this */
 void ud3synth_set_ontime(uint32_t microseconds);

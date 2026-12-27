@@ -80,6 +80,10 @@ static float lpA = 0.5f;
 static uint8_t scratch[4096];
 static float output[8192];
 
+uint32_t ud3synth_abi_version(void) {
+    return UD3SYNTH_ABI_VERSION;
+}
+
 uint8_t *ud3synth_scratch(void) {
     return scratch;
 }

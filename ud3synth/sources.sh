@@ -1,6 +1,6 @@
 # Firmware files compiled unchanged into the synth, plus the wrapper units (shared by build.js and build-native.sh).
 # build.js parses this file: keep one quoted path per line, and the closing ")" of an array on a line of its own.
-# Expects $HERE (ud3synth directory) and $UD3 (UD3 repository) to be set.
+# Expects $HERE (this directory) and $UD3 (UD3 repository) to be set.
 C="$UD3/common"
 SOURCES=(
     "$HERE/src/synth.c"

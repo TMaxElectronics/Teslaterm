@@ -1,6 +1,7 @@
 /*
- * AudioWorklet running the UD3 synth preview (ud3synth.wasm, built from the UD3 firmware sources by
- * ud3synth/build.js). Runs on the audio thread: every block of samples is rendered by the firmware code.
+ * AudioWorklet running the UD3 synth preview (ud3synth.wasm: the built-in one, or the one of a UD3 firmware release).
+ * Runs on the audio thread: every block of samples is rendered by the firmware code. The interface to the engine is
+ * described in the UD3 repository, preview/README.md.
  *
  * Messages from the page:
  *   {type: 'init', wasm: ArrayBuffer}        load the module
@@ -30,6 +31,8 @@
  *                                              process() ran in the last 100 ms, engines holding a firmware instance
  */
 
+// Versions of the engine's interface this file can use (also in js/common/PreviewEngines.ts)
+const KNOWN_ABIS = [1];
 const SCRATCH_INPUT = 0;      // input bytes for MIDI and VMS frames
 const SCRATCH_BLOCKS = 3072;  // running block IDs (uint16)
 const MAX_BLOCKS = 256;
@@ -146,6 +149,10 @@ class UD3SynthProcessor extends AudioWorkletProcessor {
             }
             if (instance.exports._initialize) {
                 instance.exports._initialize();
+            }
+            const abi = instance.exports.ud3synth_abi_version && instance.exports.ud3synth_abi_version();
+            if (!KNOWN_ABIS.includes(abi)) {
+                throw new Error('this Teslaterm can\'t use preview engine interface ' + (abi || 'without a number'));
             }
             this.memory = instance.exports.memory;
             this.exports = instance.exports;
