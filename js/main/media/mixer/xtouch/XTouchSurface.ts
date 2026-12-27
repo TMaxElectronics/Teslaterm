@@ -461,8 +461,7 @@ export class XTouchSurface {
         }
         this.warnedWaiting = true;
         ipcs.misc.openGenericToast('X-Touch', (this.everConnected ? 'Still reconnecting' : 'Still waiting') +
-            ` for the X-Touch at ${this.address} to answer. Check that it is switched on in MC mode with the network ` +
-            'interface, that its IP address and port match the advanced options, and that it is on the same network.',
+            ` for the X-Touch at ${this.address}: check that it is on, in MC mode on the network, at that address.`,
             ToastSeverity.warning);
     }
 

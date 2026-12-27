@@ -25,7 +25,7 @@ import {
     withoutRangeScale,
 } from "../../common/vms/VMSRanges";
 import {CoilVMSSupport, vmsSupportOf} from "./VMSCoilSupport";
-import {convertOldJumps, JumpConversion, OLD_JUMP_WAIT_MS, usesDelayBlocks} from "../../common/vms/VMSDelays";
+import {convertOldJumps, JumpConversion, usesDelayBlocks} from "../../common/vms/VMSDelays";
 import {applyLayout} from "../../common/vms/VMSLayout";
 import {isDrumProgram} from "../../common/vms/GMDrums";
 
@@ -107,36 +107,31 @@ function showFirmwareLimits(coil: CoilID, coilName: string, programs: FullVMSDat
             const where = [...byProgram.entries()].map(([index, blocks]) =>
                 `program ${programLabel(programs, index)} (block${blocks.length > 1 ? 's' : ''} ` +
                 `${blocks.map((b) => '#' + b).join(', ')})`);
-            once('range', `The UD3 firmware of ${coilName} is older and has no large VMS ranges. These ranges are ` +
-                `cut to what it can do (±2047 units), so they don't reach their full value there: ` +
-                `${listText(where, 6)}. A UD3 firmware update makes them play as set.`);
+            once('range', `The older UD3 firmware of ${coilName} cuts large VMS ranges to ±2047 units ` +
+                `(${listText(where, 6)}); a firmware update fixes it.`);
         }
     }
     if (!support.portamento) {
         const used = programsUsingPortamento(programs);
         if (used.length > 0) {
-            once('portamento', `The UD3 firmware of ${coilName} is older and has no portamento: "Glide" and the ` +
-                `portamento values do nothing there. Used in program${used.length > 1 ? 's' : ''} ` +
-                `${listText(used.map((i) => programLabel(programs, i)), 6)}.`);
+            once('portamento', `The older UD3 firmware of ${coilName} has no portamento, so "Glide" does nothing in ` +
+                `program${used.length > 1 ? 's' : ''} ${listText(used.map((i) => programLabel(programs, i)), 6)}.`);
         }
     }
     if (!support.burst) {
         const used = programsUsingBurst(programs);
         if (used.length > 0) {
-            once('burst', `The UD3 firmware of ${coilName} is older and has no burst length: notes that should ` +
-                `play only a few pulses play continuously there instead. Used in program${used.length > 1 ? 's' : ''} ` +
-                `${listText(used.map((i) => programLabel(programs, i)), 6)}. A UD3 firmware update makes them play ` +
-                'as set.');
+            once('burst', `The older UD3 firmware of ${coilName} has no burst length, so bursts play continuously ` +
+                `in program${used.length > 1 ? 's' : ''} ${listText(used.map((i) => programLabel(programs, i)), 6)}; ` +
+                'a firmware update fixes it.');
         }
     }
     if (!support.noiseDepth) {
         const used = programsUsingPartialNoise(programs);
         if (used.length > 0) {
-            once('noise', `The UD3 firmware of ${coilName} is older: there the noise is nearly on or off, a few ` +
-                'percent already give the full effect on most notes (A4 from 3 %). So noise between 0 and 100 % ' +
-                `sounds stronger there than in the preview. Used in program${used.length > 1 ? 's' : ''} ` +
-                `${listText(used.map((i) => programLabel(programs, i)), 6)}. A UD3 firmware update makes it play as ` +
-                'set.');
+            once('noise', `The older UD3 firmware of ${coilName} plays noise nearly on or off, so it sounds ` +
+                `stronger than in the preview in program${used.length > 1 ? 's' : ''} ` +
+                `${listText(used.map((i) => programLabel(programs, i)), 6)}; a firmware update fixes it.`);
         }
     }
 }
@@ -223,17 +218,13 @@ function showLoadChanges(file: string, changes: string[], jumps: JumpConversion[
     const titles: string[] = [];
     if (jumps.length > 0) {
         titles.push(`${jumps.length} Jump block${jumps.length > 1 ? 's' : ''} in ${file} waited before jumping`);
-        parts.push(`The file is from a Teslaterm whose Jump blocks first waited their period. Now a Jump happens at ` +
-            `once and a Delay block does the waiting (as the current UD3 firmware does). These Jumps waited more ` +
-            `than ${OLD_JUMP_WAIT_MS} ms, so a Delay block of that time now comes before them (shorter waits are ` +
-            `dropped):\n\n${linesText(jumps.map(jumpText), 20)}\n\nCoils with older UD3 firmware get the Delays ` +
-            'sent as Jumps that wait, so the presets play there as before.');
+        parts.push(`A Jump now happens at once, so these Jumps that waited got a Delay block for the wait:\n\n` +
+            linesText(jumps.map(jumpText), 20));
     }
     if (changes.length > 0) {
         titles.push(`${changes.length} block${changes.length > 1 ? 's' : ''} in ${file} ran faster than ` +
             `${MIN_PERIOD_MS} ms`);
-        parts.push(`The UD3 can't run blocks faster than every ${MIN_PERIOD_MS} ms reasonably. These blocks now run ` +
-            `every ${MIN_PERIOD_MS} ms, with their rate recalculated so the curve stays the same:\n\n` +
+        parts.push(`These blocks now run every ${MIN_PERIOD_MS} ms (the UD3's fastest), with the same curve:\n\n` +
             linesText(changes, 20));
     }
     const detail = parts.join('\n\n') + '\n\nSave the presets to keep the change in the file.';
@@ -532,8 +523,8 @@ export async function loadVMSFromCoil(coil: CoilID) {
             current: 1, operation: 'download', state: 'done', target: coilName, total: 1,
         });
         ipcs.coilMisc(coil).openToast('VMS', `Loaded ${programs.length} VMS programs from ${coilName}` +
-            (jumps.length > 0 ? `. Its UD3 firmware is older: ${jumps.length} Jump${jumps.length > 1 ? 's' : ''} ` +
-                `that waited before jumping now ${jumps.length > 1 ? 'have' : 'has'} a Delay block in front` : ''),
+            (jumps.length > 0 ? `; ${jumps.length} waiting Jump${jumps.length > 1 ? 's' : ''} of its older ` +
+                `firmware now ${jumps.length > 1 ? 'have' : 'has'} a Delay block` : ''),
             ToastSeverity.info);
     } catch (e) {
         console.error('Loading the VMS presets from', coilName, e);
@@ -583,8 +574,7 @@ export async function confirmQuitWithVMS(): Promise<boolean> {
         buttons: ['Save…', 'Don\'t save', 'Cancel'],
         cancelId: 2,
         defaultId: 0,
-        detail: 'The VMS presets were changed and not saved to a file. The coils keep the changed presets until ' +
-            'other presets are sent to them.',
+        detail: 'The coils keep the changed presets until other presets are sent to them.',
         message: `Save the changes to the VMS presets "${session.name}"?`,
         title: 'VMS presets',
     });

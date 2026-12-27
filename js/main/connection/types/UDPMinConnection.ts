@@ -47,7 +47,7 @@ class UDPMinConnection extends MinConnection {
         const local = interfaceForAddress(this.remoteAddress)?.address ??
             localIPv4Interfaces().find((card) => card.address === this.foundOnAddress)?.address;
         const noCardHint = `No network card of this computer is in the network of ${this.remoteAddress} (cards: ` +
-            `${describeLocalInterfaces()}). Check the cable and the card's IP address.`;
+            `${describeLocalInterfaces()}): check the cable and the card's IP address.`;
         setConnectHint(this.getCoil(), local ? undefined : noCardHint);
         try {
             this.socket = await createUDPSocket(this.remotePort, this.remoteAddress, local);
@@ -117,9 +117,8 @@ class UDPMinConnection extends MinConnection {
         const first = await firstFibernetInfo(coil);
         if (first?.ud3State === 'noid' || first?.ud3State === 'lost') {
             // Said if a connect step gets stuck
-            setConnectHint(coil, `The Fibernet at ${this.remoteAddress} answers, but says the UD3 behind it ` +
-                (first.ud3State === 'noid' ? 'has not answered it since it was switched on' : 'stopped answering') +
-                ' (Fibernet\'s own terminal is in the coil\'s Fibernet tab).');
+            setConnectHint(coil, `The Fibernet at ${this.remoteAddress} answers, but the UD3 behind it ` +
+                (first.ud3State === 'noid' ? 'hasn\'t answered since power-on.' : 'stopped answering.'));
         }
         if (first?.ud3State !== 'bootloader') {
             return false;

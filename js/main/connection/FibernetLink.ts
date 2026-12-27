@@ -102,7 +102,7 @@ function setInfo(link: Link, info: FibernetInfo | undefined) {
     if (info?.ud3State === 'lost' && old?.ud3State !== 'lost') {
         ipcs.coilMisc(link.coil)?.openToast(
             'Fibernet',
-            'The UD3 behind this Fibernet stopped answering it. Fibernet itself still answers.',
+            'The UD3 behind this Fibernet stopped answering it (the Fibernet still answers).',
             ToastSeverity.info,
             'fibernet-ud3-lost',
         );

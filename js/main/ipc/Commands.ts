@@ -26,8 +26,7 @@ export class CommandIPC {
             }
             ipcs.coilMisc(coil).openToast(
                 'Tuning sweep running',
-                `${what} while the tuning sweep runs. Wait until it has ended (or stop it in the Tune tab), then ` +
-                'try again.',
+                `${what} while the tuning sweep runs: wait for it to end, or stop it in the Tune tab.`,
                 ToastSeverity.warning,
                 'tune-busy',
             );
@@ -48,7 +47,7 @@ export class CommandIPC {
                 if (enable && getUD3State(coil).killBitSet) {
                     // Also catches a hold-to-arm that completes after the kill bit was set
                     ipcs.misc.openGenericToast(
-                        'Not armed', 'The kill bit is set on this coil. Reset it first.', ToastSeverity.warning,
+                        'Not armed', 'The kill bit is set on this coil: reset it first.', ToastSeverity.warning,
                     );
                     return;
                 }

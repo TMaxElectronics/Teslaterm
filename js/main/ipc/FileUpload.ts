@@ -33,8 +33,7 @@ export class FileUploadIPC {
             // discharge on every coil first
             ipcs.misc.openGenericToast(
                 'Firmware update',
-                'Disconnect, then use "Firmware update…" at the top of the connect screen. It makes the coils safe ' +
-                'before anything is written.',
+                'Disconnect, then use "Firmware update…" on the connect screen, which makes the coils safe first.',
                 ToastSeverity.info,
             );
         } else if (isVMSFileName(file.name)) {

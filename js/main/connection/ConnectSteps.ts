@@ -11,22 +11,21 @@ export type ConnectStep = 'open' | 'ud3wait' | 'handshake' | 'terminal' | 'info'
     'telemetry' | 'manualTerminal';
 
 const STEP_TEXTS: {[step in ConnectStep]: [text: string, whenStuck: string]} = {
-    disarm: ['Disarming and resetting the kill bit', 'The UD3 doesn\'t take commands. Check the connection.'],
+    disarm: ['Disarming and resetting the kill bit', 'The UD3 doesn\'t take commands: check the connection.'],
     handshake: ['Waiting for the UD3 to answer (handshake)',
         'Older firmware doesn\'t answer the handshake; Teslaterm then goes on without it after a few tries.'],
-    info: ['Asking the UD3 for its firmware info', 'The UD3 doesn\'t answer. Check the connection and that the UD3 ' +
-        'runs its firmware (not the bootloader).'],
-    manualTerminal: ['Opening the terminal', 'The UD3 doesn\'t open the terminal. Try disconnecting and connecting.'],
-    open: ['Opening the connection', 'The port or network address doesn\'t open. Check that it is right and not used ' +
-        'by another program (e.g. another Teslaterm).'],
-    settings: ['Sending the settings (ontime, BPS, burst, QCW, synth)', 'The UD3 doesn\'t confirm the settings. Check ' +
-        'the connection; on a network connection the UD3 may be unreachable.'],
-    telemetry: ['Starting the telemetry', 'The UD3 doesn\'t start sending telemetry. Check the connection.'],
+    info: ['Asking the UD3 for its firmware info', 'The UD3 doesn\'t answer: check the connection and that it runs ' +
+        'its firmware, not the bootloader.'],
+    manualTerminal: ['Opening the terminal', 'The UD3 doesn\'t open the terminal: try disconnecting and connecting.'],
+    open: ['Opening the connection', 'The port or address doesn\'t open: check it, and that no other program (e.g. ' +
+        'another Teslaterm) uses it.'],
+    settings: ['Sending the settings (ontime, BPS, burst, QCW, synth)', 'The UD3 doesn\'t confirm the settings: ' +
+        'check the connection.'],
+    telemetry: ['Starting the telemetry', 'The UD3 doesn\'t start sending telemetry: check the connection.'],
     ud3wait: ['Waiting for the UD3: its Fibernet says it runs only its bootloader, not its firmware',
-        'A firmware recovery writes the firmware again ("Update firmware…" on the connect screen, with "Already in ' +
-        'the bootloader" switched on for this coil). The coil\'s Fibernet tab works meanwhile.'],
-    terminal: ['Opening the terminal channel', 'The UD3 doesn\'t answer on the MIN connection. Check the connection ' +
-        'and the baud rate / network address.'],
+        'A firmware recovery ("Update firmware…" with "Already in the bootloader") writes the firmware again.'],
+    terminal: ['Opening the terminal channel', 'The UD3 doesn\'t answer on the MIN connection: check the connection ' +
+        'and the baud rate or address.'],
 };
 
 const STUCK_MS = 8000;

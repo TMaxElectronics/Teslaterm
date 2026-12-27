@@ -81,8 +81,7 @@ export function announceMediaKeyProblem() {
         problemToAnnounce = false;
         ipcs.misc.openGenericToast(
             'Media keys',
-            `Another program is using these media keys, so they don't control Teslaterm: ${failed.join(', ')}. ` +
-            'See "Keyboard Settings" in the top bar menu.',
+            `Another program holds ${failed.join(', ')} (see "Keyboard Settings" in the top bar menu).`,
             ToastSeverity.warning,
             'media-keys',
         );
