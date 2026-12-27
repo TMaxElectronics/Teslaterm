@@ -126,9 +126,7 @@ function CompressorGraph(props: {values: CompressorValues}) {
     const y = (d: number) => height - Math.min(top, d) / top * (height - 4) - 2;
     const line = (key: 'demand' | 'duty') => points.map((p) => `${x(p.t).toFixed(1)},${y(p[key]).toFixed(1)}`).join(' ');
     const hard = props.values.offset / 64;
-    return <Hint hint={'Test passage: the music asks for 1.6 × the duty limit for 3 s (dashed), then less. Solid: ' +
-        'the duty the coil really gets. Orange: max_tr_duty, where the compressor starts turning down; red: the hard ' +
-        'limit.'}>
+    return <Hint hint={'Test passage: the duty the music asks for (dashed) and what the coil really gets (solid).'}>
         <svg className={'tt-comp-graph'} viewBox={`0 0 ${width} ${height + 14}`} role={'img'}
             aria-label={'Duty over time with the compressor'}>
             <line x1={0} x2={width} y1={y(1)} y2={y(1)} className={'tt-comp-limit'}/>
@@ -227,8 +225,7 @@ export function DutyCompressorEditor(props: EditorProps) {
             hint={'How fast it turns back up once the duty stayed below the limit'}
             shown={`+${perSecond(values.release).toFixed(1)} %/s`}/>
         <EditorSlider store={store} name={'comp_dutyOffset'} label={'Headroom'} min={MIN_OFFSET} max={255}
-            hint={'Hard limit as a multiple of max_tr_duty (64 = the limit itself). Never below ×1. Music and SID ' +
-                'only; TR always uses max_tr_duty as a hard limit.'}
+            hint={'Hard limit as a multiple of the max duty cycle (64 = ×1).'}
             shown={`×${(values.offset / 64).toFixed(2)}` + (hardDuty !== undefined ? ` · hard at ${hardDuty.toFixed(1)} %` : '')}/>
         {values.offset < MIN_OFFSET && <div className={'tt-note tt-setting-error'}>
             The UD3 has a headroom below ×1 ({store.value('comp_dutyOffset')}): the hard limit is below max_tr_duty.

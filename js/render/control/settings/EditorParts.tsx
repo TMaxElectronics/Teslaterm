@@ -56,8 +56,8 @@ export function EditorTools(props: EditorProps & {
         </Hint>
         <Hint hint={props.state.sweepRunning ? 'A tuning sweep is running: values can be sent when it has ended' :
             changed > 0 ?
-            `Send only these ${changed} changed value${changed === 1 ? '' : 's'} ${props.target ?? 'to the UD3. ' +
-                'Save them to its EEPROM to keep them after a restart'}` : 'Nothing changed here'}>
+            `Send only these ${changed} changed value${changed === 1 ? '' : 's'} ${props.target ?? 'to the UD3'}` :
+                'Nothing changed here'}>
             <button type={'button'} className={'tt-icon-btn' + (changed > 0 ? ' tt-icon-btn-accent' : '')}
                 aria-label={'Send'} disabled={changed === 0 || props.state.sweepRunning} onClick={() => {
                     if (store.send(false, names)) {
@@ -89,8 +89,7 @@ export function EditorSlider(props: {
 }) {
     const {store, name} = props;
     return <label className={'tt-quick-row'}>
-        <Hint hint={props.hint + (props.local ? '' : ` (UD3 setting "${name}")`) +
-            (props.reset !== undefined ? ' Double-click the slider to reset it.' : '')}>
+        <Hint hint={props.hint}>
             <span className={'tt-quick-name'}>{props.label}<span className={'tt-quick-id'}>{name}</span></span>
         </Hint>
         <input

@@ -166,9 +166,7 @@ export function TriggerControls(props: {
     const levelValue = Number.parseFloat(level);
     const waiting = state.phase === 'armed' || state.phase === 'capturing';
     return <div className={'tt-scope-box tt-scope-trigger'}>
-        <Hint hint={'Trigger: SINGLE waits until the channel crosses the level in the direction of the edge, records ' +
-            'until that point is in the middle of the screen and then stops the picture there. The orange "T" marks ' +
-            'show the level (right edge) and the trigger point (top).'}>
+        <Hint hint={'Trigger: SINGLE stops the picture when the channel crosses the level.'}>
             <span className={'tt-scope-box-tag tt-scope-box-tag-trigger'}>T</span>
         </Hint>
         <select
@@ -183,8 +181,8 @@ export function TriggerControls(props: {
                 {channelLabel(t.config)} · {t.config.name}
             </option>)}
         </select>
-        <Hint hint={edge === 'rise' ? 'Rising edge: triggers when the value goes up through the level (click: falling)' :
-            'Falling edge: triggers when the value goes down through the level (click: rising)'}>
+        <Hint hint={edge === 'rise' ? 'Rising edge: triggers when the value goes up through the level' :
+            'Falling edge: triggers when the value goes down through the level'}>
             <button type={'button'} className={'tt-scope-box-btn'} aria-label={'Trigger edge'}
                 onClick={() => setEdge(edge === 'rise' ? 'fall' : 'rise')}>
                 <Icon name={edge === 'rise' ? 'arrow-up-right' : 'arrow-down-right'}/>
@@ -202,8 +200,8 @@ export function TriggerControls(props: {
                 {unit && <span className={'tt-scope-level-unit'}>{unit}</span>}
             </span>
         </Hint>
-        <Hint hint={waiting ? 'Waiting for the trigger. Click to cancel.' :
-            'Single shot: wait for the trigger, then stop with the trigger point in the middle of the screen'}>
+        <Hint hint={waiting ? 'Waiting for the trigger; click to cancel.' :
+            'Single shot: wait for the trigger, then stop the picture'}>
             <button
                 type={'button'}
                 className={'tt-scope-box-btn tt-scope-single' + (waiting ? ' tt-scope-single-on' : '')}

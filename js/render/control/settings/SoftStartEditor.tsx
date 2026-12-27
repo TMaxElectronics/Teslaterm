@@ -73,10 +73,7 @@ function LimitChart(props: {level: number, time: number, maxCurrent: number, on:
         `${x(0)},${y(0)}`, `${x(0)},${y(start)}`, `${x(time)},${y(start)}`, `${x(time)},${y(maxCurrent)}`,
         `${x(topUs)},${y(maxCurrent)}`, `${x(topUs)},${y(0)}`,
     ];
-    return <Hint hint={'The current limit of one pulse at full volume, over the time since the pulse started. The ' +
-        'primary current builds up inside the orange area: it starts under the soft start current and may rise to ' +
-        'the pulse\'s normal limit after the soft start time. The UD3 skips drive cycles while the current is at ' +
-        'the limit.'}>
+    return <Hint hint={'The current limit of one pulse over the time since it started.'}>
         <svg className={'tt-grid-chart' + (on ? '' : ' tt-grid-chart-off')} viewBox={`0 0 ${width} ${height}`}
             role={'img'} aria-label={'Current limit of a pulse over the time since its start'}>
             <rect x={left} y={6} width={plotW} height={plotH} className={'tt-limits-outside'}/>
@@ -133,12 +130,8 @@ export function SoftStartEditor(props: EditorProps) {
     const maxTime = range('softstart_time').max ?? 10000;
     const suggestedTime = suggestedSoftStartTime(frequency, minTime, maxTime);
     const toggle = () => store.edit('softstart_current', on ? '0' : String(switchOnLevel));
-    const switchHint = on ?
-        'Off is a soft start current of 0. Teslaterm remembers the current on this computer, so switching it on ' +
-        'again brings it back; the time is kept in the UD3 (UD3 setting "softstart_current")' :
-        `Switching it on sets the soft start current to ${switchOnLevel} A (` +
-        (remembered ? 'what it was before' : `${Math.round(SOFT_START_LEVEL_SHARE * 100)} % of the max primary ` +
-            'current, a usual starting point') + '); not sent before you press Send (UD3 setting "softstart_current")';
+    const switchHint = on ? 'Switch soft start off (Teslaterm remembers the current).' :
+        `Switch soft start on, at ${switchOnLevel} A (sent with Send)`;
     const cycles = frequency > 0 ? time * frequency / 1000 : undefined;
     const percent = maxCurrent > 0 ? level / maxCurrent * 100 : 0;
     return <EditorFrame
@@ -171,15 +164,12 @@ export function SoftStartEditor(props: EditorProps) {
     >
         <EditorSlider store={store} name={'softstart_current'} label={'Soft start current'} min={1}
             max={Math.max(1, maxCurrent)} disabled={!on}
-            hint={'The current limit a pulse starts with. Lower is gentler; at or above the max primary current ' +
-                'soft start does nothing.'}
+            hint={'The current limit a pulse starts with; lower is gentler.'}
             shown={on ? `${level} A · ${percent.toFixed(0)} % of the max` : 'off'}/>
         <EditorSlider store={store} name={'softstart_time'} label={'Soft start time'} min={minTime}
             max={Math.min(maxTime, Math.max(200, time * 2))} reset={suggestedTime}
-            hint={'How long a pulse keeps the soft start current limit. A few cycles of the resonant frequency are ' +
-                'usually enough' + (suggestedTime !== undefined ?
-                    ` (${SOFT_START_CYCLES} cycles at ${frequency} kHz are about ${suggestedTime} µs).` : '.') +
-                ' Longer times than the slider reaches can be typed in the row below.'}
+            hint={'How long a pulse keeps the soft start current limit' + (suggestedTime !== undefined ?
+                    ` (about ${suggestedTime} µs is usual here).` : '.')}
             shown={`${time} µs` + (cycles !== undefined ? ` · ${cycles.toFixed(cycles < 10 ? 1 : 0)} cycles` : '')}/>
         {level > maxCurrent && <div className={'tt-note tt-setting-error'}>
             The soft start current ({level} A) is above the max primary current ({maxCurrent} A): the UD3 lowers it

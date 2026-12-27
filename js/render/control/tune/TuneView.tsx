@@ -490,16 +490,14 @@ export function TuneView(props: TuneViewProps) {
     const editable = connected && !running && !flow && !model.showMode;
     const allowed = (name: string) => {
         const o = option(name);
-        return o?.min !== undefined && o?.max !== undefined ? ` Allowed: ${o.min} to ${o.max}.` : '';
+        return o?.min !== undefined && o?.max !== undefined ? ` (allowed: ${o.min} to ${o.max})` : '';
     };
     const rangeField = (name: 'tune_start' | 'tune_end', value: number | undefined) => <TuneField
         onAxis
         value={kHzValue(value)}
         unit={'kHz'}
         label={name === 'tune_start' ? 'Sweep start' : 'Sweep end'}
-        hint={(name === 'tune_start' ? 'Click to change where the sweep starts.' : 'Click to change where the sweep ends.') +
-            ' Type a frequency in kHz and press Enter. The picture always shows exactly this range; a narrower ' +
-            'range measures the peaks in finer steps.' + allowed(name)}
+        hint={(name === 'tune_start' ? 'Where the sweep starts' : 'Where the sweep ends') + allowed(name) + '.'}
         problemOf={rangeProblem(name)}
         onCommit={(text) => write(name, kHzText(parseKHz(text)), name === 'tune_start' ? 'Sweep start' : 'Sweep end',
             'kHz')}
@@ -521,8 +519,7 @@ export function TuneView(props: TuneViewProps) {
             </Hint>
         </div>
         {sweep.supported && connected && (running ?
-            <Hint hint={'Stop the sweep. The UD3 stops within one point and puts back every setting the sweep ' +
-                'changed; what was measured so far stays on the screen.'}>
+            <Hint hint={'Stop the sweep; the UD3 puts back every setting it changed.'}>
                 <button
                     type={'button'}
                     className={'tt-tune-go tt-tune-go-stop'}
@@ -534,15 +531,13 @@ export function TuneView(props: TuneViewProps) {
                 </button>
             </Hint> :
             flow ?
-                <Hint hint={'Don\'t start the sweep. The coil stays as it is (armed, if it already is): "Disarm ' +
-                    'all" in the top bar disarms it.'}>
+                <Hint hint={'Don\'t start the sweep.'}>
                     <button type={'button'} className={'tt-tune-go tt-tune-go-stop'} onClick={() => setFlow(undefined)}>
                         <span className={'tt-tune-go-label'}><Icon name={'x-lg'}/> Cancel</span>
                     </button>
                 </Hint> :
-                <Hint hint={blocked || 'Start the sweep: the UD3 sends one short pulse at each frequency of the range ' +
-                    'and measures the primary current' + (duration !== undefined ? ` (${formatDuration(duration)})` : '') +
-                    '. If the coil is not armed, you are asked first.'}>
+                <Hint hint={blocked || 'Start the sweep: one short pulse at each frequency of the range' +
+                    (duration !== undefined ? ` (${formatDuration(duration)})` : '') + '.'}>
                     <button
                         type={'button'}
                         className={'tt-tune-go'}
@@ -550,9 +545,8 @@ export function TuneView(props: TuneViewProps) {
                         onClick={() => startClicked().catch((e) => console.error('Starting the sweep', e))}
                     ><span className={'tt-tune-go-label'}><Icon name={'play-fill'}/> Start sweep</span></button>
                 </Hint>)}
-        {connected && dataBox('START', 'The coil\'s start frequency, as the UD3 holds it now. Type a new value and ' +
-            'press Enter to change it (or drag the orange marker in the picture). It is used at once.' +
-            allowed('start_freq'), <TuneField
+        {connected && dataBox('START',
+            'The coil\'s start frequency, as the UD3 holds it now' + allowed('start_freq') + '.', <TuneField
             value={written?.name === 'start_freq' ? written.value : kHzValue(startFreq)}
             unit={'kHz'}
             label={'Start frequency'}
@@ -562,22 +556,19 @@ export function TuneView(props: TuneViewProps) {
             disabled={!editable}
         />)}
         {connected && volts && dataBox('BUS', 'Bus voltage of the coil now' + (sweep.info && hasCurve ?
-            `; the last sweep started at ${sweep.info.busVoltage} V` : '') + '. The sweep is meant for a low bus ' +
-            `voltage: above ${SELV_LIMIT_V} V you are asked before it starts.`,
+            ` (the last sweep started at ${sweep.info.busVoltage} V)` : '') + '.',
             <span className={'tt-scope-box-value' + (volts.value > SELV_LIMIT_V ? ' tt-tune-high' : '')}>
                 {volts.value.toFixed(0)} V
             </span>)}
         <div className={'tt-scope-toolbar-meta'}>
-            {fromAssistant && <Hint hint={'Back to the setup assistant: it kept what you entered and reads the ' +
-                'resonant frequency from the coil again.'}>
+            {fromAssistant && <Hint hint={'Back to the setup assistant, which kept what you entered.'}>
                 <button type={'button'} className={'tt-scope-box tt-scope-box-on'} onClick={() => {
                     setFromAssistant(false);
                     model.openAssistant(coil.id);
                 }}><Icon name={'arrow-left'}/> Setup assistant</button>
             </Hint>}
-            {props.eepromDirty && connected && <Hint hint={'Settings of this coil were changed but not saved: they ' +
-                'are lost when the UD3 is switched off. Click to save them permanently (EEPROM).' +
-                (running ? ' Not while the sweep runs.' : '')}>
+            {props.eepromDirty && connected && <Hint hint={
+                'Unsaved settings are lost when the UD3 is switched off; click to save them (EEPROM).'}>
                 <button type={'button'} className={'tt-scope-box tt-scope-box-on tt-tune-save'}
                     disabled={model.showMode || running}
                     onClick={() => {
@@ -621,7 +612,7 @@ export function TuneView(props: TuneViewProps) {
                     {isArmed(coil) && <> The coil is still armed ("Disarm all" in the top bar disarms it).</>}</p>
             </Modal.Body>
             <Modal.Footer>
-                <Hint hint={'Closes this message. The curve and the note above it stay.'}>
+                <Hint hint={'Closes this message; the curve and the note above it stay.'}>
                     <Button variant={'primary'} onClick={() => setLimitSeen(true)} autoFocus>OK</Button>
                 </Hint>
             </Modal.Footer>
@@ -686,8 +677,7 @@ export function TuneView(props: TuneViewProps) {
                 {result.recommended && !outdated && !flow && sweep.phase === 'done' &&
                     (startFreq !== undefined && Math.abs(startFreq - result.recommended.kHz) < 0.05 ?
                         <span className={'tt-tune-inline-note'}>The coil's start frequency is already set to it.</span> :
-                        <Hint hint={`Sets the coil's start frequency to ${formatKHz(result.recommended.kHz)}. It is ` +
-                            'used at once; "Save to EEPROM" keeps it when the UD3 is switched off.'}>
+                        <Hint hint={`Sets the coil's start frequency to ${formatKHz(result.recommended.kHz)}.`}>
                             <button
                                 type={'button'}
                                 className={'tt-tune-action'}
@@ -695,8 +685,7 @@ export function TuneView(props: TuneViewProps) {
                                 onClick={() => setStartFreq(result.recommended.kHz)}
                             >Use recommended ({formatKHz(result.recommended.kHz)})</button>
                         </Hint>)}
-                {armedReminder && <Hint hint={'The coil stays armed after a sweep, so you can sweep again or go on ' +
-                    'testing. "Disarm all" in the top bar disarms it.'}>
+                {armedReminder && <Hint hint={'The coil stays armed after a sweep, so you can sweep again.'}>
                     <span className={'tt-tune-inline-note'}><Icon name={'lightning-charge'}/> The coil is still armed.</span>
                 </Hint>}
             </Message>}
@@ -719,12 +708,10 @@ export function TuneView(props: TuneViewProps) {
             /> :
             <div className={'tt-tune-need'}><p>Reading the settings of the UD3…</p></div>}
         <div className={'tt-tune-settings'}>
-            <Hint hint={'How the sweep measures. The sweep range is set at the two ends of the frequency axis.'}>
+            <Hint hint={'How the sweep measures.'}>
                 <span className={'tt-scope-settings-title'}>Sweep settings</span>
             </Hint>
-            {dataBox('PULSE', 'Pulse width: how long each test pulse is, in µs. Longer pulses build up more ' +
-                'current, which is easier to measure but stresses the bridge more; the UD3 never goes above the ' +
-                'coil\'s max ontime.' + allowed('tune_pw'), <TuneField
+            {dataBox('PULSE', 'How long each test pulse is' + allowed('tune_pw') + '.', <TuneField
                 value={pulseWidth === undefined ? undefined : String(pulseWidth)}
                 unit={'µs'}
                 label={'Pulse width'}
@@ -733,8 +720,7 @@ export function TuneView(props: TuneViewProps) {
                 onCommit={(text) => write('tune_pw', String(Number(text)), 'Pulse width', 'µs')}
                 disabled={!editable}
             />)}
-            {dataBox('DELAY', 'Delay: the wait after each test pulse in ms, before the current is read and the ' +
-                'next pulse is sent. Longer waits make the sweep slower and gentler.' + allowed('tune_delay'),
+            {dataBox('DELAY', 'The wait after each test pulse' + allowed('tune_delay') + '.',
                 <TuneField
                     value={delay === undefined ? undefined : String(delay)}
                     unit={'ms'}
@@ -744,8 +730,7 @@ export function TuneView(props: TuneViewProps) {
                     onCommit={(text) => write('tune_delay', String(Number(text)), 'Delay', 'ms')}
                     disabled={!editable}
                 />)}
-            {dataBox('SAMPLES', 'Samples: how many test pulses are sent at each frequency; their currents are ' +
-                'averaged. More samples give a smoother curve and a longer sweep.' + allowed('autotune_s'),
+            {dataBox('SAMPLES', 'How many test pulses are averaged at each frequency' + allowed('autotune_s') + '.',
                 <TuneField
                     value={samples === undefined ? undefined : String(samples)}
                     unit={samples === 1 ? 'pulse' : 'pulses'}
@@ -755,9 +740,8 @@ export function TuneView(props: TuneViewProps) {
                     onCommit={(text) => write('autotune_s', String(Number(text)), 'Samples', '')}
                     disabled={!editable}
                 />)}
-            {duration !== undefined && <Hint hint={`A sweep measures ${points} frequencies. At each one it sends ` +
-                `${samples} pulse${samples === 1 ? '' : 's'} and waits ${delay} ms after each: ${points} × ${samples} ` +
-                `× ${delay} ms.`}>
+            {duration !== undefined && <Hint hint={
+                `${points} frequencies × ${samples} pulse${samples === 1 ? '' : 's'} × ${delay} ms.`}>
                 <span className={'tt-tune-duration'}>
                     <Icon name={'clock'}/> A sweep takes {formatDuration(duration)}
                     <span className={'tt-tune-duration-sum'}>{points} points × {samples} × {delay} ms</span>

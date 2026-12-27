@@ -58,9 +58,7 @@ function AreaChart(props: {maxPw: number, maxPrf: number, duty: number}) {
         }
         return result;
     };
-    return <Hint hint={'Every pulse the coil can fire is a point in this picture: how often (to the right) and how ' +
-        'long (upwards). The orange area is what the three limits allow for one pulse train (TR mode, or one note). ' +
-        'The dashed curve is the duty limit: right of where it meets the max ontime, pulses get shorter.'}>
+    return <Hint hint={'Every pulse the coil can fire, by rate (right) and length (up); orange is allowed.'}>
         <svg className={'tt-grid-chart'} viewBox={`0 0 ${width} ${height}`} role={'img'}
             aria-label={'Allowed ontime over the pulse rate'}>
             <rect x={left} y={6} width={plotW} height={plotH} className={'tt-limits-outside'}/>
@@ -134,8 +132,7 @@ export function LimitsEditor(props: EditorProps) {
     >
         <EditorSlider store={store} name={'max_tr_pw'} label={'Max ontime'} min={range('max_tr_pw').min ?? 0}
             max={Math.min(range('max_tr_pw').max ?? 10000, Math.max(2000, maxPw * 2))} step={10}
-            hint={'Longest ontime of one pulse. Longer pulses mean longer sparks and more stress for the bridge. ' +
-                'Larger values than the slider reaches can be typed in the row below.'}
+            hint={'Longest ontime of one pulse.'}
             shown={`${maxPw} µs`}/>
         <EditorSlider store={store} name={'max_tr_prf'} label={'Max pulse rate'} min={range('max_tr_prf').min ?? 0}
             max={range('max_tr_prf').max ?? 3000} step={10}
@@ -143,7 +140,7 @@ export function LimitsEditor(props: EditorProps) {
             shown={`${maxPrf} Hz`}/>
         <EditorSlider store={store} name={'max_tr_duty'} label={'Max duty cycle'} min={1}
             max={range('max_tr_duty').max ?? 50} step={1}
-            hint={'Highest share of the time the coil may be on. This limits the average power.'}
+            hint={'Highest share of the time the coil may be on.'}
             shown={`${dutySet} %`}/>
     </EditorFrame>;
 }

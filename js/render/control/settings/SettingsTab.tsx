@@ -86,9 +86,7 @@ function BoardRevisionRow(props: {revision: number, state: CoilSettingsState}) {
     const differs = stored !== undefined && Number(stored.current) !== revision;
     return <div className={'tt-set-row'}>
         <div className={'tt-set-row-text'}>
-            <Hint placement={'top-start'} hint={'The board tells the UD3 its revision itself (through pins that are ' +
-                'wired differently on each revision), so it is not a setting: choosing another one would make the ' +
-                'UD3 drive the board the wrong way (gate drive voltage setting, analog inputs).'}>
+            <Hint placement={'top-start'} hint={'The board reports its revision itself, so it is not a setting.'}>
                 <span className={'tt-set-label'}>
                     Board revision<span className={'tt-set-raw'}>{BOARD_REVISION_SETTING}</span>
                 </span>
@@ -194,7 +192,7 @@ function SettingRow(props: {option: SettingOption, store: SettingsStore, value: 
             <div className={'tt-set-field'}>{field}</div>
             {problem ? <div className={'tt-set-problem'}>{problem}</div> :
                 changed ? <div className={'tt-set-was'}>
-                    <Hint hint={'Changed here, not sent to the UD3 yet. Click to go back to the UD3\'s value.'}>
+                    <Hint hint={'Changed here, not sent yet; click to go back to the UD3\'s value.'}>
                         <button type={'button'} className={'tt-set-revert'} onClick={() => store.discard([option.name])}>
                             <Icon name={'arrow-counterclockwise'}/> was {shownOld()}
                         </button>
@@ -254,8 +252,7 @@ function SectionNav(props: {
             const count = props.matches ? `${found ?? 0} found` : String(options.length);
             const chosen = !props.matches && section.id === props.chosen;
             return <Hint key={section.id} placement={'right'} className={'tt-set-nav-slot'} hint={<>
-                <b>{section.title}</b><br/>{section.description}<br/>
-                {settingCount(options.length)}{changed > 0 && `, ${changed} changed and not sent yet`}
+                <b>{section.title}</b>: {settingCount(options.length)}{changed > 0 && `, ${changed} not sent yet`}
                 {props.matches && <><br/>{found ? `The search found ${found} here` : 'The search found nothing here'}</>}
             </>}>
                 <button type={'button'} data-section={section.id} aria-current={chosen ? 'true' : undefined}
@@ -497,8 +494,7 @@ export function SettingsTab(props: SettingsTabProps) {
             `${unsentText}: they can be sent when the tuning sweep has ended`) :
         state.sending ? 'Sending…' : changed.length === 0 ? 'No changes to send' : unsentText;
     const sendDisabled = changed.length === 0 || invalid.length > 0 || state.sending || state.sweepRunning;
-    const sweepHint = 'A tuning sweep is running (Tune tab). The UD3 takes no settings until it has ended; your ' +
-        'changes stay here.';
+    const sweepHint = 'A tuning sweep is running, so the UD3 takes no settings until it ends.';
     return <div className={'tt-set'} ref={root}>
         <div className={'tt-set-toolbar'} ref={toolbar}>
             <div className={'tt-set-search'}>
@@ -512,9 +508,7 @@ export function SettingsTab(props: SettingsTabProps) {
                     onChange={(ev) => setSearch(ev.target.value)}
                 />
             </div>
-            <Hint hint={'Some sections (limits, duty compressor, mains breaker, stereo) start with a picture and ' +
-                'sliders for their settings. Switch this off to see only the plain list; every setting is in the ' +
-                'list too.'}>
+            <Hint hint={'Show the pictures and sliders at the top of some sections.'}>
                 <label className={'form-check form-switch tt-set-visual-toggle'}>
                     <input type={'checkbox'} className={'form-check-input'} checked={visual}
                         onChange={(ev) => setVisual(ev.target.checked)}/>
@@ -522,7 +516,7 @@ export function SettingsTab(props: SettingsTabProps) {
                 </label>
             </Hint>
             <span className={'tt-spacer'}/>
-            <Hint hint={'Read the settings from the UD3 again. Changes you have not sent stay.'}>
+            <Hint hint={'Read the settings from the UD3 again (unsent changes stay).'}>
                 <button type={'button'} className={'tt-chip-btn'} aria-label={'Read again'} onClick={() => store.request()}>
                     <Icon name={'arrow-clockwise'}/>
                 </button>
@@ -539,8 +533,7 @@ export function SettingsTab(props: SettingsTabProps) {
                     <Icon name={'box-arrow-up'}/> Export to a file…
                 </Dropdown.Item>
                 <Dropdown.Item as={'button'} onClick={importJSON}
-                    title={'Loads settings from an exported file. They show as changes here and are not sent ' +
-                        'before you press Send'}>
+                    title={'Loads settings from an exported file as changes, not sent yet.'}>
                     <Icon name={'box-arrow-in-down'}/> Import from a file…
                 </Dropdown.Item>
             </TTDropdown>
@@ -584,16 +577,15 @@ export function SettingsTab(props: SettingsTabProps) {
                     Discard
                 </button>
             </Hint>
-            <Hint hint={state.sweepRunning ? sweepHint : 'Send the changes to the UD3. It uses them at once, but ' +
-                'forgets them when it is switched off, until they are saved to its EEPROM ("Save to EEPROM" above). ' +
-                'Some settings halt the coil for a moment when they are sent.'}>
+            <Hint hint={state.sweepRunning ? sweepHint :
+                'Send the changes to the UD3 (kept until it is switched off).'}>
                 <button type={'button'} className={'btn btn-outline-secondary btn-sm'} disabled={sendDisabled}
                     onClick={() => sent(store.send(false), false)}>
                     <Icon name={'upload'}/> Send to the UD3
                 </button>
             </Hint>
-            <Hint hint={state.sweepRunning ? sweepHint : 'Send the changes and store all settings permanently in ' +
-                'the UD3 (EEPROM), so they are still there after it was switched off'}>
+            <Hint hint={state.sweepRunning ? sweepHint :
+                'Send the changes and store all settings permanently in the UD3 (EEPROM).'}>
                 <button type={'button'} className={'btn btn-primary btn-sm'} disabled={sendDisabled}
                     onClick={() => sent(store.send(true), true)}>
                     <Icon name={'save'}/> Send and save to EEPROM

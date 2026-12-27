@@ -115,10 +115,7 @@ function TripChart(props: {breaker: BreakerModel, rating: number, margin: number
     const downArea = `${x(xLimit)},${y(T_MAX)} ${line} ${x(X_MAX)},${y(T_MIN)} ${x(xLimit)},${y(T_MIN)}`;
     const xTicks = [0.2, 0.5, 1, 2, 5, 10, 20];
     const tTicks: Array<[number, string]> = [[0.1, '0.1 s'], [1, '1 s'], [10, '10 s'], [100, '100 s'], [1000, '17 min']];
-    return <Hint hint={'How long the coil may draw a line current before the UD3 stops it, starting cold. Both axes ' +
-        'are logarithmic, like the trip curves in a breaker\'s data sheet. Green: runs freely. Orange: the UD3 ' +
-        'makes the coil quieter (it lowers the primary current, the notes stay as they are), so the line current ' +
-        'normally goes back into the green. Red: the coil is stopped.'}>
+    return <Hint hint={'How long the coil may draw a line current before the UD3 stops it.'}>
         <svg className={'tt-grid-chart' + (off ? ' tt-grid-chart-off' : '')} viewBox={`0 0 ${width} ${height}`}
             role={'img'} aria-label={'Time until the coil is stopped over the line current'}>
             <rect x={left} y={6} width={x(xLimit) - left} height={plotH} className={'tt-grid-free'}/>
@@ -208,8 +205,7 @@ export function BreakerEditor(props: EditorProps) {
         </>}
     >
         <div className={'tt-quick-row'}>
-            <Hint hint={'Rated current of the breaker or fuse, per phase: the number printed on it (B16 is 16 A). ' +
-                '"Off" switches the limiter off. Other values can be typed in the row below. (UD3 setting "grid_fuse")'}>
+            <Hint hint={'Rated current of the breaker or fuse, per phase (B16 is 16 A).'}>
                 <span className={'tt-quick-name'}>Breaker rating<span className={'tt-quick-id'}>grid_fuse</span></span>
             </Hint>
             <select className={'form-select form-select-sm tt-set-visual-select'} value={String(rating)}
@@ -219,9 +215,7 @@ export function BreakerEditor(props: EditorProps) {
             </select>
         </div>
         <div className={'tt-quick-row'}>
-            <Hint hint={'The letter printed on the breaker in front of its rating. It says how much short overload ' +
-                'the breaker lets through before it trips at once: A 2×, B 3×, C 5×, D 10× its rating (the lower ' +
-                'end of each band); US: breakers to UL 489, about 5×. (UD3 setting "grid_breaker")'}>
+            <Hint hint={'The letter in front of the breaker\'s rating: how much short overload it lets through.'}>
                 <span className={'tt-quick-name'}>Breaker type<span className={'tt-quick-id'}>grid_breaker</span></span>
             </Hint>
             <span className={'btn-group btn-group-sm'} role={'group'} aria-label={'Breaker type'}>
@@ -232,8 +226,7 @@ export function BreakerEditor(props: EditorProps) {
             </span>
         </div>
         <div className={'tt-quick-row'}>
-            <Hint hint={'How the coil\'s rectifier is connected to the mains. The UD3 needs it to work out the line ' +
-                'current from the bus current. (UD3 setting "grid_supply")'}>
+            <Hint hint={'How the coil\'s rectifier is connected to the mains.'}>
                 <span className={'tt-quick-name'}>Supply<span className={'tt-quick-id'}>grid_supply</span></span>
             </Hint>
             <select className={'form-select form-select-sm tt-set-visual-select'} aria-label={'Supply'}
@@ -243,19 +236,16 @@ export function BreakerEditor(props: EditorProps) {
             </select>
         </div>
         <EditorSlider store={store} name={'grid_margin'} label={'Continuous limit'} min={10} max={100} reset={80}
-            hint={'The share of the breaker rating the coil may draw all the time. Above it the UD3 makes the coil ' +
-                'quieter (it lowers the primary current).'}
+            hint={'The share of the breaker rating the coil may draw all the time.'}
             shown={on ? `${margin} % · ${amps(limit)}` : `${margin} %`}/>
         <EditorSlider store={store} name={'grid_form'} label={'Form factor'} min={1} max={2.5} step={0.01}
             disabled={formSet === 0}
-            hint={'How much more the pulsed line current of a rectifier heats the breaker than a smooth sine wave ' +
-                'of the same average. Higher is more careful.'}
+            hint={'How much more the rectifier\'s pulsed current heats the breaker; higher is more careful.'}
             shown={`×${form.toFixed(2)}`}/>
         <label className={'form-check form-switch tt-set-visual-check'}>
             <input type={'checkbox'} className={'form-check-input'} checked={formSet === 0}
                 onChange={() => store.edit('grid_form', formSet === 0 ? supply.typicalForm.toFixed(2) : '0')}/>
-            <Hint hint={'Typical for rectifiers with bus capacitors and no power factor correction: 1.8 single ' +
-                'phase, 2.0 with a voltage doubler, 1.3 three phase (grid_form = 0)'}>
+            <Hint hint={'Typical for rectifiers with bus capacitors and no power factor correction.'}>
                 <span className={'form-check-label'}>Use the typical form factor for this supply</span>
             </Hint>
         </label>

@@ -381,13 +381,7 @@ export function CursorOverlay(props: {
         style={{cursor: dragging === 'box' ? 'zoom-in' : dragging === 'pan' ? 'grabbing' :
             dragging === 'zero' ? 'ns-resize' :
             dragging ? (dragging.startsWith('x') ? 'ew-resize' : 'ns-resize') : hover || 'crosshair'}}
-        title={'Mouse wheel: zoom in time (stretch or squeeze the picture sideways) · ' +
-            'Ctrl + mouse wheel: zoom the selected channel up and down · ' +
-            'Ctrl + drag: draw a box, the picture zooms in so the box fills it (Esc cancels) · ' +
-            'Drag: scroll in time (up/down: move the selected channel) · Shift + mouse wheel: scroll in time · ' +
-            'Double-click: back to the default scale · ' +
-            'Click a trace or a zero tag (left edge; an arrow at the top or bottom when that channel\'s zero is ' +
-            'off the screen): select that channel · Drag a zero tag: move that channel'}
+        title={'The scope picture: zoom with the mouse wheel, scroll by dragging.'}
         onPointerDown={(ev) => {
             if (ev.button !== 0) {
                 return;
@@ -545,8 +539,7 @@ export function MeasurementPanel(props: {
         settings.range === 'reset' ? 'since the last reset' : 'on the screen';
     return <div className={'tt-scope-measure'}>
         <div className={'tt-scope-measure-bar'}>
-            <Hint hint={'Two vertical cursors (X1, X2): drag them in the picture. Measures the time between them, ' +
-                'the values there, and (range "Cursors") everything between them.'}>
+            <Hint hint={'Two vertical cursors that measure the time and values between them.'}>
                 <button
                     type={'button'}
                     className={'tt-chip-btn' + (cursors.time ? ' tt-chip-btn-on' : '')}
@@ -554,7 +547,7 @@ export function MeasurementPanel(props: {
                     onClick={toggleTime}
                 ><Icon name={'distribute-horizontal'}/> X cursors</button>
             </Hint>
-            <Hint hint={'Two horizontal cursors (Y1, Y2) on one channel, in its unit: drag them in the picture.'}>
+            <Hint hint={'Two horizontal cursors on one channel, in its unit.'}>
                 <select
                     className={'form-select form-select-sm tt-scope-select'}
                     value={cursors.level?.channel ?? ''}

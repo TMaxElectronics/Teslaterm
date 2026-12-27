@@ -259,11 +259,7 @@ function MainOscilloscope(props: {
                 <span className={'tt-scope-live-label tt-scope-state-' + props.state}>{STATE_LABEL[props.state]}</span>
             </div>
             <RunStopButton state={runState} onClick={runOrStop}/>
-            <Hint hint={'Horizontal: time per division, from the telemetry rate of the UD3. A bigger window shows more ' +
-                'divisions at the same time per division. ' +
-                'Zoom in time with the mouse wheel in the picture or over the memory strip below, or by dragging a ' +
-                'bracket in the strip; scroll by dragging the picture. Ctrl + drag in the picture draws a box to zoom ' +
-                'into.'}>
+            <Hint hint={'Horizontal: time per division, from the UD3\'s telemetry rate.'}>
                 <span className={'tt-scope-box'}>
                     <span className={'tt-scope-box-tag'}>H</span>
                     <span className={'tt-scope-box-value'}>{formatTimebase(samplesPerDiv, tickRate)}</span>
@@ -271,11 +267,7 @@ function MainOscilloscope(props: {
                 </span>
             </Hint>
             <div className={'tt-scope-toolbar-meta'}/>
-            <Hint hint={'Back to the default scale: the newest samples at the right edge, one sample per pixel, each ' +
-                'channel over its full range (or double-click the picture). This is also the way back after zooming ' +
-                'into a box. Zoom in time with the mouse wheel in the picture, each channel with the buttons in its ' +
-                'box below (or Ctrl + mouse wheel in the picture for the selected channel). Ctrl + drag in the picture ' +
-                'draws a box: the picture zooms in so the box fills it.'}>
+            <Hint hint={'Back to the default scale: newest samples at the right, each channel over its full range.'}>
                 <button
                     type={'button'}
                     className={'tt-scope-box tt-scope-box-btn-wide' + (isDefaultView(view) && realTraces.every((t) => t.config.isDefaultScale) ? '' : ' tt-scope-box-on')}

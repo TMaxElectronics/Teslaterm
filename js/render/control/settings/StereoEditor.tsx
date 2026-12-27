@@ -23,7 +23,7 @@ function StereoGraph(props: {stereo: StereoSettings}) {
     }
     const area = `0,${height} ${points.join(' ')} ${width},${height}`;
     const positionX = props.stereo.position / 127 * width;
-    return <Hint hint={'Volume of a track on this coil depending on its pan: left to right, full height = full volume'}>
+    return <Hint hint={'Volume of a track on this coil depending on its pan.'}>
         <svg className={'tt-stereo-graph'} viewBox={`0 0 ${width} ${height + 14}`} role={'img'}
             aria-label={'Volume over the pan of a track'}>
             <line x1={width / 2} x2={width / 2} y1={0} y2={height} className={'tt-stereo-centre'}/>
@@ -77,12 +77,11 @@ export function StereoEditor(props: EditorProps) {
             shown={stereoLabel(stereo.position)}/>
         <EditorSlider store={store} name={'stereo_width'} label={'Width'} local={local} min={0} max={127}
             reset={DEFAULT_STEREO.width}
-            hint={'How far (in pan steps) around the position tracks still play at full volume. 127: everywhere.'}
+            hint={'How far around the position tracks still play at full volume.'}
             shown={`±${stereo.width}`}/>
         <EditorSlider store={store} name={'stereo_slope'} label={'Slope'} local={local} min={1} max={STEREO_VOLUME_MAX}
             reset={DEFAULT_STEREO.slope}
-            hint={'How quickly the volume falls off outside the width: the number of pan steps from full volume to ' +
-                'silent.'}
+            hint={'How quickly the volume falls off outside the width.'}
             shown={stereo.slope >= STEREO_VOLUME_MAX ? 'hard' : `${Math.ceil(STEREO_VOLUME_MAX / stereo.slope)} steps`}/>
     </EditorFrame>;
 }

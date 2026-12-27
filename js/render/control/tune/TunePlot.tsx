@@ -309,13 +309,8 @@ export function TunePlot(props: TunePlotProps) {
     const tagLeft = markerX === undefined ? 0 :
         Math.max(0, Math.min(size.width - tagWidth, markerX - tagWidth / 2));
     const tagText = shownFreq === undefined ? '' : `Start frequency ${formatKHz(shownFreq)}`;
-    const tagHint = !props.canSet ?
-        'The coil\'s start frequency: what the UD3 drives the coil with for the first cycles of each pulse, before ' +
-        'the feedback takes over. It can\'t be changed right now.' :
-        'The coil\'s start frequency: what the UD3 drives the coil with for the first cycles of each pulse, before ' +
-        'the feedback takes over. Drag it to change it: it snaps onto the peaks (hold Shift to place it freely). Or ' +
-        'click it and press ← / → for steps of 0.1 kHz (with Shift: 1 kHz). The new value is sent to the coil when ' +
-        'you let go, not on the way.';
+    const tagHint = !props.canSet ? 'The coil\'s start frequency (can\'t be changed right now).' :
+        'The coil\'s start frequency; drag it to change it.';
     return <div className={'tt-tune-plot'}>
         <div className={'tt-scope-canvas-panel tt-tune-canvas-panel'}>
             <CanvasComponent
@@ -387,24 +382,20 @@ export function TunePlot(props: TunePlotProps) {
                     <div className={'tt-tune-peak-actions'}>
                         {peak.recommended ?
                             <Hint hint={props.result.peaks.length === 2 ?
-                                'Recommended: the lower of the two peaks (the lower pole), the usual start frequency ' +
-                                'of a coil with its secondary in place. If the coil runs badly there, try values ' +
-                                'nearby or the upper peak.' :
+                                'Recommended: the lower of the two peaks, the usual start frequency.' :
                                 'Recommended: the only clear peak of the sweep.'}>
                                 <span className={'tt-tune-peak-note tt-tune-peak-rec'}>Recommended</span>
                             </Hint> :
                             peak.edge ?
-                                <Hint hint={'This peak is at the very ' + (peak.edge === 'start' ? 'start' : 'end') +
-                                    ' of the sweep range, so the resonance may be outside the range: widen the range ' +
-                                    'and sweep again.'}>
+                                <Hint hint={'This peak is at the ' + (peak.edge === 'start' ? 'start' : 'end') +
+                                    ' of the sweep range: widen the range and sweep again.'}>
                                     <span className={'tt-tune-peak-note tt-tune-peak-edge'}>
                                         <Icon name={'exclamation-triangle'}/> Range edge
                                     </span>
                                 </Hint> :
                                 <span className={'tt-tune-peak-note'}>Peak</span>}
                         <Hint hint={!props.canSet ? 'The start frequency can\'t be changed right now' :
-                            `Use this peak: sets the coil's start frequency to ${formatKHz(peak.kHz)}. It is used ` +
-                            'at once; "Save to EEPROM" keeps it when the UD3 is switched off.'}>
+                            `Use this peak: sets the coil's start frequency to ${formatKHz(peak.kHz)}.`}>
                             <button
                                 type={'button'}
                                 className={'tt-tune-peak-use'}

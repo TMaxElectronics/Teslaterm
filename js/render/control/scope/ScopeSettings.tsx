@@ -144,8 +144,7 @@ function ChannelTile(props: {
                 {latest !== undefined && <span className={'tt-mono tt-scope-channel-value'}>
                     {formatLatest(latest, cfg.unit)}
                 </span>}
-                {props.onRemove && <Hint hint={'Remove this trace from the scope. The value keeps being recorded: ' +
-                    'add it again with Traces and its past is still there.'}>
+                {props.onRemove && <Hint hint={'Remove this trace from the scope (it keeps being recorded).'}>
                     <button type={'button'} className={'tt-scope-tile-btn tt-scope-tile-remove'}
                         aria-label={'Remove ' + cfg.name + ' from the scope'}
                         onClick={(ev) => {
@@ -161,10 +160,7 @@ function ChannelTile(props: {
                     <button type={'button'} className={'tt-scope-tile-btn'} aria-label={'Zoom out ' + cfg.name}
                         onClick={() => zoom(1)}><Icon name={'zoom-out'}/></button>
                 </Hint>
-                <Hint hint={'Scale of this channel per division (a bigger window shows more divisions). Zooming keeps the ' +
-                    'channel\'s zero tag in place. The mouse wheel here zooms too; Ctrl + mouse wheel in the ' +
-                    'picture zooms the selected channel, Ctrl + drag in the picture draws a box to zoom into ' +
-                    '(all channels).'}>
+                <Hint hint={'Scale of this channel per division.'}>
                     <span ref={wheelRef as React.RefObject<HTMLSpanElement>} className={'tt-scope-tile-scale'}
                         style={{color: cfg.wavecolor}}>
                         {formatScale(cfg.perDiv)} {cfg.unit}/div
@@ -174,8 +170,7 @@ function ChannelTile(props: {
                     <button type={'button'} className={'tt-scope-tile-btn'} aria-label={'Zoom in ' + cfg.name}
                         onClick={() => zoom(-1)}><Icon name={'zoom-in'}/></button>
                 </Hint>
-                <Hint hint={'Offset: the value at the bottom edge of the screen. You can also drag the channel\'s ' +
-                    'zero tag (left edge of the picture), or drag the picture up or down while the channel is selected.'}>
+                <Hint hint={'Offset: the value at the bottom edge of the screen.'}>
                     <span>
                         <OffsetInput
                             value={cfg.visualOffset}
@@ -292,8 +287,7 @@ export function ScopeSettings(props: ScopeSettingsProps) {
                 </button>
             </Hint>;
         })}
-        {canPick && <Hint hint={'Choose which UD3 values the scope shows, as many as you like: each one gets its own ' +
-            'channel. Every value is recorded all the time, so a value added after an event comes with its past.'}>
+        {canPick && <Hint hint={'Choose which UD3 values the scope shows, each in its own channel.'}>
             <button type={'button'} className={'tt-scope-traces-btn'} onClick={openMenu}
                 aria-haspopup={'menu'} aria-expanded={!!menu}>
                 <Icon name={'plus-lg'}/> Traces

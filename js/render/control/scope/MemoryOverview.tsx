@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from "react";
 import {Hint} from "../../TTWidgets";
 import {CanvasComponent} from "./CanvasComponent";
-import {RAW_SECONDS, TELEMETRY_RATE} from "./ScopeMemory";
+import {TELEMETRY_RATE} from "./ScopeMemory";
 import {centreOn, samplesPerPixel, sampleToX, ScopeView, viewOfSpan, zoomTime} from "./ScopeView";
 import {BASE_DIVISIONS, cssColor, OscilloscopeTrace} from "./Trace";
 import {ChunkedLine} from "./Traces";
@@ -197,16 +197,10 @@ export function MemoryOverview(props: MemoryOverviewProps) {
     }, []);
     // At the UD3's fixed rate: the measured rate wobbles a little, and the times would jump with it
     const seconds = (samples: number) => samples / TELEMETRY_RATE;
-    const hint = `Memory: ${formatDuration(seconds(props.history))} (${props.history} samples per channel). ` +
-        `The newest ${formatDuration(RAW_SECONDS)} are kept at full resolution, older values as the lowest ` +
-        'and highest value of every 16 samples, so no peak is lost. The bright part between the brackets is on the ' +
-        'screen: click or drag in the strip to move there, drag a bracket to show more or less time. The mouse ' +
-        'wheel over the strip zooms in time (a shorter or longer time on the screen), never a channel\'s height, ' +
-        'also with Ctrl held.';
-    const stripHint = overEdge ?
-        'Drag this bracket left or right: the screen shows more or less time (the other bracket stays where it is)' :
-        'The whole memory; the bright part between the brackets is on the screen. Click or drag: move the screen ' +
-        'there · Drag a bracket: show more or less time · Mouse wheel: zoom in time only (also with Ctrl held)';
+    const hint = `Memory: ${formatDuration(seconds(props.history))}; ` +
+        'the bright part between the brackets is on the screen.';
+    const stripHint = overEdge ? 'Drag this bracket to show more or less time' :
+        'The whole memory; the bright part between the brackets is on the screen.';
     return <div className={'tt-scope-memory'}>
         <Hint hint={hint}>
             <span className={'tt-scope-memory-label'}>

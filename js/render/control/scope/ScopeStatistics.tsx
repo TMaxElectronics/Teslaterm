@@ -17,7 +17,7 @@ function format(value: number | undefined) {
 export function ScopeStatistics(props: StatisticsProps) {
     return <div
         className={'tt-scope-stats'}
-        title={'Minimum, maximum and RMS since the last reset. Click to reset them.'}
+        title={'Minimum, maximum and RMS since the last reset; click to reset them.'}
         onClick={(ev) => {
             ev.stopPropagation();
             props.clearStats();
