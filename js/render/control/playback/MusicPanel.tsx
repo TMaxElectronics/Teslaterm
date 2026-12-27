@@ -1,4 +1,4 @@
-import React, {useContext, useEffect, useLayoutEffect, useRef, useState} from "react";
+import React, {useContext, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {MediaFileType} from "../../../common/MediaTypes";
 import {DEFAULT_VOLUME, EndOfSongMode, TrackInfo} from "../../../common/MixerTypes";
 import {UIConfigContext} from "../../Contexts";
@@ -9,7 +9,9 @@ import {coilColor, coilName, coilShort} from "../CoilModel";
 import {isKeyboardClick, useWheel} from "../Controls";
 import {twinHost} from "../../preview/TwinHost";
 import {MediaState} from "../../../common/IPCConstantsToRenderer";
-import {barAt, bpmAt, programChangeAt} from "../../../common/SongTimeline";
+import {barAt, bpmAt, programChangeAt, SongTimeline} from "../../../common/SongTimeline";
+import {controllerLabel, controllerText, GLIDE_CC, PAN_CC, VOLUME_CC} from "../../../common/ControllerNames";
+import {formatGlide} from "../../../common/Glide";
 import {
     MidiFileTools,
     PresetOffer,
@@ -24,8 +26,8 @@ import {
 import {formatTime, isPaused, isPlaying, positionNow, ScreenModel, useTicker} from "../ScreenModel";
 import {SeekBar} from "./SeekBar";
 import {
-    BarRuler, clampWindow, CueLine, defaultWindow, NoiseLane, NoteLane, PanBar, PanDrawLane, Playhead, TrackViewWindow,
-    VolumeBar, ZoomBar,
+    BarRuler, clampWindow, ControllerBar, ControllerDrawLane, CueLine, defaultWindow, NoiseLane, NoteLane, PanBar,
+    Playhead, TrackViewWindow, ZoomBar,
     zoomWindow,
 } from "./TrackView";
 import {isTyping} from "../MainScreen";
@@ -685,10 +687,32 @@ const panOverwriteConfirmed = new Set<string>();
 // The question is open (the knob keeps sending values while it is dragged)
 let panQuestionOpen = false;
 
-// What the bar under the note lanes shows (header dropdown): the pan or the file's volume over time
-type LaneParam = 'pan' | 'volume';
+/**
+ * A track's values of a controller over the song for its bar and draw lane (the first one from the start):
+ * - pan: the file's pans, else the knob's pan;
+ * - volume: the file's volumes of a track that fades, else 100 % (the line is a modifier on top of the Volume knob);
+ * - glide time: the track's start value (the glide fader) and the file's changes after the first note;
+ * - any other CC: the file's values (none: the file doesn't set it).
+ */
+function controllerLine(timeline: SongTimeline, cc: number, channel: number, track: TrackInfo) {
+    if (cc === PAN_CC) {
+        return timeline.pans?.[channel]?.map((p) => ({ms: p.ms, value: p.pan})) ?? [{ms: 0, value: track.pan ?? 64}];
+    } else if (cc === VOLUME_CC) {
+        return timeline.volumes?.[channel] ?? [{ms: 0, value: 127}];
+    } else if (cc === GLIDE_CC) {
+        return [{ms: 0, value: track.glide ?? 0}, ...(timeline.glides?.[channel] ?? [])];
+    }
+    return timeline.ccs?.[cc]?.[channel] ?? [];
+}
 
-function TrackRow(props: MusicPanelProps & {track: TrackInfo, isSid: boolean, view?: TrackViewWindow, lane?: LaneParam}) {
+// The bar's hint per controller (one short sentence)
+function barHint(cc: number) {
+    return cc === VOLUME_CC ? 'Volume of this track in the file over the song; its Volume knob scales it.' :
+        cc === GLIDE_CC ? 'Glide time of this track over the song; the glide fader sets the start.' :
+            `${controllerLabel(cc)} of this track over the song.`;
+}
+
+function TrackRow(props: MusicPanelProps & {track: TrackInfo, isSid: boolean, view?: TrackViewWindow, lane?: number}) {
     const {track, model} = props;
     const config = useContext(UIConfigContext);
     const key = String(track.id);
@@ -710,8 +734,16 @@ function TrackRow(props: MusicPanelProps & {track: TrackInfo, isSid: boolean, vi
     // The file changes this track's pan during the song (bar under its notes); the knob replaces those changes
     const panChanges = midiChannel !== undefined ? (model.timeline?.pans?.[midiChannel]?.length ?? 1) - 1 : 0;
     const [panConfirm, askPan] = useConfirm();
-    // Drawing the pan on the lane; "Record pan" armed (the knob's movements go into the file while playing)
-    const [drawPan, setDrawPan] = useState(false);
+    // Drawing a controller on the lane (its CC number); "Record pan" armed (the knob's movements go into the file
+    // while playing)
+    const [drawCc, setDrawCc] = useState<number>();
+    const glideMaxMs = trackGlideMax(routedCoils.length > 0 ? routedCoils : model.coils).maxMs;
+    const glideText = (value: number) => `${formatGlide(value, glideMaxMs)} (CC 5 = ${value})`;
+    // The line of the controller drawn, or shown in the bar under the notes
+    const lineCc = drawCc ?? props.lane ?? PAN_CC;
+    const line = useMemo(() => model.timeline && midiChannel !== undefined ?
+        controllerLine(model.timeline, lineCc, midiChannel, track) : [],
+        [model.timeline, lineCc, midiChannel, track.pan, track.glide]);
     const panArmed = midiChannel !== undefined && editState.panRecord.includes(midiChannel);
     const setPan = (value: number) => {
         const key = `${model.media.title}:${midiChannel}`;
@@ -763,13 +795,20 @@ function TrackRow(props: MusicPanelProps & {track: TrackInfo, isSid: boolean, vi
         }
         setMenu({atMs, channel: midiChannel, pxPerMs, x: ev.clientX, y: ev.clientY});
     };
-    const lane = drawPan && midiChannel !== undefined && props.view && model.timeline ? <PanDrawLane
+    // Volumes of a channel that several file tracks share are ignored: not drawn either
+    const sharedVolume = drawCc === VOLUME_CC && (model.timeline?.trackCounts?.[midiChannel] ?? 1) > 1;
+    const lane = drawCc !== undefined && midiChannel !== undefined && props.view && model.timeline ? <ControllerDrawLane
         timeline={model.timeline}
-        channel={midiChannel}
+        cc={drawCc}
         view={props.view}
-        filePan={track.pan ?? 64}
-        enabled={stopped && !model.showMode}
-        onDrawn={(fromMs, toMs, points) => sendMidiEdit({channel: midiChannel, fromMs, kind: 'panRange', points, toMs})}
+        values={line}
+        valueText={drawCc === GLIDE_CC ? glideText : undefined}
+        enabled={stopped && !model.showMode && !sharedVolume}
+        onDrawn={(fromMs, toMs, points, carry) => sendMidiEdit({
+            carry, cc: drawCc, channel: midiChannel, fromMs, kind: 'ccRange', points, toMs,
+        })}
+        onRemove={(ms) => sendMidiEdit({cc: drawCc, channel: midiChannel, fromMs: ms, kind: 'ccRange', points: [],
+            toMs: ms})}
     /> : props.view && model.timeline && typeof track.id === 'number' ? (() => {
         const notes = <NoteLane
             timeline={model.timeline}
@@ -777,12 +816,12 @@ function TrackRow(props: MusicPanelProps & {track: TrackInfo, isSid: boolean, vi
             view={props.view}
             colors={routedCoils.slice(0, 2).map((c) => coilColor(c.index))}
             sustainOff={editState.sustainOff.includes(track.id)}
-            glideMaxMs={trackGlideMax(routedCoils.length > 0 ? routedCoils : model.coils).maxMs}
         />;
-        // Pan changes (or the volume's, as chosen in the header): a bar of its own under the notes
-        const bar = props.lane === 'volume' ? (model.timeline.volumes?.[track.id] ?
-            <VolumeBar timeline={model.timeline} channel={track.id} view={props.view}/> : undefined) :
-            panChanges > 0 ? <PanBar timeline={model.timeline} channel={track.id} view={props.view}/> : undefined;
+        // The controller chosen in the header, on tracks that change it: a bar of its own under the notes
+        const bar = lineCc === PAN_CC ? (panChanges > 0 ?
+            <PanBar timeline={model.timeline} channel={track.id} view={props.view}/> : undefined) :
+            line.length > 1 ? <ControllerBar timeline={model.timeline} cc={lineCc} view={props.view} values={line}
+                hint={barHint(lineCc)} valueText={lineCc === GLIDE_CC ? glideText : undefined}/> : undefined;
         return bar ? <div className={'tt-lane-stack'}>
             {notes}
             {bar}
@@ -796,7 +835,7 @@ function TrackRow(props: MusicPanelProps & {track: TrackInfo, isSid: boolean, vi
         (menu ? ' tt-track-menu-open' : '')} onContextMenu={openMenu}>
         {menu && <TrackToolsMenu model={model} at={menu} pxPerMs={menu.pxPerMs} currentProgram={shownProgram}
             startGlide={track.glide ?? 0} glideCoils={routedCoils.length > 0 ? routedCoils : model.coils}
-            close={() => setMenu(undefined)} onDrawPan={() => setDrawPan(true)} normalize={(() => {
+            close={() => setMenu(undefined)} onDraw={setDrawCc} laneCc={props.lane} normalize={(() => {
                 const plan = planNormalize(model, props.trackUI);
                 return {
                     enabled: plan.changes.length > 0,
@@ -842,13 +881,15 @@ function TrackRow(props: MusicPanelProps & {track: TrackInfo, isSid: boolean, vi
                         <Icon name={'record-fill'}/> Rec pan
                     </button>
                 </Hint>}
-                {drawPan && <Hint hint={'Drawing the pan on the lane; click to finish.'}>
+                {drawCc !== undefined && <Hint hint={sharedVolume ? 'Tracks that share a channel have one volume: ' +
+                    'move them to free channels first.' : `Drawing ${controllerText(drawCc)}: right-drag keeps the ` +
+                    'last value, right-click a change removes it. Click to finish.'}>
                     <button type={'button'} className={'tt-track-flag tt-track-flag-draw'}
-                        onClick={() => setDrawPan(false)}>
+                        onClick={() => setDrawCc(undefined)}>
                         <Icon name={'pencil'}/> Done drawing
                     </button>
                 </Hint>}
-                {panChanges > 0 && !drawPan && <Hint hint={'The file changes this track\'s pan during the song; ' +
+                {panChanges > 0 && drawCc === undefined && <Hint hint={'The file changes this track\'s pan during the song; ' +
                     'turning Pan replaces it with one fixed pan.'}>
                     <span className={'tt-track-flag'}>Pan changes</span>
                 </Hint>}
@@ -1043,7 +1084,7 @@ function TrackList(props: MusicPanelProps) {
     const panelHeight = useParentHeight(container);
     const tracksMinHeight = useTracksMinHeight(container);
     const normalize = planNormalize(model, props.trackUI);
-    const [laneParam, setLaneParam] = useState<LaneParam>('pan');
+    const [laneParam, setLaneParam] = useState<number>(PAN_CC);
     const [slimZoom, setSlimZoom] = useState(false);
     useEffect(() => {
         if (panelHeight > 0) {
@@ -1053,6 +1094,10 @@ function TrackList(props: MusicPanelProps) {
     }, [panelHeight]);
     // SID songs get their notes from a run through the emulator (main/sid/SidPreview.ts), once it is done
     const timeline = model.timeline;
+    // The controllers the song changes during playback (besides pan, volume and glide time), for the dropdown
+    const songCcs = useMemo(() => Object.entries(timeline?.ccs ?? {})
+        .filter(([cc, byChannel]) => Number(cc) !== GLIDE_CC && Object.values(byChannel).some((l) => l.length > 1))
+        .map(([cc]) => Number(cc)).sort((a, b) => a - b), [timeline]);
     const [view, setView] = useState<TrackViewWindow>(() => defaultWindow(timeline));
     useEffect(() => setView(defaultWindow(timeline)), [timeline]);
     const lanes = !live && !!timeline && timeline.durationMs > 0 && width >= MIN_WIDTH_FOR_LANES;
@@ -1208,9 +1253,9 @@ function TrackList(props: MusicPanelProps) {
                 </Hint>}
                 {lanes && !isSid && <Hint hint={'What the bar under the notes shows on tracks that change it.'}>
                     <select className={'form-select form-select-sm tt-lane-param'} aria-label={'Bar under the notes'}
-                        value={laneParam} onChange={(ev) => setLaneParam(ev.target.value as LaneParam)}>
-                        <option value={'pan'}>Bar: pan</option>
-                        <option value={'volume'}>Bar: volume</option>
+                        value={laneParam} onChange={(ev) => setLaneParam(Number(ev.target.value))}>
+                        {[PAN_CC, VOLUME_CC, GLIDE_CC, ...songCcs].map((cc) =>
+                            <option key={cc} value={cc}>Bar: {controllerText(cc)}</option>)}
                     </select>
                 </Hint>}
                 {!isSid && <span className={'tt-track-head-vol'}>Pan</span>}

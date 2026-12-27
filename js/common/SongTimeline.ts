@@ -22,6 +22,10 @@ export interface SongTimeline {
     volumes?: {[channel: number]: Array<{ms: number, value: number}>};
     // Channels shared by several tracks of the file that have different volumes (CC 7): ignored, one mixer volume
     sharedVolumes?: number[];
+    // Other controllers (ControllerNames.ts hasControllerBar, incl. glide time CC 5) per CC number and channel, where the
+    // song sets them: every change with its time, sorted (the first one is the value from the start); more than one:
+    // the song changes it (it is offered for the bar under the notes)
+    ccs?: {[cc: number]: {[channel: number]: Array<{ms: number, value: number}>}};
     // SID songs: no tempo, `bars` are whole seconds and the ruler shows times instead of bar numbers
     timeBased?: boolean;
     // MIDI songs: per channel, one entry per note (same order as `notes`): how long (ms) the note keeps sounding after
@@ -87,6 +91,18 @@ export function volumeAt(timeline: SongTimeline | undefined, channel: number, ms
     }
     const index = lastAtOrBefore(list.map((v) => v.ms), ms);
     return list[Math.max(0, index)].value;
+}
+
+/**
+ * What the bar under a track's notes shows for a controller (10 pan, 7 volume, any other CC): every value over the
+ * song, undefined if the track doesn't change it
+ */
+export function controllerValues(timeline: SongTimeline | undefined, cc: number, channel: number):
+    Array<{ms: number, value: number}> | undefined {
+    if (cc === 10) {
+        return timeline?.pans?.[channel]?.map((p) => ({ms: p.ms, value: p.pan}));
+    }
+    return cc === 7 ? timeline?.volumes?.[channel] : timeline?.ccs?.[cc]?.[channel];
 }
 
 /** Bar number (1-based) at a time */

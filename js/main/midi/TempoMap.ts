@@ -1,6 +1,7 @@
 import {MidiData} from "midi-file";
 import {NOTE_FIELDS, SongTimeline} from "../../common/SongTimeline";
 import {GLIDE_CC_KEY} from "../../common/Glide";
+import {hasControllerBar} from "../../common/ControllerNames";
 import {channelVolumes, firstNoteTicks, isTrackStart} from "./SongStart";
 
 const DEFAULT_US_PER_QUARTER = 500_000;
@@ -194,6 +195,26 @@ export class TempoMap {
                 pans[Number(channel)] = changes;
             }
         }
+        // Other controllers that change during the song (bars under the notes), like the pan
+        const allCcs: {[key: number]: Array<{ms: number, value: number}>} = {};
+        for (const track of data.tracks) {
+            let tick = 0;
+            for (const event of track) {
+                tick += event.deltaTime;
+                if (event.type === 'controller' && hasControllerBar(event.controllerType)) {
+                    (allCcs[event.controllerType * 16 + event.channel] ||= [])
+                        .push({ms: this.tickToMs(tick), value: event.value});
+                }
+            }
+        }
+        const ccs: {[cc: number]: {[channel: number]: Array<{ms: number, value: number}>}} = {};
+        for (const [key, list] of Object.entries(allCcs)) {
+            list.sort((a, b) => a.ms - b.ms);
+            const changes = list.filter((p, i) => i === 0 || p.value !== list[i - 1].value);
+            if (changes.length > 0) {
+                (ccs[Math.floor(Number(key) / 16)] ||= {})[Number(key) % 16] = changes;
+            }
+        }
         const trackCounts: {[channel: number]: number} = {};
         for (const track of data.tracks) {
             const channels = new Set<number>();
@@ -230,6 +251,7 @@ export class TempoMap {
         }
         return {
             bars: this.barTicks().map((t) => this.tickToMs(t)),
+            ccs,
             durationMs: this.durationMs,
             glides,
             notes,

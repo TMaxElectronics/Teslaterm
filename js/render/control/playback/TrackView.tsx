@@ -1,7 +1,9 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from "react";
 import {MediaState} from "../../../common/IPCConstantsToRenderer";
-import {barAt, barStartMs, NOTE_FIELDS, SongTimeline, volumeAt} from "../../../common/SongTimeline";
-import {DEFAULT_GLIDE_MAX_MS, formatGlide} from "../../../common/Glide";
+import {barAt, barStartMs, NOTE_FIELDS, SongTimeline} from "../../../common/SongTimeline";
+import {
+    controllerLabel, controllerTag, isSwitchController, PAN_CC, VOLUME_CC,
+} from "../../../common/ControllerNames";
 import {Hint, Icon} from "../../TTWidgets";
 import {actions} from "../Actions";
 import {formatTime, isPlaying, positionNow} from "../ScreenModel";
@@ -111,8 +113,6 @@ export interface NoteLaneProps {
     colors: string[];
     // The track's sustain pedal is ignored (track tools): no "held by the pedal" tails
     sustainOff?: boolean;
-    // The max glide time (ms) the glide time changes are shown with (the coil's porta_max)
-    glideMaxMs?: number;
 }
 
 // Opacity of the part of a note the sustain pedal holds after its note-off, relative to the note bar
@@ -148,32 +148,6 @@ function drawProgramChanges(ctx: CanvasRenderingContext2D, programs: Array<{ms: 
     ctx.restore();
 }
 
-/**
- * Glide time changes (CC 5) after the start: like the program changes, with "G" and the glide time, labelled at the
- * bottom (so a program change at the same time stays readable)
- */
-function drawGlideChanges(ctx: CanvasRenderingContext2D, glides: Array<{ms: number, value: number}>,
-                          view: TrackViewWindow, width: number, height: number, color: string, maxMs: number) {
-    ctx.save();
-    ctx.strokeStyle = color;
-    ctx.fillStyle = color;
-    ctx.setLineDash([2, 4]);
-    ctx.font = 'bold 10px sans-serif';
-    ctx.textBaseline = 'bottom';
-    for (const glide of glides) {
-        if (glide.ms < view.startMs || glide.ms > view.startMs + view.lengthMs) {
-            continue;
-        }
-        const x = Math.round((glide.ms - view.startMs) / view.lengthMs * width) + 0.5;
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, height);
-        ctx.stroke();
-        ctx.fillText(`G ${formatGlide(glide.value, maxMs)}`, x + 3, height - 1);
-    }
-    ctx.restore();
-}
-
 export function NoteLane(props: NoteLaneProps) {
     const theme = useThemeKey();
     const {timeline, channel, view, colors} = props;
@@ -183,8 +157,6 @@ export function NoteLane(props: NoteLaneProps) {
         drawBarLines(ctx, timeline, view, width, height, resolveColor(element, 'var(--tt-border)'));
         drawProgramChanges(ctx, timeline.programs?.[channel] || [], view, width, height,
             resolveColor(element, 'var(--tt-accent-text)'));
-        drawGlideChanges(ctx, timeline.glides?.[channel] || [], view, width, height,
-            resolveColor(element, 'var(--tt-sim-text)'), props.glideMaxMs ?? DEFAULT_GLIDE_MAX_MS);
         if (notes.length === 0) {
             return;
         }
@@ -258,7 +230,7 @@ export function NoteLane(props: NoteLaneProps) {
                 ctx.fillRect(x, y + noteHeight, w, Math.min(2, noteHeight / 2 + 0.5));
             }
         }
-    }, [timeline, channel, view.startMs, view.lengthMs, colors.join(), theme, props.sustainOff, props.glideMaxMs]);
+    }, [timeline, channel, view.startMs, view.lengthMs, colors.join(), theme, props.sustainOff]);
     return <canvas ref={ref} className={'tt-lane'} aria-hidden={true}/>;
 }
 
@@ -304,13 +276,16 @@ export function PanBar(props: {timeline: SongTimeline, channel: number, view: Tr
 }
 
 /**
- * A track's volume (CC 7) over time as a bar of its own under its note lane (tracks that fade, SongTimeline.volumes):
- * the file's volume as a filled height, before the track's Volume knob scales it
+ * A track's volume (CC 7), glide time (CC 5) or any other controller over time as a bar of its own under its note lane:
+ * the value as a filled height (on/off controllers: full or empty). `values`: the first one from the start
  */
-export function VolumeBar(props: {timeline: SongTimeline, channel: number, view: TrackViewWindow}) {
+export function ControllerBar(props: {
+    timeline: SongTimeline, cc: number, view: TrackViewWindow, values: Array<{ms: number, value: number}>,
+    hint: string, valueText?: (value: number) => string,
+}) {
     const theme = useThemeKey();
-    const {timeline, channel, view} = props;
-    const volumes = timeline.volumes?.[channel] || [];
+    const {timeline, cc, view, values} = props;
+    const valueText = props.valueText ?? ((value: number) => controllerValueText(cc, value));
     const [hover, setHover] = useState<string>();
     const ref = useCanvas((ctx, width, height) => {
         const element = ref.current;
@@ -318,38 +293,51 @@ export function VolumeBar(props: {timeline: SongTimeline, channel: number, view:
         const x = (ms: number) => (ms - view.startMs) / view.lengthMs * width;
         ctx.fillStyle = resolveColor(element, 'var(--tt-accent)');
         ctx.globalAlpha = 0.7;
-        volumes.forEach((v, i) => {
-            const until = i + 1 < volumes.length ? volumes[i + 1].ms : Number.POSITIVE_INFINITY;
+        values.forEach((v, i) => {
+            const until = i + 1 < values.length ? values[i + 1].ms : Number.POSITIVE_INFINITY;
             if (until < view.startMs || v.ms > end) {
                 return;
             }
             const from = Math.max(0, x(v.ms));
             const to = Math.min(width, x(Math.min(until, end)));
-            const h = Math.max(1, v.value / 127 * height);
+            const share = isSwitchController(cc) ? (v.value >= 64 ? 1 : 0) : v.value / 127;
+            const h = share === 0 ? 0 : Math.max(1, share * height);
             ctx.fillRect(from, height - h, Math.max(1, to - from), h);
         });
         ctx.globalAlpha = 1;
-    }, [timeline, channel, view.startMs, view.lengthMs, theme]);
+    }, [timeline, cc, values, view.startMs, view.lengthMs, theme]);
     const hint = <>
-        Volume of this track in the file over the song; its Volume knob scales it.
+        {props.hint}
         {hover && <><br/>Here: {hover}</>}
     </>;
     return <Hint hint={hint} className={'tt-panbar-anchor'} placement={'bottom'}>
-        <span className={'tt-panbar-label'} aria-hidden={true}>VOL</span>
+        <span className={'tt-panbar-label'} aria-hidden={true}>{controllerTag(cc)}</span>
         <canvas
             ref={ref}
             className={'tt-panbar'}
             role={'img'}
-            aria-label={'Volume of this track over time'}
+            aria-label={`${controllerLabel(cc)} of this track over time`}
             onMouseMove={(ev) => {
                 const rect = ev.currentTarget.getBoundingClientRect();
                 const ms = view.startMs + (ev.clientX - rect.left) / rect.width * view.lengthMs;
-                const value = volumeAt(timeline, channel, ms) ?? 127;
-                setHover(`${formatTime(Math.max(0, ms))}, ${Math.round(value / 127 * 100)} % (CC 7 = ${value})`);
+                const value = valueAtMs(values, ms);
+                setHover(`${formatTime(Math.max(0, ms))}, ` + (value === undefined ? 'not set' : valueText(value)));
             }}
             onMouseLeave={() => setHover(undefined)}
         />
     </Hint>;
+}
+
+/** The value in effect at a time (before the first one: the first one) */
+export function valueAtMs(values: Array<{ms: number, value: number}>, ms: number): number | undefined {
+    let value = values[0]?.value;
+    for (const v of values) {
+        if (v.ms > ms) {
+            break;
+        }
+        value = v.value;
+    }
+    return value;
 }
 
 /** Colour of a pan value: blue on the left, grey in the centre, orange on the right (the same in both themes) */
@@ -391,66 +379,114 @@ function drawPanStrip(ctx: CanvasRenderingContext2D, pans: Array<{ms: number, pa
     }
 }
 
-// Drawing the pan: lane height, and how the mouse maps to the pan. Tall, and snapped to steps, so it doesn't need a
-// precise hand: 128 px for the whole range, values in steps of 4, and a magnet at the centre and both ends
-const PAN_DRAW_H = 128;
-const PAN_DRAW_PAD = 8;
-const PAN_SNAP = 4;
-const PAN_MAGNET = 6;
+// Drawing on the lane (pan, volume, any controller): lane height, and how the mouse maps to the value. Tall, and
+// snapped to steps, so it doesn't need a precise hand: 128 px for the whole range, values in steps of 4, and a magnet
+// at both ends (pan: also at the centre); on/off controllers (sustain pedal ...) are on or off
+const DRAW_H = 128;
+const DRAW_PAD = 8;
+const DRAW_SNAP = 4;
+const DRAW_MAGNET = 6;
 // Drawn values at most this often (ms) and only when they change
-const PAN_DRAW_STEP_MS = 25;
+const DRAW_STEP_MS = 25;
+// A change of the line this close to the mouse (px) is the one a right-click or Delete removes
+const POINT_PICK_PX = 6;
+const CLICK_PX = 4;
 
-function panFromY(y: number, height: number) {
-    return snapPan((y - PAN_DRAW_PAD) / (height - 2 * PAN_DRAW_PAD) * 127);
-}
-
-function snapPan(raw: number) {
+function snapValue(raw: number, cc: number) {
     const clamped = Math.max(0, Math.min(127, raw));
-    if (Math.abs(clamped - 64) <= PAN_MAGNET) {
+    if (isSwitchController(cc)) {
+        return clamped >= 64 ? 127 : 0;
+    } else if (cc === PAN_CC && Math.abs(clamped - 64) <= DRAW_MAGNET) {
         return 64;
-    } else if (clamped <= PAN_MAGNET) {
+    } else if (clamped <= DRAW_MAGNET) {
         return 0;
-    } else if (clamped >= 127 - PAN_MAGNET) {
+    } else if (clamped >= 127 - DRAW_MAGNET) {
         return 127;
     }
-    return Math.max(0, Math.min(127, Math.round(clamped / PAN_SNAP) * PAN_SNAP));
+    return Math.max(0, Math.min(127, Math.round(clamped / DRAW_SNAP) * DRAW_SNAP));
+}
+
+/** Pan: top is left; any other controller: top is 127 */
+function drawY(value: number, height: number, cc: number) {
+    const share = cc === PAN_CC ? value / 127 : 1 - value / 127;
+    return DRAW_PAD + share * (height - 2 * DRAW_PAD);
+}
+
+function valueFromY(y: number, height: number, cc: number) {
+    const share = (y - DRAW_PAD) / (height - 2 * DRAW_PAD);
+    return snapValue((cc === PAN_CC ? share : 1 - share) * 127, cc);
+}
+
+/** A controller's value as the lane writes it: pan L/C/R, volume in percent, on/off, else the number */
+export function controllerValueText(cc: number, value: number) {
+    if (cc === PAN_CC) {
+        return value === 64 ? 'centre' : `${Math.abs(value - 64)} ${value < 64 ? 'left' : 'right'}`;
+    } else if (cc === VOLUME_CC) {
+        return `${Math.round(value / 127 * 100)} % (CC 7 = ${value})`;
+    } else if (isSwitchController(cc)) {
+        return value >= 64 ? `on (${value})` : `off (${value})`;
+    }
+    return String(value);
 }
 
 /**
- * A track's pan as a tall curve to draw on (top: left, bottom: right). Dragging paints the pan over the time it covers;
- * releasing writes it into the file (onDrawn). Only while the song is stopped.
+ * A track's pan, volume or other controller as a tall curve to draw on (pan: top is left; else top is 127). Dragging
+ * paints the value over the time it covers; releasing writes it into the file (onDrawn): after the drawn part the line
+ * returns to what it was there. Dragging with the right button keeps the last drawn value instead (carry), up to the
+ * next change. A click without dragging sets the value from there to the next change. Right-clicking a change, or
+ * Delete while the mouse is on it, removes it (onRemove). Only while the song is stopped.
  */
-export function PanDrawLane(props: {
-    timeline: SongTimeline, channel: number, view: TrackViewWindow, filePan: number, enabled: boolean,
-    onDrawn: (fromMs: number, toMs: number, points: Array<{ms: number, pan: number}>) => any,
+export function ControllerDrawLane(props: {
+    timeline: SongTimeline, cc: number, view: TrackViewWindow, enabled: boolean,
+    // The values over the song (the first one from the start); none: the file doesn't set it
+    values: Array<{ms: number, value: number}>,
+    onDrawn: (fromMs: number, toMs: number | undefined, points: Array<{ms: number, value: number}>, carry: boolean) => any,
+    onRemove: (ms: number) => any,
+    // How a value reads (default controllerValueText), e.g. the glide time in ms
+    valueText?: (value: number) => string,
 }) {
     const theme = useThemeKey();
-    const {timeline, channel, view} = props;
-    const pans = timeline.pans?.[channel] ?? [{ms: 0, pan: props.filePan}];
-    // The stroke being drawn: ms -> pan
+    const {timeline, view, cc, values} = props;
+    const valueText = props.valueText ?? ((value: number) => controllerValueText(cc, value));
+    // The stroke being drawn: ms -> value; drawn with the right button (carry the last value forward)
     const stroke = useRef<Map<number, number>>(undefined);
-    const last = useRef<{ms: number, pan: number}>(undefined);
+    const carry = useRef(false);
+    // Where the button went down (x px): a click moves less than CLICK_PX
+    const downX = useRef(0);
+    const last = useRef<{ms: number, value: number}>(undefined);
+    // The change of the line under the mouse (index in values; not the first value, the one from the start)
+    const [hovered, setHovered] = useState<number>();
     const [version, redraw] = useState(0);
     const ref = useCanvas((ctx, width, height) => {
         const element = ref.current;
         const text = resolveColor(element, 'var(--tt-muted)');
         const line = resolveColor(element, 'var(--tt-border)');
-        const yOf = (pan: number) => PAN_DRAW_PAD + pan / 127 * (height - 2 * PAN_DRAW_PAD);
+        const accent = resolveColor(element, 'var(--tt-accent)');
+        const strong = resolveColor(element, 'var(--tt-text)');
+        const yOf = (value: number) => drawY(value, height, cc);
         const xOf = (ms: number) => (ms - view.startMs) / view.lengthMs * width;
         drawBarLines(ctx, timeline, view, width, height, line);
-        // Guides: left, centre, right
         ctx.fillStyle = line;
-        for (const pan of [0, 32, 64, 96, 127]) {
-            ctx.fillRect(0, Math.round(yOf(pan)), width, pan === 64 ? 2 : 1);
+        for (const value of isSwitchController(cc) ? [0, 127] : [0, 32, 64, 96, 127]) {
+            ctx.fillRect(0, Math.round(yOf(value)), width, cc === PAN_CC && value === 64 ? 2 : 1);
         }
         ctx.fillStyle = text;
         ctx.font = '10px sans-serif';
         ctx.textBaseline = 'middle';
-        ctx.fillText('L', 4, yOf(0) + 6);
-        ctx.fillText('C', 4, yOf(64) - 7);
-        ctx.fillText('R', 4, yOf(127) - 6);
-        // The pan as a step curve, coloured by side
-        const curve = (list: Array<{ms: number, pan: number}>, alpha: number) => {
+        if (cc === PAN_CC) {
+            ctx.fillText('L', 4, yOf(0) + 6);
+            ctx.fillText('C', 4, yOf(64) - 7);
+            ctx.fillText('R', 4, yOf(127) - 6);
+        } else if (isSwitchController(cc)) {
+            ctx.fillText('On', 4, yOf(127) + 7);
+            ctx.fillText('Off', 4, yOf(0) - 7);
+        } else {
+            ctx.fillText(cc === VOLUME_CC ? '100 %' : '127', 4, yOf(127) + 7);
+            ctx.fillText(cc === VOLUME_CC ? '50 %' : '64', 4, yOf(64) - 7);
+            ctx.fillText(cc === VOLUME_CC ? '0 %' : '0', 4, yOf(0) - 7);
+        }
+        // The values as a step curve (pan coloured by side)
+        const curve = (list: Array<{ms: number, value: number}>, alpha: number) => {
             ctx.globalAlpha = alpha;
             list.forEach((p, i) => {
                 const until = i + 1 < list.length ? list[i + 1].ms : view.startMs + view.lengthMs;
@@ -459,28 +495,70 @@ export function PanDrawLane(props: {
                 if (x1 < 0 || x0 > width) {
                     return;
                 }
-                ctx.fillStyle = panColor(p.pan);
-                ctx.fillRect(x0, yOf(p.pan) - 2, Math.max(1, x1 - x0), 4);
+                ctx.fillStyle = cc === PAN_CC ? panColor(p.value) : accent;
+                ctx.fillRect(x0, yOf(p.value) - 2, Math.max(1, x1 - x0), 4);
+                // A thin line at a jump, so the steps read as one line (pan: the colours already do)
+                if (cc !== PAN_CC && i > 0 && xOf(p.ms) >= 0) {
+                    const from = yOf(list[i - 1].value);
+                    const to = yOf(p.value);
+                    ctx.fillRect(Math.round(x0), Math.min(from, to), 1, Math.abs(to - from));
+                }
             });
             ctx.globalAlpha = 1;
         };
         const drawn = stroke.current;
+        ctx.textAlign = 'right';
         if (drawn && drawn.size > 0) {
             const keys = [...drawn.keys()].sort((a, b) => a - b);
             const from = keys[0];
             const to = keys[keys.length - 1];
-            curve(pans.filter((p) => p.ms < from || p.ms > to), 0.35);
-            curve(keys.map((ms) => ({ms, pan: drawn.get(ms)})), 1);
+            curve(values.filter((p) => p.ms < from || p.ms > to), 0.35);
+            curve(keys.map((ms) => ({ms, value: drawn.get(ms)})), 1);
+            // The value under the mouse
+            const point = last.current;
+            if (point) {
+                ctx.fillStyle = strong;
+                ctx.fillText((carry.current ? 'Keeps ' : '') + valueText(point.value), width - 6,
+                    DRAW_PAD + 4);
+            }
         } else {
-            curve(pans, 1);
+            if (values.length > 0) {
+                curve(values, 1);
+            } else {
+                ctx.fillText('Not set in the file: draw to set it', width - 6, height / 2);
+            }
+            const point = hovered !== undefined ? values[hovered] : undefined;
+            if (point) {
+                ctx.strokeStyle = strong;
+                ctx.lineWidth = 2;
+                ctx.strokeRect(Math.round(xOf(point.ms)) - 4, yOf(point.value) - 4, 8, 8);
+                ctx.fillStyle = strong;
+                ctx.fillText(`${formatTime(point.ms)}: ${valueText(point.value)}`, width - 6,
+                    DRAW_PAD + 4);
+            }
         }
-    }, [timeline, channel, view.startMs, view.lengthMs, theme, props.filePan, version]);
+        ctx.textAlign = 'left';
+    }, [timeline, cc, values, view.startMs, view.lengthMs, theme, version, hovered]);
     const at = (ev: React.PointerEvent<HTMLCanvasElement>) => {
         const rect = ev.currentTarget.getBoundingClientRect();
         const ms = view.startMs + (ev.clientX - rect.left) / rect.width * view.lengthMs;
-        return {ms: Math.max(0, Math.round(ms)), pan: panFromY(ev.clientY - rect.top, rect.height)};
+        return {ms: Math.max(0, Math.round(ms)), value: valueFromY(ev.clientY - rect.top, rect.height, cc)};
     };
-    const paint = (point: {ms: number, pan: number}) => {
+    // The change near the mouse (not the start value)
+    const pick = (ev: React.PointerEvent<HTMLCanvasElement>) => {
+        const rect = ev.currentTarget.getBoundingClientRect();
+        const pxPerMs = rect.width / view.lengthMs;
+        const ms = view.startMs + (ev.clientX - rect.left) / pxPerMs;
+        let best: number | undefined;
+        values.forEach((v, i) => {
+            if (i > 0 && Math.abs(v.ms - ms) * pxPerMs <= POINT_PICK_PX &&
+                (best === undefined || Math.abs(v.ms - ms) < Math.abs(values[best].ms - ms))) {
+                best = i;
+            }
+        });
+        return best;
+    };
+    const paint = (point: {ms: number, value: number}) => {
         const drawn = stroke.current;
         const previous = last.current ?? point;
         // Fill the time between two mouse events, so a fast drag leaves no gaps
@@ -491,50 +569,87 @@ export function PanDrawLane(props: {
                 drawn.delete(ms);
             }
         }
-        for (let ms = from; ms <= to; ms += PAN_DRAW_STEP_MS) {
+        for (let ms = from; ms <= to; ms += DRAW_STEP_MS) {
             const t = previous.ms === point.ms ? 1 : (ms - previous.ms) / (point.ms - previous.ms);
-            drawn.set(ms, snapPan(previous.pan + (point.pan - previous.pan) * t));
+            drawn.set(ms, snapValue(previous.value + (point.value - previous.value) * t, cc));
         }
-        drawn.set(point.ms, point.pan);
+        drawn.set(point.ms, point.value);
         last.current = point;
         redraw((n) => n + 1);
     };
     return <canvas
         ref={ref}
+        tabIndex={0}
         className={'tt-lane tt-lane-draw' + (props.enabled ? '' : ' tt-lane-draw-off')}
-        style={{height: PAN_DRAW_H}}
+        style={{height: DRAW_H}}
+        aria-label={'Draw the values; right-drag keeps the last value afterwards'}
+        onContextMenu={(ev) => {
+            // The right button draws here (no track menu)
+            ev.preventDefault();
+            ev.stopPropagation();
+        }}
+        onPointerEnter={(ev) => ev.currentTarget.focus({preventScroll: true})}
         onPointerDown={(ev) => {
-            if (!props.enabled || ev.button !== 0) {
+            if (!props.enabled || (ev.button !== 0 && ev.button !== 2)) {
                 return;
             }
             ev.stopPropagation();
             ev.currentTarget.setPointerCapture(ev.pointerId);
             stroke.current = new Map();
+            carry.current = ev.button === 2;
+            downX.current = ev.clientX;
             last.current = undefined;
+            setHovered(undefined);
             paint(at(ev));
         }}
         onPointerMove={(ev) => {
             if (stroke.current) {
                 paint(at(ev));
+            } else if (props.enabled) {
+                setHovered(pick(ev));
             }
         }}
-        onPointerUp={() => {
+        onPointerLeave={() => !stroke.current && setHovered(undefined)}
+        onKeyDown={(ev) => {
+            if ((ev.key === 'Delete' || ev.key === 'Backspace') && props.enabled && hovered !== undefined) {
+                ev.preventDefault();
+                props.onRemove(values[hovered].ms);
+                setHovered(undefined);
+            }
+        }}
+        onPointerUp={(ev) => {
             const drawn = stroke.current;
             stroke.current = undefined;
             last.current = undefined;
             if (!drawn || drawn.size === 0) {
                 return;
             }
+            // A right-click on a change removes it
+            const click = Math.abs(ev.clientX - downX.current) < CLICK_PX;
+            const picked = carry.current && click ? pick(ev) : undefined;
+            if (picked !== undefined) {
+                props.onRemove(values[picked].ms);
+                redraw((n) => n + 1);
+                return;
+            }
             const keys = [...drawn.keys()].sort((a, b) => a - b);
+            if (click) {
+                // A click: its value from there to the next change (a step)
+                const ms = keys[0];
+                props.onDrawn(ms, values.find((v) => v.ms > ms)?.ms, [{ms, value: drawn.get(keys[keys.length - 1])}],
+                    carry.current);
+                redraw((n) => n + 1);
+                return;
+            }
             // Only where the value changes
-            const points: Array<{ms: number, pan: number}> = [];
+            const points: Array<{ms: number, value: number}> = [];
             for (const ms of keys) {
-                const pan = drawn.get(ms);
-                if (points.length === 0 || points[points.length - 1].pan !== pan) {
-                    points.push({ms, pan});
+                const value = drawn.get(ms);
+                if (points.length === 0 || points[points.length - 1].value !== value) {
+                    points.push({ms, value});
                 }
             }
-            props.onDrawn(keys[0], keys[keys.length - 1] + PAN_DRAW_STEP_MS, points);
+            props.onDrawn(keys[0], keys[keys.length - 1] + DRAW_STEP_MS, points, carry.current);
             redraw((n) => n + 1);
         }}
     />;

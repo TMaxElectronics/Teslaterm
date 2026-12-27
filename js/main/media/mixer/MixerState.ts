@@ -307,6 +307,16 @@ export class MixerState {
         await Promise.all(sends);
     }
 
+    /** A track's Volume knob (percent) */
+    public getTrackVolume(channel: ChannelID): number {
+        return this.volumes.getVolumeSetting({channel}).volumePercent;
+    }
+
+    /** Sets a track's Volume knob (percent), as turning it does (saved with the song) */
+    public setTrackVolume(channel: ChannelID, percent: number) {
+        this.updateVolume({channel}, {volumePercent: percent}, true);
+    }
+
     public getVolumeMultiplier(coil: CoilID, channel: ChannelID) {
         return this.volumes.getCoilVoiceMultiplier(coil, channel) * this.fileVolumeFactor(channel);
     }

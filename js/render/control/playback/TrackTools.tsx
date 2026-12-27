@@ -5,6 +5,7 @@ import {drumPresetIndex} from "../../../common/DrumPreset";
 import {MidiEditRequest, MidiEditState} from "../../../common/MidiEditTypes";
 import {glideChangeAt, programChangeAt} from "../../../common/SongTimeline";
 import {formatGlide, GLIDE_CC_MAX, glideMaxOrDefault} from "../../../common/Glide";
+import {controllerLabel, GLIDE_CC, PAN_CC, VOLUME_CC} from "../../../common/ControllerNames";
 import {CoilInfo} from "../CoilModel";
 import {processIPC} from "../../ipc/IPCProvider";
 import {Hint, Icon} from "../../TTWidgets";
@@ -170,8 +171,10 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
     startGlide: number,
     // The coils the track plays on (their max glide times); the first one's times are shown
     glideCoils: CoilInfo[],
-    // Opens drawing the pan on the track's lane
-    onDrawPan?: () => any,
+    // Opens drawing a controller (pan, volume, glide time, any CC) on the track's lane
+    onDraw?: (cc: number) => any,
+    // The controller the bars under the notes show (header dropdown): its own group if not pan, volume or glide
+    laneCc?: number,
     // "Normalize active tracks" (MusicPanel.tsx planNormalize): the hint says what it does or why it can't
     normalize?: {enabled: boolean, hint: string, run: () => any}}) {
     const {model, at} = props;
@@ -221,18 +224,28 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
     const picked = at.atMs !== undefined && props.pxPerMs ? programs.find((pc) =>
         Math.abs(pc.ms - at.atMs) * props.pxPerMs <= PROGRAM_PICK_PX) : undefined;
     const active = picked ?? programChangeAt(model.timeline, at.channel, position);
-    // The same for the glide time changes (G… marks)
-    const glides = model.timeline?.glides?.[at.channel] || [];
-    const allGlides = Object.values(model.timeline?.glides || {}).reduce((n, list) => n + list.length, 0);
-    const pickedGlide = at.atMs !== undefined && props.pxPerMs ? glides.find((g) =>
-        Math.abs(g.ms - at.atMs) * props.pxPerMs <= PROGRAM_PICK_PX) : undefined;
-    const activeGlide = pickedGlide ?? glideChangeAt(model.timeline, at.channel, position);
-    const glideNow = glideChangeAt(model.timeline, at.channel, position)?.value ?? props.startGlide;
-    const {maxMs: glideMaxMs} = trackGlideMax(props.glideCoils);
+    // Changes of the glide time during the song (the glide bar)
+    const glideChanges = model.timeline?.glides?.[at.channel]?.length ?? 0;
     const sustainOff = state.sustainOff.includes(at.channel);
     const panArmed = state.panRecord.includes(at.channel);
     // The file changes the track's pan during the song (as counted for the bar under its notes)
     const panChanges = Math.max(0, (model.timeline?.pans?.[at.channel]?.length ?? 1) - 1);
+    const volumeChanges = Math.max(0, (model.timeline?.volumes?.[at.channel]?.length ?? 1) - 1);
+    // Volumes of a channel that several file tracks share are ignored: not drawn either
+    const volumeHint = sharedBy > 1 ? 'Tracks that share a channel have one volume: move them to free channels first.' :
+        undefined;
+    const custom = props.laneCc !== undefined && ![PAN_CC, VOLUME_CC, GLIDE_CC].includes(props.laneCc) ?
+        props.laneCc : undefined;
+    const customChanges = custom === undefined ? 0 :
+        Math.max(0, (model.timeline?.ccs?.[custom]?.[at.channel]?.length ?? 1) - 1);
+    const drawItem = (cc: number, label: string, enabled = true, hint?: string) => props.onDraw &&
+        <Hint hint={!stopped ? 'Stop the song first' : hint ?? 'Turns the track\'s lane into a curve you can draw on.'}
+            placement={'right'}>
+            <button type={'button'} className={'dropdown-item'} disabled={!stopped || !enabled} onClick={() => {
+                props.onDraw(cc);
+                props.close();
+            }}>{label}</button>
+        </Hint>;
     const run = (request: MidiEditRequest) => {
         sendMidiEdit(request);
         props.close();
@@ -280,33 +293,37 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
             off: !sustainOff}, true, 'Notes of this track end at their note-off, without the sustain pedal.')}
         <div className={'dropdown-divider'}/>
         <GlideFader model={model} channel={at.channel} startGlide={props.startGlide} coils={props.glideCoils}/>
-        {header('Glide time changes')}
-        {item(`Add a glide time change at ${formatTime(position)}`, {channel: at.channel, kind: 'glideAt',
-            ms: position, value: glideNow}, stopped && afterStart,
-            !stopped ? 'Stop the song first' : !afterStart ? 'Go past the track\'s first note first' :
-                'Adds a glide time change here; set its time with the fader above')}
-        {item(activeGlide ? `Remove the glide time change at ${formatTime(activeGlide.ms)} ` +
-                `(${formatGlide(activeGlide.value, glideMaxMs)})` : 'Remove the glide time change here',
-            {channel: at.channel, kind: 'removeGlide', ms: activeGlide?.ms}, stopped && !!activeGlide,
-            editHint ?? (activeGlide ? 'From there on the glide time before it applies' :
-                'No glide time change at or before the play position'))}
-        {item(`Remove all glide time changes (${glides.length})`, {channel: at.channel, kind: 'removeGlide'},
-            stopped && glides.length > 0, editHint ?? 'The glide time fader applies to the whole song then')}
+        {drawItem(GLIDE_CC, 'Draw the glide time on the lane')}
+        {item(`Keep glide time constant${glideChanges > 0 ? ` (${glideChanges} changes)` : ''}`,
+            {cc: GLIDE_CC, channel: at.channel, kind: 'ccConstant'}, stopped && glideChanges > 0,
+            editHint ?? (glideChanges > 0 ? 'Removes the changes; the glide time fader applies to the whole song.' :
+                'The glide time of this track doesn\'t change during the song.'))}
         <div className={'dropdown-divider'}/>
         {header('Pan')}
         {item((panArmed ? '✓ ' : '') + 'Record pan while playing', {channel: at.channel, kind: 'panRecord',
             on: !panArmed}, true, 'Records turning this track\'s Pan knob into the file while the song plays.')}
-        {props.onDrawPan && <Hint hint={stopped ? 'Turns the track\'s lane into a pan curve you can draw on.' :
-            'Stop the song first'}>
-            <button type={'button'} className={'dropdown-item'} disabled={!stopped} onClick={() => {
-                props.onDrawPan();
-                props.close();
-            }}>Draw the pan on the lane</button>
-        </Hint>}
+        {drawItem(PAN_CC, 'Draw the pan on the lane')}
         {item(`Keep pan constant${panChanges > 0 ? ` (${panChanges} pan changes)` : ''}`,
-            {channel: at.channel, kind: 'panConstant'}, stopped && panChanges > 0,
+            {cc: PAN_CC, channel: at.channel, kind: 'ccConstant'}, stopped && panChanges > 0,
             editHint ?? (panChanges > 0 ? 'Removes the pan changes; the track stays where the Pan knob is.' :
                 'This track has no pan changes.'))}
+        <div className={'dropdown-divider'}/>
+        {header('Volume')}
+        {drawItem(VOLUME_CC, 'Draw the volume on the lane', !volumeHint, volumeHint ??
+            'Draws the volume over the song on top of the Volume knob (100 % = as the knob says).')}
+        {item(`Keep volume constant${volumeChanges > 0 ? ` (${volumeChanges} changes)` : ''}`,
+            {cc: VOLUME_CC, channel: at.channel, kind: 'ccConstant'}, stopped && volumeChanges > 0 && !volumeHint,
+            editHint ?? volumeHint ?? (volumeChanges > 0 ? 'Sets every volume change to 100 %; only the Volume knob acts.' :
+                'The volume of this track doesn\'t change during the song.'))}
+        {custom !== undefined && <>
+            <div className={'dropdown-divider'}/>
+            {header(controllerLabel(custom))}
+            {drawItem(custom, `Draw ${controllerLabel(custom)} on the lane`)}
+            {item(`Keep ${controllerLabel(custom)} constant${customChanges > 0 ? ` (${customChanges} changes)` : ''}`,
+                {cc: custom, channel: at.channel, kind: 'ccConstant'}, stopped && customChanges > 0,
+                editHint ?? (customChanges > 0 ? 'Keeps the value at the play position for the whole song.' :
+                    'This track doesn\'t change it during the song.'))}
+        </>}
         <div className={'dropdown-divider'}/>
         {header('Program changes')}
         {item(`Add a program change at ${formatTime(position)}`, {channel: at.channel, kind: 'programAt', ms: position,
@@ -329,8 +346,6 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
         {header('Whole file')}
         {item(`Remove all program changes in this file (${allPrograms})`, {kind: 'removeAllPrograms'},
             stopped && allPrograms > 0, editHint ?? 'Removes the program changes during the song in every track.')}
-        {item(`Remove all glide time changes in this file (${allGlides})`, {kind: 'removeAllGlides'},
-            stopped && allGlides > 0, editHint ?? 'Removes the glide time changes during the song in every track.')}
         {props.normalize && <>
             {header('Mixer')}
             <Hint hint={props.normalize.hint} placement={'right'}>

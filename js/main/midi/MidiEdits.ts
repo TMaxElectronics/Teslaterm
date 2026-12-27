@@ -15,7 +15,8 @@ import {getMixer} from "../connection/connection";
 import {buildControllerMessage} from "./MidiMessages";
 import {activeMidiPlayer, playMidiEvent, playMidiMessage, sendGlide} from "./MidiComms";
 import {SendThrottle} from "../SendThrottle";
-import {firstNoteTicks, isTrackStart} from "./SongStart";
+import {channelVolumes, firstNoteTicks, isTrackStart} from "./SongStart";
+import {GLIDE_CC, PAN_CC, VOLUME_CC} from "../../common/ControllerNames";
 import {
     canRedoMidiEdit,
     canUndoMidiEdit,
@@ -38,10 +39,13 @@ import {
     limitVoices,
     removeChanges,
     removeProgramChanges,
+    controllerValueAt,
+    replaceCcRange,
     replacePanRange,
     setGlideAt,
     setAllPrograms,
-    setConstantPan,
+    setConstantCc,
+    setStartCc,
     setProgramChangeAt,
     simplifyChords,
     transposeChannel,
@@ -289,6 +293,133 @@ function takeOverChannelSettings(channel: number, moves: Array<{to: number}>) {
     }
 }
 
+/**
+ * Settings outside the file that an edit changed with it (a track's Volume knob, its glide fader): by the file version
+ * the edit made, so undo sets them back and redo again
+ */
+const editEffects = new WeakMap<object, {undo: () => any, redo: () => any}>();
+
+/**
+ * Values drawn on a track's lane (pan, volume, glide time, any CC): they replace the file's from fromMs to toMs; after
+ * toMs the value the line had there before returns, unless `carry` (the last drawn value holds until the next change
+ * the file already has). No points: removes the file's value(s) at fromMs (a point removed on the lane).
+ * - Pan: the file's pans play from then on, not a fixed pan of the knob.
+ * - Volume: a modifier on top of the Volume knob (MixerState.fileVolumeFactor). On a track that doesn't fade yet the
+ *   line is at 100 % everywhere: the file's volumes of the channel become one full volume (CC 7 = 127) at the start
+ *   before the drawn values are written, and the knob's value is saved with the song (it no longer comes from the
+ *   file's start volume when the song is loaded again). So nothing changes outside the drawn sections.
+ * - Glide time: values before the track's first note set the glide fader (the start value, like the program); the
+ *   file gets changes after it only. Undo sets the fader back.
+ * - Volume of a channel that several file tracks share: refused (their volumes are ignored).
+ */
+function drawController(request: {channel: number, cc: number, fromMs: number, toMs?: number, carry?: boolean,
+    points: Array<{ms: number, value: number}>}) {
+    const {channel, cc} = request;
+    if (!currentMidiFile) {
+        return;
+    }
+    const mixer = getMixer();
+    let fromTick = msToTick(request.fromMs);
+    const toTick = request.toMs === undefined ? Number.POSITIVE_INFINITY : msToTick(request.toMs);
+    let points = request.points.map((p) => ({tick: msToTick(p.ms), value: p.value}));
+    // The value after the drawn range (undefined: the file's, see replaceCcRange)
+    let restore: ((fileValue: number | undefined) => number | undefined) | undefined;
+    let effect: {undo: () => any, redo: () => any} | undefined;
+    let toFullVolume = false;
+    if (cc === VOLUME_CC) {
+        const volumes = channelVolumes(currentMidiFile).get(channel);
+        if (volumes?.shared) {
+            toast('Several tracks of the file share this channel; move them to free channels first',
+                ToastSeverity.warning);
+            return;
+        }
+        if (!(volumes?.changes.length > 0) && points.length > 0) {
+            toFullVolume = true;
+            restore = () => 127;
+        }
+    } else if (cc === GLIDE_CC) {
+        const first = firstNoteTicks(currentMidiFile).get(channel);
+        const start = first === undefined ? [] : points.filter((p) => p.tick <= first);
+        const startGlide = mixer?.getStartGlide(channel) ?? 0;
+        // After the range: the file's change in effect there, else the start value (the glide fader)
+        restore = () => laterChanges(currentMidiFile, channel, 'glide').filter((c) => c.tick <= toTick).pop()?.value ??
+            startGlide;
+        if (mixer && start.length > 0) {
+            const after = start[start.length - 1].value;
+            effect = {
+                redo: () => mixer.setGlideForChannel(channel, after),
+                undo: () => mixer.setGlideForChannel(channel, startGlide),
+            };
+            points = points.filter((p) => p.tick > first);
+            fromTick = Math.max(fromTick, first + 1);
+        }
+    }
+    if (request.carry) {
+        restore = () => undefined;
+    }
+    const done = editData((data) => {
+        if (toFullVolume) {
+            setConstantCc(data, channel, VOLUME_CC, 127);
+        }
+        if (toTick >= fromTick) {
+            replaceCcRange(data, channel, cc, fromTick, toTick, points, restore);
+        }
+        return undefined;
+    });
+    if (!done) {
+        return;
+    }
+    if (toFullVolume && mixer) {
+        // The knob keeps its value, now saved with the song
+        mixer.setTrackVolume(channel, mixer.getTrackVolume(channel));
+    }
+    if (effect) {
+        effect.redo();
+        editEffects.set(currentMidiFile, effect);
+    }
+    if (cc === PAN_CC) {
+        // The file's pans play now, not a fixed pan of the knob
+        mixer?.clearPanOverride(channel, filePanAt(channel, media_state.positionMs ?? 0));
+    }
+}
+
+/**
+ * "Keep ... constant": all of the track's values of the controller go, one for the whole song.
+ * - Pan: the pan knob's position (the track's fixed pan if it has one, else the file's first pan).
+ * - Volume: full volume (CC 7 = 127), so only the Volume knob acts; the knob keeps its value.
+ * - Glide time: the changes after the start go; the glide fader applies to the whole song.
+ * - Any other CC: the value at the play position.
+ */
+function keepControllerConstant(channel: number, cc: number) {
+    if (!currentMidiFile) {
+        return;
+    }
+    const mixer = getMixer();
+    if (cc === GLIDE_CC) {
+        editData((data) => {
+            removeChanges(data, channel, 'glide');
+            return undefined;
+        });
+        return;
+    }
+    if (cc === VOLUME_CC && channelVolumes(currentMidiFile).get(channel)?.shared) {
+        toast('Several tracks of the file share this channel; move them to free channels first', ToastSeverity.warning);
+        return;
+    }
+    const value = cc === PAN_CC ? mixer?.getPan(channel) ?? 64 : cc === VOLUME_CC ? 127 :
+        controllerValueAt(currentMidiFile, channel, cc, msToTick(media_state.positionMs ?? 0)) ?? 0;
+    const name = cc === PAN_CC ? 'pan' : cc === VOLUME_CC ? 'volume' : `CC ${cc}`;
+    const done = editData((data) => {
+        const removed = setConstantCc(data, channel, cc, value);
+        return `Channel ${channel + 1}: ${removed} ${name} value${removed === 1 ? '' : 's'} replaced by one ` +
+            `(${cc === PAN_CC ? panText(value) : value}; undo with Ctrl+Z)`;
+    });
+    if (done && cc === PAN_CC) {
+        // The file's (now constant) pan plays, not a fixed pan of the knob
+        mixer?.clearPanOverride(channel, value);
+    }
+}
+
 /** Pan as the knob shows it: C, L1..L64, R1..R63 */
 function panText(pan: number) {
     return pan === 64 ? 'C' : pan < 64 ? `L${64 - pan}` : `R${pan - 64}`;
@@ -393,18 +524,8 @@ async function handle(request: MidiEditRequest) {
                 return undefined;
             });
             break;
-        case 'glideAt':
-            if (beforeFirstNote(request.channel, request.ms)) {
-                break;
-            }
-            editData((data) => {
-                setGlideAt(data, request.channel, addTick(request.ms), request.value);
-                return undefined;
-            });
-            break;
-        case 'removeProgram':
-        case 'removeGlide': {
-            const kind = request.kind === 'removeProgram' ? 'program' : 'glide';
+        case 'removeProgram': {
+            const kind = 'program';
             editData((data) => {
                 if (request.ms === undefined) {
                     removeChanges(data, request.channel, kind);
@@ -471,16 +592,6 @@ async function handle(request: MidiEditRequest) {
                     'No program changes after the start';
             });
             break;
-        case 'removeAllGlides':
-            editData((data) => {
-                let removed = 0;
-                for (let channel = 0; channel < 16; ++channel) {
-                    removed += removeChanges(data, channel, 'glide');
-                }
-                return removed > 0 ? `${removed} glide time change${removed === 1 ? '' : 's'} removed` :
-                    'No glide time changes after the start';
-            });
-            break;
         case 'resetPresets': {
             // Every track's preset and every program change of the file (also later ones, which the track presets
             // don't replace): the first preset, channel 10 a drum preset if there is one. Also while playing: only
@@ -516,35 +627,12 @@ async function handle(request: MidiEditRequest) {
                 await playMidiMessage(buildControllerMessage(SUSTAIN_CC, 0, request.channel));
             }
             break;
-        case 'panRange': {
-            const {channel} = request;
-            let written = 0;
-            editData((data) => {
-                written = replacePanRange(data, channel, msToTick(request.fromMs), msToTick(request.toMs),
-                    request.points.map((p) => ({pan: p.pan, tick: msToTick(p.ms)})));
-                return undefined;
-            });
-            if (written > 0) {
-                // The file's pans play now, not a fixed pan of the knob
-                getMixer()?.clearPanOverride(channel, filePanAt(channel, media_state.positionMs ?? 0));
-            }
+        case 'ccRange':
+            drawController(request);
             break;
-        }
-        case 'panConstant': {
-            // The knob's position: the track's fixed pan if it has one, else the file's first pan
-            const {channel} = request;
-            const pan = getMixer()?.getPan(channel) ?? 64;
-            const done = editData((data) => {
-                const removed = setConstantPan(data, channel, pan);
-                return `Channel ${channel + 1}: ${removed} pan value${removed === 1 ? '' : 's'} replaced by one ` +
-                    `(${panText(pan)}; undo with Ctrl+Z)`;
-            });
-            if (done) {
-                // The file's (now constant) pan plays, not a fixed pan of the knob
-                getMixer()?.clearPanOverride(channel, pan);
-            }
+        case 'ccConstant':
+            keepControllerConstant(request.channel, request.cc);
             break;
-        }
         case 'panRecord':
             setPanRecordArmed(request.channel, request.on);
             break;
@@ -552,10 +640,14 @@ async function handle(request: MidiEditRequest) {
             lastMerge = undefined;
             if (media_state.state !== PlayerActivity.idle) {
                 toast('Stop the song first to undo track edits', ToastSeverity.warning);
-            } else if (!undoMidiEdit()) {
-                toast('Nothing to undo');
             } else {
-                refreshFilePans();
+                const effect = editEffects.get(currentMidiFile);
+                if (!undoMidiEdit()) {
+                    toast('Nothing to undo');
+                } else {
+                    effect?.undo();
+                    refreshFilePans();
+                }
             }
             break;
         case 'redo':
@@ -565,6 +657,7 @@ async function handle(request: MidiEditRequest) {
             } else if (!redoMidiEdit()) {
                 toast('Nothing to redo');
             } else {
+                editEffects.get(currentMidiFile)?.redo();
                 refreshFilePans();
             }
             break;

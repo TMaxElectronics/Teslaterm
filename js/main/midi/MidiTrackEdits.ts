@@ -291,42 +291,92 @@ export function setGlideAt(data: MidiData, channel: number, tick: number, value:
     }, {channel, controllerType: GLIDE_CC_KEY, deltaTime: 0, type: 'controller', value: cc});
 }
 
-/**
- * Replaces the pan (CC 10) of a channel from fromTick to toTick by `points` (ticks inside that range). After toTick the
- * pan that was there before continues (punch-in): it is set again at toTick. Returns the number of pan values written.
- */
+/** Pan (CC 10), see replaceCcRange */
 export function replacePanRange(data: MidiData, channel: number, fromTick: number, toTick: number,
                                 points: Array<{tick: number, pan: number}>): number {
-    const isPan = (e: MidiEvent) => e.type === 'controller' && e.channel === channel && e.controllerType === 10;
+    return replaceCcRange(data, channel, 10, fromTick, toTick, points.map((p) => ({tick: p.tick, value: p.pan})));
+}
+
+/**
+ * Replaces a controller (CC) of a channel from fromTick up to (not incl.) toTick by `points` (ticks inside that range).
+ * After toTick the value that was there before continues (punch-in): it is set again at toTick, unless the file has a
+ * value at that tick (it stays) or toTick is infinite (up to the end of the song). fromTick = toTick: removes the
+ * values at that tick. `restore` picks that value from the file's value there (undefined: the file sets none); by
+ * default the file's, else MIDI's default for pan (centre) and volume (full), else none (the drawn value continues).
+ * Returns the number of values written.
+ */
+export function replaceCcRange(data: MidiData, channel: number, cc: number, fromTick: number, toTick: number,
+                               points: Array<{tick: number, value: number}>,
+                               restore = (fileValue: number | undefined) =>
+                                   fileValue ?? (cc === 10 ? 64 : cc === 7 ? 127 : undefined)): number {
+    const isCc = (e: MidiEvent) => e.type === 'controller' && e.channel === channel && e.controllerType === cc;
     const tracks = data.tracks.map(toAbsolute);
-    // The pan in effect at the end of the range before the edit (undefined: the file never sets one there)
-    let panAtEnd: number | undefined;
-    let panAtEndTick = -1;
-    for (const track of tracks) {
-        for (const p of track) {
-            if (isPan(p.event) && p.tick <= toTick && p.tick >= panAtEndTick && p.event.type === 'controller') {
-                panAtEnd = p.event.value;
-                panAtEndTick = p.tick;
-            }
-        }
-    }
-    const kept = tracks.map((track) => track.filter((p) => !(isPan(p.event) && p.tick >= fromTick && p.tick <= toTick)));
+    // The value in effect at the end of the range before the edit (undefined: the file never sets one there)
+    const valueAtEnd = ccValueAt(tracks, channel, cc, toTick);
+    const removed = (tick: number) => tick >= fromTick && (tick < toTick || tick === fromTick);
+    const kept = tracks.map((track) => track.filter((p) => !(isCc(p.event) && removed(p.tick))));
+    const valueAtTo = kept.some((track) => track.some((p) => isCc(p.event) && p.tick === toTick));
     // Into the track that has most of the channel's events
     const counts = kept.map((t) => t.filter((p) => 'channel' in p.event && p.event.channel === channel).length);
     const target = kept[Math.max(0, counts.indexOf(Math.max(...counts)))];
-    const add = (tick: number, pan: number) => target.push({
-        event: {channel, controllerType: 10, deltaTime: 0, type: 'controller', value: Math.max(0, Math.min(127, pan))},
+    const add = (tick: number, value: number) => target.push({
+        event: {channel, controllerType: cc, deltaTime: 0, type: 'controller', value: Math.max(0, Math.min(127, value))},
         tick,
     });
     const inside = points.filter((p) => p.tick >= fromTick && p.tick < toTick).sort((a, b) => a.tick - b.tick);
-    inside.forEach((p) => add(p.tick, p.pan));
-    const lastWritten = inside[inside.length - 1]?.pan;
-    const restore = panAtEnd ?? 64;
-    if (lastWritten !== undefined && lastWritten !== restore) {
-        add(toTick, restore);
+    // Not the drawn values that only repeat the value before the range
+    const before = ccValueAt(tracks, channel, cc, fromTick - 1) ?? (cc === 10 ? 64 : cc === 7 ? 127 : undefined);
+    while (inside.length > 0 && inside[0].value === before) {
+        inside.shift();
+    }
+    inside.forEach((p) => add(p.tick, p.value));
+    const current = inside.length > 0 ? inside[inside.length - 1].value : before;
+    const after = restore(valueAtEnd);
+    if (fromTick < toTick && after !== undefined && current !== after && Number.isFinite(toTick) && !valueAtTo) {
+        add(toTick, after);
     }
     rebuild(data, kept);
     return inside.length;
+}
+
+/** The value of a controller of a channel in effect at a tick (same tick: the later file track, as played) */
+function ccValueAt(tracks: Placed[][], channel: number, cc: number, tick: number): number | undefined {
+    let value: number | undefined;
+    let valueTick = -1;
+    for (const track of tracks) {
+        for (const p of track) {
+            if (p.event.type === 'controller' && p.event.channel === channel && p.event.controllerType === cc &&
+                p.tick <= tick && p.tick >= valueTick) {
+                value = p.event.value;
+                valueTick = p.tick;
+            }
+        }
+    }
+    return value;
+}
+
+/**
+ * A controller's value at a tick in the file: the one in effect there, else (before its first value) its first value;
+ * undefined if the channel never sets it
+ */
+export function controllerValueAt(data: MidiData, channel: number, cc: number, tick: number): number | undefined {
+    const tracks = data.tracks.map(toAbsolute);
+    return ccValueAt(tracks, channel, cc, tick) ?? firstCcValue(tracks, channel, cc);
+}
+
+function firstCcValue(tracks: Placed[][], channel: number, cc: number): number | undefined {
+    let value: number | undefined;
+    let valueTick = Number.POSITIVE_INFINITY;
+    for (const track of tracks) {
+        for (const p of track) {
+            if (p.event.type === 'controller' && p.event.channel === channel && p.event.controllerType === cc &&
+                p.tick < valueTick) {
+                value = p.event.value;
+                valueTick = p.tick;
+            }
+        }
+    }
+    return value;
 }
 
 /**
@@ -334,18 +384,41 @@ export function replacePanRange(data: MidiData, channel: number, fromTick: numbe
  * that has most of the channel's events). Returns the number of pans removed.
  */
 export function setConstantPan(data: MidiData, channel: number, pan: number): number {
-    const isPan = (e: MidiEvent) => e.type === 'controller' && e.channel === channel && e.controllerType === 10;
+    return setConstantCc(data, channel, 10, pan);
+}
+
+/** As setConstantPan for any controller: every value of the channel goes, one at the very start replaces them */
+export function setConstantCc(data: MidiData, channel: number, cc: number, value: number): number {
+    const isCc = (e: MidiEvent) => e.type === 'controller' && e.channel === channel && e.controllerType === cc;
     const tracks = data.tracks.map(toAbsolute);
-    const removed = tracks.reduce((sum, track) => sum + track.filter((p) => isPan(p.event)).length, 0);
-    const kept = tracks.map((track) => track.filter((p) => !isPan(p.event)));
+    const removed = tracks.reduce((sum, track) => sum + track.filter((p) => isCc(p.event)).length, 0);
+    const kept = tracks.map((track) => track.filter((p) => !isCc(p.event)));
     const counts = kept.map((t) => t.filter((p) => 'channel' in p.event && p.event.channel === channel).length);
     const target = kept[Math.max(0, counts.indexOf(Math.max(...counts)))];
     target.push({
-        event: {channel, controllerType: 10, deltaTime: 0, type: 'controller', value: Math.max(0, Math.min(127, pan))},
+        event: {channel, controllerType: cc, deltaTime: 0, type: 'controller', value: Math.max(0, Math.min(127, value))},
         tick: 0,
     });
     rebuild(data, kept);
     return removed;
+}
+
+/**
+ * The value of a controller at the start of a track (up to its first note, SongStart.ts): the ones there go, one at
+ * the very start replaces them; later ones stay
+ */
+export function setStartCc(data: MidiData, channel: number, cc: number, value: number) {
+    const firstNotes = firstNoteTicks(data);
+    const isStart = (p: Placed) => p.event.type === 'controller' && p.event.channel === channel &&
+        p.event.controllerType === cc && isTrackStart(firstNotes, channel, p.tick);
+    const tracks = data.tracks.map(toAbsolute);
+    const kept = tracks.map((track) => track.filter((p) => !isStart(p)));
+    const counts = kept.map((t) => t.filter((p) => 'channel' in p.event && p.event.channel === channel).length);
+    kept[Math.max(0, counts.indexOf(Math.max(...counts)))].push({
+        event: {channel, controllerType: cc, deltaTime: 0, type: 'controller', value: Math.max(0, Math.min(127, value))},
+        tick: 0,
+    });
+    rebuild(data, kept);
 }
 
 /**

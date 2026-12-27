@@ -145,9 +145,10 @@ export class MidiPlayer {
             this.wallAtZero = Date.now() - position;
             this.pausedAt = undefined;
             this.active = true;
-            // Pausing silenced the notes that were on, and the panic reset the bends
-            for (const bend of this.bendsBefore(position)) {
-                this.playCallback(bend);
+            // Pausing silenced the notes that were on, and the panic reset the bends and the controllers (the UD3 sets all
+            // of them back, MidiProcessor_resetMidi): e.g. a CC a VMS preset maps would stay at 0 until its next change
+            for (const event of [...this.controllersBefore(position), ...this.bendsBefore(position)]) {
+                this.playCallback(event);
             }
             this.playHeldNotes(position);
             this.schedule();
@@ -192,20 +193,29 @@ export class MidiPlayer {
     /** Moves to the first event at or after the target and sends the channel state of everything before it */
     private seekInternal(target: number) {
         const programs = new Map<number, MidiEvent>();
-        const controllers = new Map<string, MidiEvent>();
         let index = 0;
         for (; index < this.events.length && this.events[index].ms < target; index++) {
             const event = this.events[index].event;
             if (event.type === 'programChange') {
                 programs.set(event.channel, event);
-            } else if (event.type === 'controller' && !NOT_CHASED_CCS.has(event.controllerType)) {
-                controllers.set(`${event.channel}:${event.controllerType}`, event);
             }
         }
         this.nextIndex = index;
-        for (const event of [...programs.values(), ...controllers.values(), ...this.bendsBefore(target)]) {
+        for (const event of [...programs.values(), ...this.controllersBefore(target), ...this.bendsBefore(target)]) {
             this.playCallback(event);
         }
+    }
+
+    /** The last value of every controller of every channel before a position (not the channel mode messages) */
+    private controllersBefore(position: number) {
+        const controllers = new Map<string, MidiEvent>();
+        for (let i = 0; i < this.events.length && this.events[i].ms < position; i++) {
+            const event = this.events[i].event;
+            if (event.type === 'controller' && !NOT_CHASED_CCS.has(event.controllerType)) {
+                controllers.set(`${event.channel}:${event.controllerType}`, event);
+            }
+        }
+        return [...controllers.values()];
     }
 
     /** The last pitch bend of every channel before a position */
