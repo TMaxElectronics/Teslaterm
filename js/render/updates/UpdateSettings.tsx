@@ -64,7 +64,7 @@ export function UpdateSettingsDialog(props: {show: boolean, onHide: () => any}) 
     }
     const nothingRemembered = state.skippedFirmware.length + state.skippedApp.length + state.dismissedUD3.length +
         state.noVersionShown.length + state.skippedFibernet.length + state.dismissedFibernet.length +
-        state.fibernetNoVersionShown.length === 0;
+        state.fibernetNoVersionShown.length + state.skippedSim.length === 0;
     // Coils whose UD3 isn't listed (yet) but whose Fibernet answers are listed by their Fibernet
     const fibernetOnly = state.fibernets.filter((f) => !state.coils.some((coil) => coil.coil === f.coil));
     return <Modal show={props.show} onHide={props.onHide} centered size={'lg'} scrollable>
@@ -163,6 +163,12 @@ export function UpdateSettingsDialog(props: {show: boolean, onHide: () => any}) 
                             text={`UD3 firmware ${version} is ignored on every UD3`}
                             hint={`Firmware ${version} shows up in update notices again`}
                             request={{kind: 'firmwareVersion', value: version}}
+                        />)}
+                        {state.skippedSim.map((version) => <Remembered
+                            key={'sim' + version}
+                            text={`Simulator: release ${version} is skipped`}
+                            hint={`Updating the simulator to release ${version} is offered again`}
+                            request={{kind: 'simVersion', value: version}}
                         />)}
                         {state.skippedApp.map((version) => <Remembered
                             key={'app' + version}

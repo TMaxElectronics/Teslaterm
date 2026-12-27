@@ -14,7 +14,9 @@ import {autoSimProgram, ensureAutoSimulator} from "./SimBuild";
 
 /*
  * UD3 simulators started for the connection "Simulated Coil" (with or without a simulated Fibernet): the UD3 firmware
- * built for the PC (UD3/simulator; Teslaterm builds it itself if the coil doesn't name a program, see SimBuild.ts). It is POSIX only, so on Windows it runs in WSL. Each coil gets its own simulator
+ * built for the PC (UD3/simulator; Teslaterm builds it itself if the coil doesn't name a program, see SimBuild.ts).
+ * It is POSIX only, so on Windows it runs in WSL (Teslaterm's own build is a Linux program in a Windows folder: it
+ * is copied into the simulator's working folder in WSL and started there). Each coil gets its own simulator
  * in a fresh working folder (its EEPROM files), on a UDP port the system picks (the simulator prints
  * "UD3SIM_PORT=<n>"); Teslaterm then connects to it like to a network UD3. A simulator keeps running while its coil
  * reconnects and is stopped when the coils are closed (back to the connect screen) or Teslaterm quits.
@@ -38,6 +40,12 @@ const WSL_WRAPPER = [
     'if [ "$kind" = win ]; then prog="$(wslpath -u "$prog")"; fi',
     'prog="${prog/#\\~/$HOME}"',
     'dir="$(mktemp -d /tmp/teslaterm-ud3sim.XXXXXX)" && cd "$dir" || exit 1',
+    // A program in a Windows folder runs from a copy: Windows files may not count as programs in WSL, and the
+    // file stays free to be replaced by a new build
+    'if [ "$kind" = win ] && [ -f "$prog" ]; then',
+    '  mkdir "$dir/.program" && cp "$prog" "$dir/.program/ud3sim" && chmod +x "$dir/.program/ud3sim" && ' +
+    'prog="$dir/.program/ud3sim"',
+    'fi',
     'if [ -n "$cfg" ]; then set -- "$@" --config "$(wslpath -u "$cfg")"; fi',
     'echo "UD3SIM_IP=$(hostname -I | awk \'{print $1}\')"',
     'echo "UD3SIM_PID=$$"',
@@ -57,6 +65,7 @@ class SimulatorProcess {
     private readonly wslDistro?: string;
     private readonly output: string[] = [];
     private linuxPID?: number;
+    private missing = false;
     private exited = false;
 
     constructor(key: string, command: string, args: string[], cwd: string | undefined, wslDistro?: string) {
@@ -86,6 +95,7 @@ class SimulatorProcess {
                     clearTimeout(timeout);
                     reject(new Error(`The simulator program ${value} was not found. Choose another one in the ` +
                         `coil's settings, or switch "Simulator" there to "Built by Teslaterm".`));
+                    this.missing = true;
                 } else if (name === 'UD3SIM_PORT' && address) {
                     clearTimeout(timeout);
                     resolve({address, port: Number.parseInt(value, 10)});
@@ -98,13 +108,18 @@ class SimulatorProcess {
                 this.exited = true;
                 reject(err.code === 'ENOENT' && wslDistro !== undefined ?
                     new Error('WSL was not found. On Windows the UD3 simulator runs in WSL (Windows Subsystem for ' +
-                        'Linux): install it and build the simulator there.') :
+                        'Linux): install it (open a terminal, enter "wsl --install", restart the PC), then ' +
+                        'connect again.') :
                     new Error(`Could not start the simulator: ${err.message}`));
             });
             this.child.on('exit', (code) => {
                 clearTimeout(timeout);
                 this.exited = true;
-                reject(new Error(`The simulator stopped (exit code ${code}).` + this.lastOutput()));
+                reject(wslDistro !== undefined && !this.linuxPID && !this.missing ?
+                    new Error('On Windows the simulator runs in WSL (Windows Subsystem for Linux), and WSL did ' +
+                        'not start a Linux system. Install one: open a terminal, enter "wsl --install", restart ' +
+                        'the PC when it is done, then connect again.' + this.lastOutput()) :
+                    new Error(`The simulator stopped (exit code ${code}).` + this.lastOutput()));
             });
         });
         // Nobody waits once it is running
@@ -158,7 +173,8 @@ function readLines(stream: NodeJS.ReadableStream, onLine: (line: string) => void
     stream.on('data', (chunk: string) => {
         // A lone \r ends a line too: the UD3 console's banner can end a line with \r only, and "UD3SIM_PORT=…"
         // printed right after it was then glued to that line and not found
-        const lines = (rest + chunk).split(/\r\n|\r|\n/);
+        // (wsl.exe's own messages are UTF-16: without the zero bytes they are readable)
+        const lines = (rest + chunk.replace(/\0/g, '')).split(/\r\n|\r|\n/);
         rest = lines.pop();
         // The console uses terminal colours
         lines.forEach((line) => onLine(line.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')));
@@ -210,7 +226,7 @@ function start(key: string, options: SimConnectionOptions, fibernet: boolean): S
             args.push('--config-readonly');
         }
     }
-    // Teslaterm's own build is in WSL's default distribution
+    // Teslaterm's own build runs in WSL's default distribution
     const location = options.ownProgram ?
         locateSimProgram(options.program, process.platform === 'win32', options.wslDistro) :
         locateSimProgram(autoSimProgram(), process.platform === 'win32');
@@ -246,8 +262,8 @@ export async function ensureSimulator(
             // (said again with every step: the first one can come before the coil's screen is there)
             const built = await ensureAutoSimulator((progress) => ipcs.coilMisc(coil).openToast(
                 'Simulated Coil',
-                'Building the UD3 simulator from the firmware source (only needed the first time; the coil ' +
-                `connects when it is done). ${progress}`,
+                'Getting the UD3 simulator ready (only needed the first time; the coil connects when it is ' +
+                `done). ${progress}`,
                 ToastSeverity.info, 'sim-build',
             ));
             if (built) {

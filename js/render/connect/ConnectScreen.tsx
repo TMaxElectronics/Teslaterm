@@ -30,7 +30,7 @@ import {DeviceSuggestions} from "./TargetForm";
 import {FirmwareUpdate, isFirmwareUpdateRunning, useFirmwareState} from "./FirmwareUpdate";
 import {PopOutWindow} from "../PopOutWindow";
 import {Toasts} from "../control/Toasts";
-import {AppUpdateNotice} from "../updates/UpdateNotices";
+import {AppUpdateNotice, SimUpdateNotice} from "../updates/UpdateNotices";
 import {UpdateSettingsDialog} from "../updates/UpdateSettings";
 
 // Opening the coils takes longer than this: the dialog offers to go back
@@ -414,6 +414,7 @@ export function ConnectScreen(props: ConnectScreenProps) {
         <UpdateSettingsDialog show={updatesOpen} onHide={() => setUpdatesOpen(false)}/>
         <Toasts toasts={[]} closeToast={() => {}}>
             <AppUpdateNotice/>
+            <SimUpdateNotice/>
         </Toasts>
         {firmwareOpen && <PopOutWindow
             title={'Teslaterm – Firmware update'}

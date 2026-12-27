@@ -201,3 +201,67 @@ export async function downloadReleaseAsset(asset: ReleaseAsset, repo: RepoName, 
         return response.body;
     }
 }
+
+// ---- Source code of a release (the UD3 simulator is built from it, main/connection/simulator/SimBuild.ts) ----
+
+const SOURCE_HOST = 'https://codeload.github.com';
+const MAX_TREE_BYTES = 8 * 1024 * 1024;
+
+export interface RepoTree {
+    // Every file and folder of the repository at that version
+    paths: Set<string>;
+    // Other repositories it includes as folders (git submodules), with the commit it uses of each
+    submodules: Array<{path: string, sha: string}>;
+}
+
+/** The list of files of a repository at a tag */
+export async function fetchRepoTree(repo: RepoName, tag: string): Promise<RepoTree> {
+    const base = testBase()?.origin ?? API_HOST;
+    const url = new URL(`${base}/repos/${repoPath(repo)}/git/trees/${encodeURIComponent(tag)}?recursive=1`);
+    const response = await requestOnce(url, 'application/vnd.github+json', MAX_TREE_BYTES);
+    if (response.status !== 200) {
+        throw statusError(response, `Version ${tag} of ${repo.owner}/${repo.repo}`);
+    }
+    let parsed: any;
+    try {
+        parsed = JSON.parse(response.body.toString('utf-8'));
+    } catch (e) {
+        throw new UpdateRequestError('GitHub\'s answer could not be read');
+    }
+    const entries: any[] = Array.isArray(parsed?.tree) ? parsed.tree : [];
+    const tree: RepoTree = {paths: new Set(), submodules: []};
+    for (const entry of entries) {
+        if (typeof entry?.path !== 'string') {
+            continue;
+        }
+        tree.paths.add(entry.path);
+        if (entry.mode === '160000' && typeof entry.sha === 'string' && /^[0-9a-f]{40}$/.test(entry.sha)) {
+            tree.submodules.push({path: entry.path, sha: entry.sha});
+        }
+    }
+    return tree;
+}
+
+/** "https://github.com/owner/name(.git)" as a repository name; undefined for anything else */
+export function parseGitHubRepoURL(text: string): RepoName | undefined {
+    const match = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i.exec(text.trim());
+    return match ? {owner: match[1], repo: match[2]} : undefined;
+}
+
+/**
+ * The source code of a repository as a zip, straight from GitHub's archive server (no redirects are followed).
+ * version: "refs/tags/<tag>" or a commit ID.
+ */
+export async function downloadSourceZip(repo: RepoName, version: string, maxBytes: number): Promise<Buffer> {
+    if (!/^(refs\/tags\/[\w.+-]+|[0-9a-f]{40})$/.test(version)) {
+        throw new UpdateRequestError(`"${version}" is not a version Teslaterm downloads. Nothing was downloaded.`);
+    }
+    const test = testBase();
+    const url = new URL(test ? `${test.origin}/codeload/${repoPath(repo)}/zip/${version}` :
+        `${SOURCE_HOST}/${repoPath(repo)}/zip/${version}`);
+    const response = await requestOnce(url, 'application/zip', maxBytes);
+    if (response.status !== 200) {
+        throw statusError(response, `The source code of ${repo.owner}/${repo.repo}`);
+    }
+    return response.body;
+}

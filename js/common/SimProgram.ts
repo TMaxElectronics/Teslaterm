@@ -1,6 +1,7 @@
 /*
  * Where the UD3 simulator program of a "Simulated Coil" is, and how it is started. The simulator is a POSIX program:
- * on Windows it runs in WSL. There the program can be given as
+ * on Windows it runs in WSL (the one Teslaterm builds is a Linux program in a Windows folder, which WSL starts from
+ * there). There the program can be given as
  * - a path in the WSL files as Windows shows them (\\wsl.localhost\<distribution>\home\...; also \\wsl$\...), which is
  *   what the file dialog returns: it names the distribution too,
  * - a Windows path (D:\...), converted with wslpath in the default distribution,
@@ -50,6 +51,23 @@ export interface SimBuildState {
     building?: string;
     // Why the last build failed
     error?: string;
+    // What the simulator that is built was made from
+    info?: SimBuildInfo;
+    // The newest release of the UD3 firmware Teslaterm knows of (version without "v")
+    latestRelease?: string;
+}
+
+/** What a simulator built by Teslaterm was made from (kept next to it as build-info.json) */
+export interface SimBuildInfo {
+    // release: downloaded from the UD3 firmware's releases on GitHub; folder: a UD3 source folder on this PC
+    kind: 'release' | 'folder';
+    // The firmware version: the release's, or the release the folder's source is based on
+    version: string;
+    // The version as the simulated UD3 reports it ("3.1.0 (release, abc1234)", "custom, based on 3.0.1 (...)")
+    description: string;
+    folder?: string;
+    // ISO time
+    builtAt: string;
 }
 
 /** For the connect screen: how the chosen program will run */

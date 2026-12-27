@@ -74,6 +74,8 @@ export const IPC_CONSTANTS_TO_MAIN = {
         // Teslaterm's own simulator: choose the UD3 firmware source folder it is built from; build it (again)
         chooseSimSource: makeKey<undefined>('choose-sim-source'),
         buildSim: makeKey<undefined>('build-sim'),
+        // Teslaterm's own simulator: download the newest UD3 firmware release and build it
+        buildSimRelease: makeKey<undefined>('build-sim-release'),
     },
     loadFile: makeKey<DroppedFile[]>('load-file'),
     // Files dropped onto the window: songs are added to the playlist and the first one is loaded right away
@@ -188,6 +190,10 @@ export const IPC_CONSTANTS_TO_MAIN = {
         dismissFibernet: makeKey<string>('updates-dismiss-fibernet'),
         fibernetLater: makeKey<undefined>('updates-fn-later'),
         downloadFibernet: makeKey<undefined>('updates-download-fibernet'),
+        // Buttons of the notice about a newer release for the simulator Teslaterm built
+        updateSim: makeKey<undefined>('updates-sim-update'),
+        skipSim: makeKey<undefined>('updates-sim-skip'),
+        simLater: makeKey<undefined>('updates-sim-later'),
     },
     // Fibernet's own terminal and what it reports about its UD3 (common/FibernetTypes.ts)
     fibernet: {

@@ -15,6 +15,7 @@ import {IPC_CONSTANTS_TO_MAIN} from "../../common/IPCConstantsToMain";
 import {AvailableSerialPort, IPC_CONSTANTS_TO_RENDERER, IUDPConnectionSuggestion} from "../../common/IPCConstantsToRenderer";
 import {SerialConnectionOptions, SimConnectionOptions, UDPConnectionOptions} from "../../common/SingleConnectionOptions";
 import {describeSimProgram, SimBuildState} from "../../common/SimProgram";
+import {isNewer} from "../../common/UpdateTypes";
 import {processIPC} from "../ipc/IPCProvider";
 import {useIPCListener} from "../TTComponent";
 import {TTDropdown} from "../TTDropdown";
@@ -313,50 +314,70 @@ function formatCacheDate(iso: string) {
     return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(undefined, {dateStyle: 'medium'});
 }
 
-/** The simulator Teslaterm builds itself: where from, whether it is built, and the buttons to build it */
+/** The simulator Teslaterm builds itself: what it was built from, and the buttons to get or build it */
 function SimBuildBox(props: {state: SimBuildState}) {
     const {state} = props;
     const chooseSource = () => processIPC.send(IPC_CONSTANTS_TO_MAIN.connect.chooseSimSource, undefined);
-    const build = () => processIPC.send(IPC_CONSTANTS_TO_MAIN.connect.buildSim, undefined);
-    const where = IS_WINDOWS ? ' On Windows it is built and runs in WSL (Windows Subsystem for Linux).' : '';
+    const buildFolder = () => processIPC.send(IPC_CONSTANTS_TO_MAIN.connect.buildSim, undefined);
+    const buildRelease = () => processIPC.send(IPC_CONSTANTS_TO_MAIN.connect.buildSimRelease, undefined);
+    const where = IS_WINDOWS ? ' On Windows it runs in WSL (Windows Subsystem for Linux), which has to be installed.' :
+        '';
+    const info = state.info;
+    const busy = !!state.building;
     let status: React.ReactNode;
     if (state.building) {
-        status = <><Icon name={'hammer'}/> Building the simulator: {state.building}</>;
+        status = <><Icon name={'hammer'}/> Getting the simulator ready: {state.building}</>;
     } else if (state.built === undefined) {
         status = 'Looking for the simulator…';
-    } else if (state.built) {
-        status = <><Icon name={'check-circle'}/> The simulator is ready.</>;
+    } else if (state.built && info) {
+        status = <><Icon name={'check-circle'}/> The simulator is ready: UD3 firmware {info.description}.</>;
     } else {
-        status = <>Not built yet: Teslaterm builds it when you connect (only the first time; it takes a few seconds
-            up to a minute).{where}</>;
+        status = <>Not there yet: Teslaterm downloads and builds it when you connect (only the first time, it takes
+            about a minute and needs the internet).{where}</>;
     }
+    const newer = !busy && info?.kind === 'release' && state.latestRelease &&
+        isNewer(state.latestRelease, info.version);
     return <div className={'tt-sim-build'}>
         <div className={'tt-sim-build-status'} role={'status'}>{status}</div>
-        {state.sourceProblem && !state.building && <div className={'tt-sim-build-problem'}>
+        {!busy && info && <div className={'tt-field-note'}>
+            {info.kind === 'release' ? `Built from release ${info.version}` : <>Built from the folder{' '}
+                <span className={'tt-sim-build-path'}>{info.folder}</span></>}
+            {formatCacheDate(info.builtAt) ? ` on ${formatCacheDate(info.builtAt)}.` : '.'}
+        </div>}
+        {newer && <div className={'tt-sim-build-status'}>
+            <Icon name={'arrow-up-circle-fill'}/> UD3 firmware release {state.latestRelease} is out: download it to
+            update the simulator.
+        </div>}
+        {state.sourceProblem && !busy && <div className={'tt-sim-build-problem'}>
             <Icon name={'exclamation-triangle'}/> {state.sourceProblem}
             {state.built ? ' The simulator that is built already still works.' : ''}
         </div>}
-        {state.error && !state.building && <div className={'tt-sim-build-error'} role={'alert'}>{state.error}</div>}
-        {state.source && <div className={'tt-field-note'}>
-            UD3 firmware source: <span className={'tt-sim-build-path'}>{state.source}</span>
+        {state.error && !busy && <div className={'tt-sim-build-error'} role={'alert'}>{state.error}</div>}
+        {state.source && !busy && info?.folder !== state.source && <div className={'tt-field-note'}>
+            UD3 firmware source folder: <span className={'tt-sim-build-path'}>{state.source}</span>
         </div>}
         <div className={'tt-sim-build-buttons'}>
-            <Hint hint={'The UD3 firmware source folder the simulator is built from.'}>
-                <Button variant={'outline-secondary'} size={'sm'} onClick={chooseSource} disabled={!!state.building}>
-                    <Icon name={'folder2-open'}/> Source folder…
+            <Hint hint={'Downloads the newest UD3 firmware release from GitHub and builds the simulator from it.'}>
+                <Button variant={'outline-secondary'} size={'sm'} onClick={buildRelease} disabled={busy}>
+                    <Icon name={'download'}/> Download and build the latest release
                 </Button>
             </Hint>
-            <Hint hint={state.built ? 'Build the simulator again, e.g. after the firmware source changed.' :
-                'Build the simulator now instead of at the first connect.'}>
+            <Hint hint={'Choose a UD3 firmware source folder on this PC and build the simulator from it.'}>
+                <Button variant={'outline-secondary'} size={'sm'} onClick={chooseSource} disabled={busy}>
+                    <Icon name={'folder2-open'}/> Build from a folder…
+                </Button>
+            </Hint>
+            {state.source && <Hint hint={'Build again from the source folder, e.g. after the source changed.'}>
                 <Button
                     variant={'outline-secondary'}
                     size={'sm'}
-                    onClick={build}
-                    disabled={!!state.building || !!state.sourceProblem}
+                    onClick={buildFolder}
+                    disabled={busy || !!state.sourceProblem}
                 >
-                    <Icon name={'hammer'}/> {state.built ? 'Build again' : 'Build now'}
+                    <Icon name={'hammer'}/>{' '}
+                    {info?.folder === state.source ? 'Build again' : 'Build from the source folder'}
                 </Button>
-            </Hint>
+            </Hint>}
         </div>
     </div>;
 }
@@ -493,7 +514,7 @@ function SimFields(props: TargetFormProps) {
                 onChange={(mode) => set({ownProgram: mode === 'own'})}
                 options={[
                     {
-                        hint: 'Teslaterm builds the simulator from the UD3 firmware source itself.',
+                        hint: 'Teslaterm downloads and builds the simulator itself.',
                         label: 'Built by Teslaterm',
                         value: 'auto',
                     },

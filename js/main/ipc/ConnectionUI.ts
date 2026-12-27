@@ -34,7 +34,10 @@ export class ConnectionUIIPC {
         });
         this.processIPC.onAsync(IPC_CONSTANTS_TO_MAIN.connect.chooseSimSource, () => this.chooseSimSource());
         // A failure is shown from the build state
-        this.processIPC.on(IPC_CONSTANTS_TO_MAIN.connect.buildSim, () => buildSimulator().catch(() => undefined));
+        this.processIPC.on(IPC_CONSTANTS_TO_MAIN.connect.buildSim, () =>
+            buildSimulator('folder').catch(() => undefined));
+        this.processIPC.on(IPC_CONSTANTS_TO_MAIN.connect.buildSimRelease, () =>
+            buildSimulator('release').catch(() => undefined));
         this.processIPC.onAsync(IPC_CONSTANTS_TO_MAIN.connect.chooseSimConfigFile, (requestId) => this.chooseSimConfig(requestId));
         this.processIPC.onAsync(
             IPC_CONSTANTS_TO_MAIN.connect.chooseSimProgram, ({requestId, current}) => this.chooseSimProgram(requestId, current),
