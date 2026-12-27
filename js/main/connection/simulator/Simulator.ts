@@ -265,7 +265,7 @@ export async function ensureSimulator(
             ));
             if (built) {
                 ipcs.coilMisc(coil).openToast(
-                    'Simulated Coil', 'The UD3 simulator is built, connecting…', ToastSeverity.info, 'sim-build',
+                    'Simulated Coil', 'The UD3 simulator is ready, connecting…', ToastSeverity.info, 'sim-build',
                 );
             }
         }

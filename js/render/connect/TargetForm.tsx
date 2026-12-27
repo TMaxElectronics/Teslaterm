@@ -349,20 +349,20 @@ function SimBuildBox(props: {state: SimBuildState}) {
     } else if (state.built && info) {
         status = <><Icon name={'check-circle'}/> The simulator is ready: UD3 firmware {info.description}.</>;
     } else {
-        status = <>Not there yet: Teslaterm builds it on the first connect (about a minute, needs the
-            internet).{where}</>;
+        status = <>Not there yet: Teslaterm gets it on the first connect (needs the internet).{where}</>;
     }
     const newer = !busy && info?.kind === 'release' && state.latestRelease &&
         isNewer(state.latestRelease, info.version);
     return <div className={'tt-sim-build'}>
         <div className={'tt-sim-build-status'} role={'status'}>{status}</div>
         {!busy && info && <div className={'tt-field-note'}>
-            {info.kind === 'release' ? `Built from release ${info.version}` : <>Built from the folder{' '}
+            {info.downloaded ? `Downloaded with release ${info.version}` :
+                info.kind === 'release' ? `Built from release ${info.version}` : <>Built from the folder{' '}
                 <span className={'tt-sim-build-path'}>{info.folder}</span></>}
             {formatCacheDate(info.builtAt) ? ` on ${formatCacheDate(info.builtAt)}.` : '.'}
         </div>}
         {newer && <div className={'tt-sim-build-status'}>
-            <Icon name={'arrow-up-circle-fill'}/> UD3 firmware release {state.latestRelease} is out: download it to
+            <Icon name={'arrow-up-circle-fill'}/> UD3 firmware release {state.latestRelease} is out: get it to
             update the simulator.
         </div>}
         {state.sourceChanged && !busy && <div className={'tt-sim-build-status tt-sim-build-changed'}>
@@ -380,9 +380,9 @@ function SimBuildBox(props: {state: SimBuildState}) {
             UD3 firmware source folder: <span className={'tt-sim-build-path'}>{state.source}</span>
         </div>}
         <div className={'tt-sim-build-buttons'}>
-            <Hint hint={'Downloads the newest UD3 firmware release from GitHub and builds the simulator from it.'}>
+            <Hint hint={'Gets the simulator of the newest UD3 firmware release from GitHub.'}>
                 <Button variant={'outline-secondary'} size={'sm'} onClick={buildRelease} disabled={busy}>
-                    <Icon name={'download'}/> Download and build the latest release
+                    <Icon name={'download'}/> Get the latest release
                 </Button>
             </Hint>
             <Hint hint={'Choose a UD3 firmware source folder on this PC and build the simulator from it.'}>
@@ -535,7 +535,7 @@ function SimFields(props: TargetFormProps) {
                 onChange={(mode) => set({ownProgram: mode === 'own'})}
                 options={[
                     {
-                        hint: 'Teslaterm downloads and builds the simulator itself.',
+                        hint: 'Teslaterm gets or builds the simulator itself.',
                         label: 'Built by Teslaterm',
                         value: 'auto',
                     },

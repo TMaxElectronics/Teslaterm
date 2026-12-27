@@ -6,7 +6,7 @@ import JSZip from "jszip";
 import os from "os";
 import path from "path";
 import {SimBuildInfo, SimBuildState} from "../../../common/SimProgram";
-import {cleanVersion, FIRMWARE_REPO, isNewer, parseRepo, RepoName, repoText} from "../../../common/UpdateTypes";
+import {cleanVersion, FIRMWARE_REPO, isNewer, parseRepo, ReleaseInfo, RepoName, repoText} from "../../../common/UpdateTypes";
 import {userDataFolder} from "../../DataFolder";
 import {ipcs} from "../../ipc/IPCProvider";
 import {getSimSourceFolder, getUpdateMemory, setSimSourceFolder, setUpdateMemory} from "../../UIConfigHandler";
@@ -17,19 +17,21 @@ import {
     parseGitHubRepoURL,
     UpdateRequestError,
 } from "../../updates/GitHub";
+import {downloadSimulator, simulatorArch} from "./SimDownload";
 import {findZig, zigArch, zigEnvironment} from "./ZigCompiler";
 
 /*
  * Teslaterm's own UD3 simulator ("Simulated Coil" with the simulator "Built by Teslaterm"): the UD3 firmware built
  * as a program for the PC, so nobody has to build and choose it by hand. Two sources:
  *
- * - "release": the source code of the newest release of the UD3 firmware, downloaded from GitHub (the repository
- *   the firmware update check uses; https only, the release's own files plus the three small repositories it
- *   includes, each at exactly the version the release names).
+ * - "release": the newest release of the UD3 firmware on GitHub (the repository the firmware update check uses; https
+ *   only). If the release has a ready simulator for this kind of computer, that is downloaded, checked and used
+ *   (SimDownload.ts). Otherwise it is built from the release's source code (the release's own files plus the three
+ *   small repositories it includes, each at exactly the version the release names).
  * - "folder": a UD3 source folder on this PC: the one the user chose, or a UD3 clone next to (or in) the Teslaterm
  *   folder when Teslaterm runs from its source folder. The folder is only read.
  *
- * Everything happens in Teslaterm's user data folder (simulator/build): the source is copied or unpacked there and
+ * Building happens in Teslaterm's user data folder (simulator/build): the source is copied or unpacked there and
  * compiled with Zig (ZigCompiler.ts; downloaded once, nothing has to be installed). No make and no shell: the list
  * of files and the compiler options are read from the simulator's Makefile. The simulator is a POSIX program, so
  * on Windows a Linux program is built, which Simulator.ts starts in WSL (WSL itself has to be installed there; it
@@ -304,7 +306,7 @@ function readGitModules(text: string): Map<string, string> {
     return result;
 }
 
-async function fetchReleaseSource(target: string): Promise<SourceVersion> {
+async function findRelease(): Promise<ReleaseInfo> {
     if (getUpdateMemory().enabled === false) {
         throw new BuildError('Online checks are off: switch them on ("Updates and versions" in the top bar menu) ' +
             'or build the simulator from a folder.');
@@ -316,6 +318,11 @@ async function fetchReleaseSource(target: string): Promise<SourceVersion> {
         throw new BuildError(`${repoText(repo)} has no release yet.`);
     }
     setUpdateMemory({firmwareLatest: release});
+    return release;
+}
+
+async function fetchReleaseSource(release: ReleaseInfo, target: string): Promise<SourceVersion> {
+    const repo = firmwareRepo();
     const tree = await fetchRepoTree(repo, release.tag);
     if (!tree.paths.has('simulator/Makefile') || !tree.paths.has(NEEDED_FILE)) {
         throw new BuildError(`UD3 release ${release.version} has no simulator for Teslaterm yet; use "Build from a ` +
@@ -347,6 +354,10 @@ async function fetchReleaseSource(target: string): Promise<SourceVersion> {
     }
     // GitHub names the zip's folder <owner>-<repository>-<commit>
     const commit = /-([0-9a-f]{7,40})$/.exec(top)?.[1].substring(0, 7) || 'unknown';
+    return releaseVersion(release, commit);
+}
+
+function releaseVersion(release: ReleaseInfo, commit: string): SourceVersion {
     return {
         ahead: '0', build: 'release', commit, description: `${release.version} (release, ${commit})`, dirty: '0',
         version: release.version,
@@ -415,23 +426,25 @@ function runZig(zig: string, args: string[]): Promise<void> {
     });
 }
 
-function compileTarget(): string[] {
+async function compileTarget(): Promise<string[]> {
     // macOS: a program for this Mac. Windows and Linux: a Linux program (on Windows it runs in WSL) for the usual
     // C library of Linux systems, glibc, in a version old enough for any system still in use (2.17, from 2012).
     // Not a program that brings its own C library (musl): with that one the simulated UD3 did not answer MIN
     // transport frames (the firmware's tasks then really run on their small FreeRTOS stacks, which are too small
     // for PC code; glibc refuses stacks that small and gives each task a normal one).
     if (process.platform === 'darwin') {
-        return [];
+        // Apple Silicon: Zig 0.13's linker stops with "UnexpectedRemainder" at 8-byte accesses the compiler makes to data
+        // that is only aligned to 4; with this option it makes none
+        return zigArch() === 'aarch64' ? ['-mstrict-align'] : [];
     }
-    const arch = zigArch();
+    const arch = await simulatorArch();
     if (!arch) {
         throw new BuildError(`The simulator can't be built for this kind of computer (${os.arch()}).`);
     }
     return ['-target', `${arch}-linux-gnu.2.17`];
 }
 
-async function compile(root: string, work: string): Promise<string> {
+async function compile(root: string, work: string, program: string): Promise<void> {
     const simulatorFolder = path.join(root, 'simulator');
     const split = (text: string | undefined) => (text || '').split(/\s+/).filter((part) => part);
     const variables = readMakefile(simulatorFolder);
@@ -444,7 +457,8 @@ async function compile(root: string, work: string): Promise<string> {
     const includes = split(variables.INCLUDE_DIRS).filter((flag) => flag.startsWith('-I'))
         .map((flag) => '-I' + path.resolve(simulatorFolder, flag.substring(2)));
     const noDebug = (flag: string) => !/^-g/.test(flag);
-    const flags = [...compileTarget(), ...split(variables.CFLAGS).filter(noDebug), '-w', ...includes];
+    const target = await compileTarget();
+    const flags = [...target, ...split(variables.CFLAGS).filter(noDebug), '-w', ...includes];
     const zig = await findZig((text) => setState({building: text}));
     const objectFolder = path.join(work, 'obj');
     await fs.promises.mkdir(objectFolder, {recursive: true});
@@ -477,16 +491,14 @@ async function compile(root: string, work: string): Promise<string> {
         throw new BuildError('The UD3 firmware source did not compile.\n' + failures.slice(0, 3).join('\n'));
     }
     setState({building: 'Putting the simulator together…'});
-    const program = path.join(work, 'ud3sim');
     try {
-        await runZig(zig, ['cc', ...compileTarget(), ...objects, ...split(variables.LDFLAGS).filter(noDebug),
+        await runZig(zig, ['cc', ...target, ...objects, ...split(variables.LDFLAGS).filter(noDebug),
             '-o', program]);
     } catch (e) {
         const lines = String(e instanceof Error ? e.message : e).split(/\r?\n/).filter((line) => line.trim());
         throw new BuildError('The simulator could not be put together (linking failed).\n' +
             lines.slice(0, 6).join('\n'));
     }
-    return program;
 }
 
 // ---- Building ----
@@ -521,9 +533,21 @@ async function build(kind: SourceKind): Promise<void> {
     await fs.promises.mkdir(root, {recursive: true});
     try {
         let version: SourceVersion;
+        let downloaded = false;
+        const program = path.join(work, 'ud3sim');
         let sourceHash: string | undefined;
         if (kind === 'release') {
-            version = await fetchReleaseSource(root);
+            const release = await findRelease();
+            const arch = await simulatorArch();
+            const ready = arch && await downloadSimulator(release, firmwareRepo(),
+                `${arch}-${process.platform === 'darwin' ? 'macos' : 'linux'}`, (text) => setState({building: text}));
+            if (ready) {
+                await fs.promises.writeFile(program, ready.program);
+                version = releaseVersion(release, ready.commit);
+                downloaded = true;
+            } else {
+                version = await fetchReleaseSource(release, root);
+            }
         } else {
             setState({building: 'Copying the firmware source…'});
             version = await folderVersion(found.source);
@@ -531,8 +555,10 @@ async function build(kind: SourceKind): Promise<void> {
             sourceHash = await hashFolderSource(found.source);
             await copyFolderSource(found.source, root);
         }
-        await writeVersionHeaders(root, version);
-        const program = await compile(root, work);
+        if (!downloaded) {
+            await writeVersionHeaders(root, version);
+            await compile(root, work, program);
+        }
         try {
             await fs.promises.copyFile(program, autoSimProgram());
             if (process.platform !== 'win32') {
@@ -540,11 +566,12 @@ async function build(kind: SourceKind): Promise<void> {
             }
         } catch (e) {
             throw new BuildError('The new simulator could not replace the old one, which is probably running: ' +
-                'close the simulated coils, then build again.');
+                'close the simulated coils, then try again.');
         }
         const info: SimBuildInfo = {
             builtAt: new Date().toISOString(),
             description: version.description,
+            downloaded: downloaded || undefined,
             folder: kind === 'folder' ? found.source : undefined,
             kind,
             sourceHash,
@@ -565,7 +592,7 @@ function messageOf(e: unknown): string {
 }
 
 /**
- * Builds (or updates) Teslaterm's own simulator from the newest release or from the source folder; one build at a
+ * Gets (or updates) Teslaterm's own simulator from the newest release or builds it from the source folder; one at a
  * time (a second call waits for the running one). Rejects with a message for the user
  */
 export function buildSimulator(kind: SourceKind): Promise<void> {

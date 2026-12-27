@@ -77,7 +77,7 @@ export const IPC_CONSTANTS_TO_MAIN = {
         // Teslaterm's own simulator: choose the UD3 firmware source folder it is built from; build it (again)
         chooseSimSource: makeKey<undefined>('choose-sim-source'),
         buildSim: makeKey<undefined>('build-sim'),
-        // Teslaterm's own simulator: download the newest UD3 firmware release and build it
+        // Teslaterm's own simulator: get it from the newest UD3 firmware release
         buildSimRelease: makeKey<undefined>('build-sim-release'),
     },
     loadFile: makeKey<DroppedFile[]>('load-file'),

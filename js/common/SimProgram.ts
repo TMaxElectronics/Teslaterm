@@ -61,13 +61,15 @@ export interface SimBuildState {
 
 /** What a simulator built by Teslaterm was made from (kept next to it as build-info.json) */
 export interface SimBuildInfo {
-    // release: downloaded from the UD3 firmware's releases on GitHub; folder: a UD3 source folder on this PC
+    // release: from the UD3 firmware's releases on GitHub; folder: a UD3 source folder on this PC
     kind: 'release' | 'folder';
     // The firmware version: the release's, or the release the folder's source is based on
     version: string;
     // The version as the simulated UD3 reports it ("3.1.0 (release, abc1234)", "custom, based on 3.0.1 (...)")
     description: string;
     folder?: string;
+    // The release's ready program, not built here
+    downloaded?: boolean;
     // Fingerprint of the folder's source files, to notice changes. Missing: built by an older Teslaterm
     sourceHash?: string;
     // ISO time

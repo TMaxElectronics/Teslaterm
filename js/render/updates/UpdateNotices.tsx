@@ -203,7 +203,7 @@ export function SimUpdateNotice() {
         icon={'arrow-up-circle-fill'}
         actions={[
             {
-                hint: `Downloads UD3 firmware ${notice.latest} and builds the simulator from it.`,
+                hint: `Gets the simulator of UD3 firmware ${notice.latest} from GitHub.`,
                 icon: 'download',
                 label: 'Update the simulator',
                 onClick: updateActions.updateSim,
@@ -217,7 +217,7 @@ export function SimUpdateNotice() {
             },
         ]}
     >
-        The simulator for "Simulated Coil" was built from UD3 firmware {notice.built}; release {notice.latest} is
+        The simulator for "Simulated Coil" is from UD3 firmware {notice.built}; release {notice.latest} is
         out.
     </StickyToast>;
 }
