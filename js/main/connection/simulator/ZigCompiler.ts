@@ -120,7 +120,8 @@ function download(url: URL, file: string, onProgress: (percent: number) => void)
         });
         request.on('timeout', () => request.destroy(new Error(`${DOWNLOAD_HOST} did not answer in time.`)));
         request.on('error', (e: NodeJS.ErrnoException) => reject(new Error(
-            `The compiler could not be downloaded: ${DOWNLOAD_HOST} can't be reached (${e.code || e.message}).`)));
+            `The compiler could not be downloaded from ${DOWNLOAD_HOST} (${e.code || e.message}): check the ` +
+            'internet connection.')));
     });
 }
 

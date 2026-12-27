@@ -108,14 +108,14 @@ function requestOnce(url: URL, accept: string, maxBytes: number, options: Downlo
             response.on('end', () => {
                 const body = Buffer.concat(chunks);
                 if (status === 200 && Number.isFinite(declared) && body.length !== declared) {
-                    reject(new UpdateRequestError('The download was cut off. Try again.'));
+                    reject(new UpdateRequestError('The download was cut off: try again.'));
                 } else if (!response.complete) {
-                    reject(new UpdateRequestError('The download was cut off. Try again.'));
+                    reject(new UpdateRequestError('The download was cut off: try again.'));
                 } else {
                     resolve({body, headers: response.headers, status});
                 }
             });
-            response.on('error', () => reject(new UpdateRequestError('The download was cut off. Try again.')));
+            response.on('error', () => reject(new UpdateRequestError('The download was cut off: try again.')));
         });
         options.signal?.addEventListener('abort', () => {
             // First the reason, then the errors that ending the request causes
@@ -136,8 +136,8 @@ function requestOnce(url: URL, accept: string, maxBytes: number, options: Downlo
 function statusError(response: Response, what: string): UpdateRequestError {
     const remaining = response.headers['x-ratelimit-remaining'];
     if (response.status === 429 || (response.status === 403 && (remaining === '0' || remaining === undefined))) {
-        return new UpdateRequestError('GitHub allows only a few checks per hour from one internet connection, and ' +
-            'they are used up. Try again in an hour.', 'limited');
+        return new UpdateRequestError('GitHub\'s checks per hour for this internet connection are used up: try ' +
+            'again in an hour.', 'limited');
     }
     if (response.status === 404) {
         return new UpdateRequestError(`${what} was not found on GitHub`);
@@ -195,24 +195,24 @@ export async function downloadReleaseAsset(
     asset: ReleaseAsset, repo: RepoName, maxBytes: number, options: DownloadOptions = {},
 ): Promise<Buffer> {
     if (!isReleaseAssetURL(asset.url, repo)) {
-        throw new UpdateRequestError('The release lists a file address that is not on github.com. Nothing was ' +
+        throw new UpdateRequestError('The release lists a file address outside github.com, so nothing was ' +
             'downloaded.');
     }
     if (asset.sizeBytes > maxBytes) {
         throw new UpdateRequestError(`${asset.name} is larger than such a file can be (${asset.sizeBytes} bytes, ` +
-            `the limit is ${maxBytes}). Nothing was downloaded.`);
+            `limit ${maxBytes}), so nothing was downloaded.`);
     }
     let url = new URL(asset.url);
     for (let hop = 0; ; ++hop) {
         const response = await requestOnce(url, 'application/octet-stream', maxBytes, options);
         if (response.status >= 300 && response.status < 400 && response.headers.location) {
             if (hop >= MAX_REDIRECTS) {
-                throw new UpdateRequestError('Too many redirects while downloading. Nothing was used.');
+                throw new UpdateRequestError('Too many redirects while downloading, so nothing was used.');
             }
             const next = new URL(response.headers.location, url);
             if (!isDownloadHost(next)) {
-                throw new UpdateRequestError(`GitHub redirected the download to "${next.hostname}", which is not ` +
-                    'one of its file servers. Nothing was downloaded.');
+                throw new UpdateRequestError(`GitHub redirected the download to "${next.hostname}", not one of ` +
+                    'its file servers, so nothing was downloaded.');
             }
             url = next;
             continue;
@@ -222,7 +222,7 @@ export async function downloadReleaseAsset(
         }
         if (asset.sizeBytes > 0 && response.body.length !== asset.sizeBytes) {
             throw new UpdateRequestError(`The download is incomplete (${response.body.length} of ${asset.sizeBytes} ` +
-                'bytes). Try again.');
+                'bytes): try again.');
         }
         return response.body;
     }
@@ -280,7 +280,7 @@ export function parseGitHubRepoURL(text: string): RepoName | undefined {
  */
 export async function downloadSourceZip(repo: RepoName, version: string, maxBytes: number): Promise<Buffer> {
     if (!/^(refs\/tags\/[\w.+-]+|[0-9a-f]{40})$/.test(version)) {
-        throw new UpdateRequestError(`"${version}" is not a version Teslaterm downloads. Nothing was downloaded.`);
+        throw new UpdateRequestError(`"${version}" is not a version Teslaterm downloads, so nothing was downloaded.`);
     }
     const test = testBase();
     const url = new URL(test ? `${test.origin}/codeload/${repoPath(repo)}/zip/${version}` :

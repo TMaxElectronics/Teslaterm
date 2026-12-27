@@ -82,12 +82,9 @@ export function UpdateSettingsDialog(props: {show: boolean, onHide: () => any}) 
                     onChange={(ev) => updateActions.setEnabled(ev.target.checked)}
                 />
                 <div className={'tt-update-explain'}>
-                    While this is on, Teslaterm asks github.com at most once a day for the newest release of the UD3
-                    firmware ({state.firmwareRepo}), of the Fibernet firmware ({state.fibernetRepo}; Fibernet is the
-                    UD3's network interface) and of Teslaterm ({state.appRepo}). The question contains nothing
-                    about you, your computer or your coils. Nothing is downloaded or installed unless you ask for it:
-                    Teslaterm only tells you that something newer exists. Switched off, Teslaterm never contacts the
-                    internet.
+                    While this is on, Teslaterm asks github.com at most once a day for the newest UD3 firmware
+                    ({state.firmwareRepo}), Fibernet firmware ({state.fibernetRepo}) and Teslaterm ({state.appRepo});
+                    the question says nothing about you, and nothing is downloaded unless you ask.
                 </div>
                 <div className={'tt-update-status'}>
                     <div>
@@ -154,8 +151,8 @@ export function UpdateSettingsDialog(props: {show: boolean, onHide: () => any}) 
                 <h3 className={'tt-update-heading'}>Remembered choices</h3>
                 {nothingRemembered ?
                     <div className={'tt-muted-text'}>
-                        Nothing yet. Versions you ignore and UD3s or Fibernets you set to "Not for this UD3" /
-                        "Not for this Fibernet" in an update notice are listed here, and can be taken back.
+                        Nothing yet: ignored versions and UD3s or Fibernets set to "Not for this UD3" / "Not for
+                        this Fibernet" show up here, to be taken back.
                     </div> :
                     <ul className={'tt-update-remembered-list'}>
                         {state.skippedFirmware.map((version) => <Remembered

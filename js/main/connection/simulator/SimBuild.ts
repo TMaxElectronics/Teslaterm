@@ -103,8 +103,8 @@ function findSource(): {source: string, sourceProblem?: string} {
     if (!fs.existsSync(path.join(source, ...NEEDED_FILE.split('/')))) {
         return {
             source: path.resolve(source),
-            sourceProblem: 'This UD3 firmware source is older than this Teslaterm needs: its simulator can\'t be ' +
-                'started by Teslaterm yet (no sim_config.h). Update the source or choose a newer one.',
+            sourceProblem: 'This UD3 firmware source is too old for Teslaterm\'s simulator (no sim_config.h): ' +
+                'update it or choose a newer one.',
         };
     }
     return {source: path.resolve(source)};
@@ -276,14 +276,14 @@ async function unpackSourceZip(
         }
         const file = path.resolve(target, ...relative.split('/'));
         if (relative.split('/').includes('..') || !file.startsWith(path.resolve(target) + path.sep)) {
-            throw new BuildError('The downloaded source has a file outside its own folder. Nothing was built.');
+            throw new BuildError('The downloaded source has a file outside its own folder, so nothing was built.');
         }
         const content = await entry.async('nodebuffer');
         budget.bytes -= content.length;
         budget.files -= 1;
         if (budget.bytes < 0 || budget.files < 0) {
-            throw new BuildError('The downloaded source is larger than a UD3 firmware source can be. Nothing was ' +
-                'built.');
+            throw new BuildError('The downloaded source is larger than a UD3 firmware source can be, so nothing ' +
+                'was built.');
         }
         await fs.promises.mkdir(path.dirname(file), {recursive: true});
         await fs.promises.writeFile(file, content);
@@ -306,8 +306,8 @@ function readGitModules(text: string): Map<string, string> {
 
 async function fetchReleaseSource(target: string): Promise<SourceVersion> {
     if (getUpdateMemory().enabled === false) {
-        throw new BuildError('Online checks are switched off ("Updates and versions" in the top bar menu). Switch ' +
-            'them on to download the simulator\'s source, or build it from a folder on this PC.');
+        throw new BuildError('Online checks are off: switch them on ("Updates and versions" in the top bar menu) ' +
+            'or build the simulator from a folder.');
     }
     const repo = firmwareRepo();
     setState({building: 'Looking up the newest UD3 firmware release…'});
@@ -331,15 +331,15 @@ async function fetchReleaseSource(target: string): Promise<SourceVersion> {
     // The small repositories the firmware includes (git submodules): not part of the release's zip
     const submodules = tree.submodules.filter((module) => wanted(module.path + '/'));
     if (submodules.length > MAX_SUBMODULES) {
-        throw new BuildError('The release includes more other repositories than expected. Nothing was built.');
+        throw new BuildError('The release includes more other repositories than expected, so nothing was built.');
     }
     const modulesFile = zip.file(`${top}/.gitmodules`);
     const addresses = readGitModules(modulesFile ? await modulesFile.async('string') : '');
     for (const module of submodules) {
         const moduleRepo = parseGitHubRepoURL(addresses.get(module.path) || '');
         if (!moduleRepo) {
-            throw new BuildError(`The release includes "${module.path}" from an address that is not a repository ` +
-                'on github.com. Nothing was built.');
+            throw new BuildError(`The release includes "${module.path}" from outside github.com, so nothing was ` +
+                'built.');
         }
         setState({building: `Downloading ${repoText(moduleRepo)} (part of the firmware)…`});
         const moduleData = await downloadSourceZip(moduleRepo, module.sha, MAX_SOURCE_ZIP_BYTES);
@@ -647,8 +647,8 @@ async function checkSourceChanged() {
 export function chooseSimSource(folder: string) {
     if (!isUD3Source(folder)) {
         // The folder in use stays
-        setState({error: `${folder} is not the UD3 firmware source: it has no folder "simulator" with a Makefile. ` +
-            'Choose the top folder of the UD3 source.'});
+        setState({error: `${folder} has no "simulator" folder with a Makefile: choose the top folder of the UD3 ` +
+            'source.'});
         return;
     }
     setSimSourceFolder(folder);

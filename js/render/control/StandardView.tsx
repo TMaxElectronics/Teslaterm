@@ -412,7 +412,7 @@ export function StandardView(props: StandardViewProps) {
         {model.mode === 'music' && model.media.type === MediaFileType.midi && model.media.presetProblem &&
             <div className={'tt-log-prompt'}>
                 This MIDI file isn't prepared for the loaded VMS presets ({model.media.presetProblem}), so all tracks
-                play the default preset.
+                play the default preset until you choose presets for them in the Advanced view.
             </div>}
         <div className={'tt-std-top'}>
             {model.mode === 'music' && <Playlist model={model} openFiles={openFiles}/>}

@@ -107,7 +107,7 @@ export function FirmwareUpdateNotice(props: FirmwareNoticeProps) {
         actions={actions}
     >
         {fibernet && <div className={'tt-update-note tt-update-note-top'}>
-            Fibernet is the network interface between this computer and the UD3. It has its own firmware.
+            Fibernet, the network interface between this computer and the UD3, has its own firmware.
         </div>}
         <ul className={'tt-update-lines'}>
             {notice.lines.map((line) => <li key={line.key} className={`tt-update-line tt-update-line-${line.kind}`}>
@@ -122,8 +122,7 @@ export function FirmwareUpdateNotice(props: FirmwareNoticeProps) {
             </li>)}
         </ul>
         {notice.lines.some((line) => line.kind === 'newerBase') && <div className={'tt-update-note'}>
-            Custom firmware is your own build: this is only for information, in case you want to bring it up to
-            date with the new release.
+            Custom firmware is your own build, so this is only for information.
         </div>}
     </StickyToast>;
 }
@@ -218,8 +217,8 @@ export function SimUpdateNotice() {
             },
         ]}
     >
-        The simulator for "Simulated Coil" was built from UD3 firmware {notice.built}. Release {notice.latest} is
-        out. Do you want to update it?
+        The simulator for "Simulated Coil" was built from UD3 firmware {notice.built}; release {notice.latest} is
+        out.
     </StickyToast>;
 }
 

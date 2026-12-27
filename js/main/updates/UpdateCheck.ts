@@ -639,7 +639,7 @@ async function downloadFirmware(target: FirmwareTarget) {
             parseCyacd(bytes);
         } catch (e) {
             throw new UpdateRequestError('The downloaded file is not a complete UD3 firmware file (' +
-                (e instanceof Error ? e.message : String(e)) + '). It was not used.');
+                (e instanceof Error ? e.message : String(e)) + '), so it was not used.');
         }
         const folder = downloadFolder();
         await fs.promises.mkdir(folder, {recursive: true});
@@ -652,7 +652,7 @@ async function downloadFirmware(target: FirmwareTarget) {
         console.log('Firmware download failed:', e instanceof Error ? e.message : e);
         download = {
             phase: 'error',
-            text: e instanceof UpdateRequestError ? e.message : 'The download did not work. Nothing was changed.',
+            text: e instanceof UpdateRequestError ? e.message : 'The download did not work, so nothing was changed.',
         };
     }
     sendState();
@@ -675,7 +675,7 @@ async function checkAgainstManifest(release: ReleaseInfo, repo: ReturnType<typeo
         if (e instanceof UpdateRequestError) {
             throw e;
         }
-        throw new UpdateRequestError(`The release's file list (${RELEASE_MANIFEST}) could not be read. Nothing ` +
+        throw new UpdateRequestError(`The release's file list (${RELEASE_MANIFEST}) could not be read, so nothing ` +
             'was used.');
     }
     // One file may be written as an object instead of a list (PowerShell)
@@ -687,15 +687,15 @@ async function checkAgainstManifest(release: ReleaseInfo, repo: ReturnType<typeo
     }
     if (Number.isFinite(Number(entry.size)) && Number(entry.size) !== data.length) {
         throw new UpdateRequestError(`${FIBERNET_ASSET} has ${data.length} bytes, but the release's file list says ` +
-            `${entry.size}. It was not used.`);
+            `${entry.size}, so it was not used.`);
     }
     if (typeof entry.sha256 !== 'string' || !/^[0-9a-f]{64}$/i.test(entry.sha256.trim())) {
         return false;
     }
     const actual = createHash('sha256').update(data).digest('hex');
     if (actual !== entry.sha256.trim().toLowerCase()) {
-        throw new UpdateRequestError(`${FIBERNET_ASSET} does not match the checksum in the release's file list ` +
-            '(the file is damaged or was replaced). It was not used.');
+        throw new UpdateRequestError(`${FIBERNET_ASSET} doesn't match the checksum in the release's file list, so ` +
+            'it was not used.');
     }
     return true;
 }
@@ -724,7 +724,7 @@ async function downloadFibernet() {
         setUpdateMemory({fibernetLatest: release});
         if (!release) {
             throw new UpdateRequestError('No Fibernet firmware release has been published yet ' +
-                `(${repoText(repo)}). Choose a file yourself.`);
+                `(${repoText(repo)}): choose a file yourself.`);
         }
         const asset = release.assets.find((candidate) => candidate.name === FIBERNET_ASSET);
         if (!asset) {
@@ -740,7 +740,7 @@ async function downloadFibernet() {
             prepareHexForFibernet(bytes);
         } catch (e) {
             throw new UpdateRequestError('The downloaded file is not a Fibernet firmware image Teslaterm can install ' +
-                `(${e instanceof Error ? e.message : String(e)}). It was not used.`);
+                `(${e instanceof Error ? e.message : String(e)}), so it was not used.`);
         }
         const folder = downloadFolder();
         await fs.promises.mkdir(folder, {recursive: true});
@@ -757,7 +757,7 @@ async function downloadFibernet() {
         console.log('Fibernet firmware download failed:', e instanceof Error ? e.message : e);
         fibernetDownload = {
             phase: 'error',
-            text: e instanceof UpdateRequestError ? e.message : 'The download did not work. Nothing was changed.',
+            text: e instanceof UpdateRequestError ? e.message : 'The download did not work, so nothing was changed.',
         };
     }
     sendState();

@@ -109,10 +109,8 @@ function WSLHelpDialog(props: {show: boolean, onHide: () => any}) {
             <Modal.Title>Simulated coils need WSL</Modal.Title>
         </Modal.Header>
         <Modal.Body>
-            <p>
-                The simulator runs in WSL (Windows Subsystem for Linux), which is not installed on this PC.
-            </p>
-            <p>To install it, enter this command in a terminal and restart the PC:</p>
+            <p>The simulator needs WSL (Windows Subsystem for Linux): enter this command in a terminal, then restart
+                the PC.</p>
             <pre className={'tt-command'}>wsl --install</pre>
         </Modal.Body>
         <Modal.Footer>
@@ -224,7 +222,7 @@ export function ConnectScreen(props: ConnectScreenProps) {
     // The firmware updater uses the coils itself, and nothing may be connected while Teslaterm replaces itself
     const updatingApp = useUpdateState()?.appInstall.phase === 'busy';
     const firmwareBlock = updatingApp ? 'Teslaterm is being updated.' :
-        firmwareRunning ? 'A firmware update is running. Connect once it is finished.' :
+        firmwareRunning ? 'A firmware update is running: connect once it is finished.' :
         firmwareOpen ? 'Close the firmware update window first' : undefined;
     const firstProblem = (() => {
         for (let i = 0; i < entries.length; ++i) {
@@ -239,7 +237,7 @@ export function ConnectScreen(props: ConnectScreenProps) {
             for (let j = 0; j < i; ++j) {
                 const same = sameCoilAs(entries[j].target, entries[i].target);
                 if (same) {
-                    return `Coil ${j + 1} and coil ${i + 1} are the same UD3 (${same}). Remove one or change its address.`;
+                    return `Coil ${j + 1} and coil ${i + 1} are the same UD3 (${same}): remove one or change its address.`;
                 }
             }
         }
@@ -314,8 +312,8 @@ export function ConnectScreen(props: ConnectScreenProps) {
                     The main screen opens as soon as the coils are set up; the connections finish there.
                 </p>
                 {slow && <p className={'tt-note'}>
-                    This takes longer than usual. If nothing happens, go back and check the settings (and that
-                    no other Teslaterm uses the same ports).
+                    This takes longer than usual: if nothing happens, go back and check the settings and that no
+                    other Teslaterm uses the same ports.
                 </p>}
             </>}
         </Modal.Body>
@@ -347,7 +345,7 @@ export function ConnectScreen(props: ConnectScreenProps) {
         const existing = findFavourite(config.favourites, entry.target);
         if (existing) {
             const ok = await confirm({
-                body: <>Remove <strong>{existing.name}</strong> from the favourites? The coil stays in the list.</>,
+                body: <>Remove <strong>{existing.name}</strong> from the favourites (the coil stays in the list)?</>,
                 confirmLabel: 'Remove',
                 danger: true,
                 title: 'Remove favourite',
@@ -421,7 +419,7 @@ export function ConnectScreen(props: ConnectScreenProps) {
     };
     const removeSetup = async (setup: ConnectionSetup) => {
         const ok = await confirm({
-            body: <>Delete the setup <strong>{setup.name}</strong>? The coils in it stay in your favourites.</>,
+            body: <>Delete the setup <strong>{setup.name}</strong> (its coils stay in your favourites)?</>,
             confirmLabel: 'Delete',
             danger: true,
             title: 'Delete setup',
