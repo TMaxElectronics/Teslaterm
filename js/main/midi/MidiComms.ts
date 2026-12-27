@@ -76,6 +76,9 @@ export const midiControls = {
                 if (player === activeMidiPlayer) {
                     player.seek(ms);
                     player.resume();
+                    // The update sent with the jump had the old position (the player was paused there meanwhile):
+                    // the screen (playhead, preset dropdowns, glide fader) would follow it until the next update
+                    ipcs.misc.updateMediaInfo();
                 }
             });
         } else {

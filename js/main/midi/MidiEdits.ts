@@ -223,7 +223,12 @@ export function changeTrackGlide(channel: number, value: number): string | undef
             return 'Editing tracks is locked in show mode';
         }
         const cc = Math.max(0, Math.min(127, Math.round(value)));
+        const song = media_state.settingsKey;
         glideEditThrottle.run(`${channel}:${change.tick}`, () => {
+            // Another song loaded meanwhile (a delayed value of a drag): not into that one
+            if (media_state.settingsKey !== song) {
+                return;
+            }
             const edited = editData((data) => {
                 setGlideAt(data, channel, change.tick, cc);
                 return undefined;
