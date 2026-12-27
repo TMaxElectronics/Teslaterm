@@ -450,6 +450,10 @@ export class MixerState {
         this.sendSongList();
     }
 
+    public songFileSaved(file: string, bytes: Uint8Array) {
+        this.playlist.fileSaved(file, bytes);
+    }
+
     /** The playlist with all its files and song settings as a show bundle (.zip) */
     public buildShowBundle() {
         return buildShowBundle(this.playlist.getSongs(), this.playlist.getEndMode(), this.playlist.getLoop());

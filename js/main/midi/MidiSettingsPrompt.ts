@@ -5,9 +5,9 @@ import {dismissUnsavedMidiSettings, getUnsavedMidiSettings, PendingMidiSettings,
 /*
  * Changed song settings (volumes, mutes, coil assignments, sound presets, pan, cue and stop point) are only written
  * into the MIDI file after asking: when another song is loaded, when something else in Teslaterm opens (VMS editor,
- * connect screen), and when Teslaterm is closed. Teslaterm itself remembers them either way (tt-ui-config.json); the
- * file's own settings win when it is loaded again. "Always save this session" saves without asking until Teslaterm
- * is closed.
+ * connect screen), and when Teslaterm is closed. Teslaterm itself remembers them either way (tt-ui-config.json), and
+ * they apply again when the song is loaded, unless the file was changed elsewhere since (applyMixerStateFromMIDI in
+ * midi_file.ts). "Always save this session" saves without asking until Teslaterm is closed.
  */
 
 let asking = false;

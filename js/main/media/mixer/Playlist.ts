@@ -1,3 +1,4 @@
+import * as path from "path";
 import {DroppedFile} from "../../../common/IPCConstantsToMain";
 import {SongListData} from "../../../common/IPCConstantsToRenderer";
 import {PlayerActivity} from "../../../common/MediaTypes";
@@ -40,6 +41,15 @@ export class Playlist {
 
     public getSongs(): DroppedFile[] {
         return [...this.songs];
+    }
+
+    /** A MIDI file was saved: loading it again from the list gives the saved version */
+    public fileSaved(file: string, bytes: Uint8Array) {
+        for (const song of this.songs) {
+            if (song.path && path.resolve(song.path) === path.resolve(file)) {
+                song.bytes = Array.from(bytes);
+            }
+        }
     }
 
     public getEndMode() {

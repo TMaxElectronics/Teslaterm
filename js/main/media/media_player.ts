@@ -289,6 +289,11 @@ export class PlayerState {
         this.titleInt = undefined;
     }
 
+    /** Key of the loaded song's settings, also in Live mode (settingsKey: the ones the mixer shows and changes) */
+    public get loadedSongKey() {
+        return this.liveInt ? this.songKey : this.settingsKey;
+    }
+
     /**
      * Live mode on or off. On: the song stops and the mixer gets the 16 MIDI channels of the input, with their own
      * saved settings (volume, routing, pan, forced programs); songs can't start. Off: the loaded song's mixer again.

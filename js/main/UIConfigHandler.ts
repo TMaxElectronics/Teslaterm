@@ -289,6 +289,9 @@ export function renameCoilData(oldName: string, newName: string) {
     move(config.vmsSentHash);
     for (const song of Object.values(config.mixerStateBySong || {})) {
         move(song.coilSettings);
+        if (song.sync?.coils) {
+            song.sync.coils = [...new Set(song.sync.coils.map((name) => name === oldName ? newName : name))];
+        }
     }
     configDirty = true;
 }
@@ -350,6 +353,29 @@ export function getSongSettingsEdits() {
     return songSettingsEdits;
 }
 
+/** Stores a song's settings after a change by the user; a real change is newer than what the MIDI file holds */
+function storeChangedSettings(mediaFile: string, data: SavedMixerState) {
+    const content = (state: SavedMixerState) => JSON.stringify({...state, sync: undefined});
+    if (content(data) !== content(getDefaultVolumes(mediaFile))) {
+        data.sync = {...data.sync, changedAt: Date.now()};
+    }
+    overwriteStoredMixerState(mediaFile, data);
+}
+
+/**
+ * A song's settings were written into a MIDI file (key `savedAs`: another one than `mediaFile` after "Save as", which
+ * then gets a copy of the settings). Changes made after `capturedAt` are not in the file.
+ */
+export function markSongSaved(mediaFile: string, savedAs: string, file: string, coils: string[], capturedAt: number) {
+    const settings = structuredClone(getDefaultVolumes(mediaFile));
+    const changedAt = settings.sync?.changedAt;
+    settings.sync = {coils: [...new Set([...(settings.sync?.coils || []), ...coils])], file};
+    if (changedAt > capturedAt) {
+        settings.sync.changedAt = changedAt;
+    }
+    overwriteStoredMixerState(savedAs, settings);
+}
+
 export function updateDefaultVolumes(mediaFile: string, key: VolumeKey, update: VolumeUpdate) {
     if (!mediaFile) {
         return;
@@ -361,10 +387,16 @@ export function updateDefaultVolumes(mediaFile: string, key: VolumeKey, update: 
     } else {
         const coilName = getOptionalUD3Connection(key.coil)?.getUDName();
         if (coilName) {
-            newDefaults.coilSettings[coilName] = updateVolume(key.channel, newDefaults.coilSettings[coilName], update);
+            newDefaults.coilSettings = {
+                ...newDefaults.coilSettings,
+                [coilName]: updateVolume(key.channel, newDefaults.coilSettings[coilName], update),
+            };
+            // From now on the file's settings for this coil are older
+            const coils = new Set(newDefaults.sync?.coils || []);
+            newDefaults.sync = {...newDefaults.sync, coils: [...coils.add(coilName)]};
         }
     }
-    overwriteStoredMixerState(mediaFile, newDefaults);
+    storeChangedSettings(mediaFile, newDefaults);
 }
 
 export function overwriteStoredMixerState(mediaFile: string, data: SavedMixerState) {
@@ -380,8 +412,7 @@ export function updateDefaultPan(mediaFile: string, channel: ChannelID, pan: num
     const newDefaults: SavedMixerState = {...getDefaultVolumes(mediaFile)};
     newDefaults.channelPans = [...(newDefaults.channelPans || [])];
     newDefaults.channelPans[channel] = pan;
-    uiConfig.mixerStateBySong[mediaFile] = newDefaults;
-    configDirty = true;
+    storeChangedSettings(mediaFile, newDefaults);
 }
 
 /** A channel's glide time at the start of the song (CC 5 value), set in the track's menu or on the X-Touch */
@@ -393,8 +424,7 @@ export function updateDefaultGlide(mediaFile: string, channel: ChannelID, glide:
     const newDefaults: SavedMixerState = {...getDefaultVolumes(mediaFile)};
     newDefaults.channelGlides = [...(newDefaults.channelGlides || [])];
     newDefaults.channelGlides[channel] = glide;
-    uiConfig.mixerStateBySong[mediaFile] = newDefaults;
-    configDirty = true;
+    storeChangedSettings(mediaFile, newDefaults);
 }
 
 /** A channel's fixed pan (set with the knob) is removed from the song settings: the file's pans play again */
@@ -407,8 +437,7 @@ export function clearDefaultPan(mediaFile: string, channel: ChannelID) {
     const newDefaults: SavedMixerState = {...getDefaultVolumes(mediaFile)};
     newDefaults.channelPans = [...pans];
     delete newDefaults.channelPans[channel as number];
-    uiConfig.mixerStateBySong[mediaFile] = newDefaults;
-    configDirty = true;
+    storeChangedSettings(mediaFile, newDefaults);
 }
 
 /** Sustain pedal (CC 64) of a MIDI channel ignored or not */
@@ -428,8 +457,7 @@ export function setSongSustainOff(mediaFile: string, channel: number, off: boole
     if (newDefaults.sustainOff.length === 0) {
         delete newDefaults.sustainOff;
     }
-    uiConfig.mixerStateBySong[mediaFile] = newDefaults;
-    configDirty = true;
+    storeChangedSettings(mediaFile, newDefaults);
 }
 
 /** Stop point of a song (undefined: none) */
@@ -444,8 +472,7 @@ export function setSongStop(mediaFile: string, stopMs: number | undefined) {
     } else {
         newDefaults.stopMs = Math.max(0, Math.round(stopMs));
     }
-    uiConfig.mixerStateBySong[mediaFile] = newDefaults;
-    configDirty = true;
+    storeChangedSettings(mediaFile, newDefaults);
 }
 
 /** Cue point of a song (undefined: none) */
@@ -460,8 +487,7 @@ export function setSongCue(mediaFile: string, cueMs: number | undefined) {
     } else {
         newDefaults.cueMs = Math.max(0, Math.round(cueMs));
     }
-    uiConfig.mixerStateBySong[mediaFile] = newDefaults;
-    configDirty = true;
+    storeChangedSettings(mediaFile, newDefaults);
 }
 
 /** No sound preset for a channel any more (Live mode: the input's own program changes apply) */
@@ -473,8 +499,7 @@ export function clearDefaultProgram(mediaFile: string, channel: ChannelID) {
     const newDefaults: SavedMixerState = {...getDefaultVolumes(mediaFile)};
     newDefaults.channelPrograms = [...newDefaults.channelPrograms];
     delete newDefaults.channelPrograms[channel];
-    uiConfig.mixerStateBySong[mediaFile] = newDefaults;
-    configDirty = true;
+    storeChangedSettings(mediaFile, newDefaults);
 }
 
 export function updateDefaultProgram(mediaFile: string, channel: ChannelID, programID: number) {
@@ -487,7 +512,6 @@ export function updateDefaultProgram(mediaFile: string, channel: ChannelID, prog
         const newDefaults: SavedMixerState = {...getDefaultVolumes(mediaFile)};
         newDefaults.channelPrograms = [...newDefaults.channelPrograms];
         newDefaults.channelPrograms[channel] = programName;
-        uiConfig.mixerStateBySong[mediaFile] = newDefaults;
-        configDirty = true;
+        storeChangedSettings(mediaFile, newDefaults);
     }
 }

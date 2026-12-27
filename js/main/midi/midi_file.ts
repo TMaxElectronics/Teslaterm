@@ -3,6 +3,7 @@ import {glideChangeAt, programChangeAt, SongTimeline} from "../../common/SongTim
 import {GLIDE_CC_KEY} from "../../common/Glide";
 import {firstNoteTicks, isTrackStart} from "./SongStart";
 import {TempoMap} from "./TempoMap";
+import * as crypto from "crypto";
 import fs from "fs";
 import * as path from "path";
 import {MidiData, MidiEvent, parseMidi, writeMidi} from "midi-file";
@@ -14,7 +15,8 @@ import {CoilMixerState, SavedMixerState} from "../../common/UIConfig";
 import {forEachCoil, getMixer, getOptionalUD3Connection, isMulticoil} from "../connection/connection";
 import {ipcs, processIPC} from "../ipc/IPCProvider";
 import {LoadedMixerState, media_state} from "../media/media_player";
-import {getDefaultVolumes, getSongSettingsEdits, getUIConfig} from "../UIConfigHandler";
+import {getDefaultVolumes, getSongSettingsEdits, getUIConfig, markSongSaved} from "../UIConfigHandler";
+import {songSettingsKey} from "../media/SongSettingsKey";
 import {midiControls, startCurrentMidiFile, stopMidiFile} from "./MidiComms";
 import {PAN_CC_KEY, VOLUME_CC_KEY} from "./MidiMessages";
 
@@ -51,6 +53,8 @@ interface MIDIStoredMixerState {
     cueMs?: number;
     stopMs?: number;
     sustainOff?: number[];
+    // Time (ms) of the settings (not in files saved by older versions)
+    savedAt?: number;
 }
 
 /** Changed song settings that can be written into a MIDI file (asked first, see MidiSettingsPrompt.ts) */
@@ -60,6 +64,10 @@ export interface PendingMidiSettings {
     midi: MidiData;
     state: MIDIStoredMixerState;
     json: string;
+    // Key of the settings in Teslaterm, the time they were read, and the connected coils that are part of them
+    key: string;
+    capturedAt: number;
+    coils: string[];
 }
 
 const META_PREFIX = 'ud3_teslaterm__';
@@ -172,6 +180,11 @@ function stableJson(value: any): string {
     return JSON.stringify(value);
 }
 
+/** Hash of the settings in a file, without the time they were saved */
+function settingsHash(stored: MIDIStoredMixerState) {
+    return crypto.createHash('md5').update(stableJson({...stored, savedAt: undefined})).digest('hex');
+}
+
 function setSaved(json: string | undefined) {
     savedJson = json;
     savedAtEdit = getSongSettingsEdits();
@@ -255,7 +268,7 @@ function currentStoredState(): MIDIStoredMixerState | undefined {
     if (!currentMidiSource || !currentMidiFile) {
         return undefined;
     }
-    const mixerData = getDefaultVolumes(media_state.settingsKey);
+    const mixerData = getDefaultVolumes(media_state.loadedSongKey);
     const previous = getStoredMixerData(currentMidiFile);
     // Coils in the file that aren't connected now keep their entries; connected ones get their current settings
     const coils: StoredCoil[] = [...(previous?.coils || [])];
@@ -285,6 +298,20 @@ function currentStoredState(): MIDIStoredMixerState | undefined {
     };
 }
 
+function makePending(state: MIDIStoredMixerState, json: string): PendingMidiSettings {
+    const {coilSettings} = getDefaultVolumes(media_state.loadedSongKey);
+    return {
+        capturedAt: Date.now(),
+        coils: connectedCoilIdentities().map((c) => c.name).filter((name) => coilSettings[name]),
+        json,
+        key: media_state.loadedSongKey,
+        midi: currentMidiFile,
+        name: path.basename(currentMidiSource),
+        source: currentMidiSource,
+        state,
+    };
+}
+
 /** The loaded MIDI song's settings if they differ from what its file holds, else undefined */
 export function getUnsavedMidiSettings(): PendingMidiSettings | undefined {
     const state = currentStoredState();
@@ -301,18 +328,21 @@ export function getUnsavedMidiSettings(): PendingMidiSettings | undefined {
     if (!fileEdited && json === savedJson) {
         return undefined;
     }
-    return {json, midi: currentMidiFile, name: path.basename(currentMidiSource), source: currentMidiSource, state};
+    return makePending(state, json);
 }
 
 /** Writes settings into their MIDI file (also for a song that isn't loaded any more) */
 export async function writeMidiSettings(pending: PendingMidiSettings) {
-    const withMixer = addStoredMixerData(pending.midi, pending.state);
+    const withMixer = addStoredMixerData(pending.midi, {...pending.state, savedAt: pending.capturedAt});
     const newBytes = Buffer.from(writeMidi(withMixer));
     // Never write a file that can't be read back
     parseMidi(newBytes);
     const temp = pending.source + '.tt-tmp';
     await fs.promises.writeFile(temp, newBytes);
     await fs.promises.rename(temp, pending.source);
+    getMixer()?.songFileSaved(pending.source, newBytes);
+    const savedAs = songSettingsKey({bytes: [], name: path.basename(pending.source)});
+    markSongSaved(pending.key, savedAs, settingsHash(getStoredMixerData(withMixer)), pending.coils, pending.capturedAt);
     if (pending.source === currentMidiSource) {
         currentMidiFile = withMixer;
         savedData = withMixer;
@@ -335,10 +365,7 @@ export function currentSongForSaving(): PendingMidiSettings | undefined {
     if (!state) {
         return undefined;
     }
-    return {
-        json: stableJson(state), midi: currentMidiFile, name: path.basename(currentMidiSource), source: currentMidiSource,
-        state,
-    };
+    return makePending(state, stableJson(state));
 }
 
 /** "Save as": from now on the loaded song is this file */
@@ -424,10 +451,43 @@ export function midiFileEdited() {
     return isFileEdited();
 }
 
+/**
+ * The settings in the MIDI file or the ones Teslaterm stored for the song (`state`): the newer ones apply, as a whole.
+ * - The file is as it was when last loaded or saved here: Teslaterm's (they contain the changes that weren't saved).
+ * - The file was changed elsewhere: the file's, unless Teslaterm's have an unsaved change from after the file was saved.
+ * - Not known yet (first load, or stored by an older version): the file's.
+ * A coil whose settings in the file never applied here (it wasn't connected) gets those in any case.
+ */
 function applyMixerStateFromMIDI(state: SavedMixerState, midi: MidiData) {
     const midiData = getStoredMixerData(midi);
     if (!midiData) {
         return;
+    }
+    const file = settingsHash(midiData);
+    const {changedAt, coils = []} = state.sync || {};
+    const keepOurs = state.sync?.file === file || changedAt > midiData.savedAt;
+    if (!keepOurs) {
+        applySongSettings(state, midiData);
+    }
+    const applied = applyCoilSettings(state, midiData.coils || [], keepOurs ? coils : []);
+    state.sync = {coils: keepOurs ? [...coils, ...applied] : applied, file};
+    if (keepOurs && changedAt !== undefined) {
+        state.sync.changedAt = changedAt;
+    }
+}
+
+function applySongSettings(state: SavedMixerState, midiData: MIDIStoredMixerState) {
+    const masterState = state.masterSettings;
+    if (midiData.savedAt !== undefined) {
+        // The file holds everything there was: what is missing in it was removed
+        delete state.cueMs;
+        delete state.stopMs;
+        delete state.sustainOff;
+        delete state.channelPans;
+        delete state.channelGlides;
+        state.channelPrograms = [];
+        masterState.masterSetting = {};
+        masterState.channelSettings = [];
     }
     if (midiData.cueMs !== undefined) {
         state.cueMs = midiData.cueMs;
@@ -449,7 +509,6 @@ function applyMixerStateFromMIDI(state: SavedMixerState, midi: MidiData) {
     if (midiData.channelGlides) {
         state.channelGlides = [...midiData.channelGlides];
     }
-    const masterState = state.masterSettings;
     masterState.masterSetting = {
         ...masterState.masterSetting,
         ...midiData.masterVolume,
@@ -462,12 +521,17 @@ function applyMixerStateFromMIDI(state: SavedMixerState, midi: MidiData) {
             };
         }
     });
-    // Coil assignments and per-coil volumes: the file's settings win
+}
+
+/** Coil assignments and per-coil volumes of the connected coils, except `skip`; returns the coils that got theirs */
+function applyCoilSettings(state: SavedMixerState, stored: StoredCoil[], skip: string[]): string[] {
+    const applied: string[] = [];
     const matchedByName: string[] = [];
     for (const identity of connectedCoilIdentities()) {
-        const found = findStoredCoil(midiData.coils || [], identity);
+        const found = skip.includes(identity.name) ? undefined : findStoredCoil(stored, identity);
         if (found) {
             state.coilSettings[identity.name] = structuredClone(found.entry.settings);
+            applied.push(identity.name);
             if (found.byName) {
                 matchedByName.push(identity.name);
             }
@@ -482,6 +546,7 @@ function applyMixerStateFromMIDI(state: SavedMixerState, midi: MidiData) {
             'coil-match-by-name',
         );
     }
+    return applied;
 }
 
 export function guessMicrosecondsPerQuarter(data: MidiData) {
@@ -552,7 +617,7 @@ function warnSeveralVolumes(volumesByChannel: Map<ChannelID, number[]>) {
 }
 
 function updateMixerState(mixer: SavedMixerState): LoadedMixerState {
-    // TODO which data should have priority over what? Also probably add a reset button
+    // TODO probably add a reset button
     try {
         applyMixerStateFromMIDI(mixer, currentMidiFile);
     } catch (e) {

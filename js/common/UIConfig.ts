@@ -91,6 +91,17 @@ export interface SavedMixerState {
     stopMs?: number;
     // MIDI channels whose sustain pedal (CC 64) is ignored
     sustainOff?: number[];
+    // Which is newer when a MIDI file with its own settings is loaded: the file or this (main/midi/midi_file.ts)
+    sync?: SongSync;
+}
+
+export interface SongSync {
+    // Hash of the settings in the MIDI file when it was last loaded or saved: another one now = changed elsewhere
+    file?: string;
+    // Coils (by UD3 name) whose settings here already include the file's
+    coils?: string[];
+    // Time (ms) of the last change that isn't in the file
+    changedAt?: number;
 }
 
 export interface FullUIConfig {
