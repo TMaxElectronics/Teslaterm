@@ -41,6 +41,7 @@ import {
     replacePanRange,
     setGlideAt,
     setAllPrograms,
+    setConstantPan,
     setProgramChangeAt,
     simplifyChords,
     transposeChannel,
@@ -265,6 +266,27 @@ function writeRecordedPan() {
     }
 }
 
+/** Pan as the knob shows it: C, L1..L64, R1..R63 */
+function panText(pan: number) {
+    return pan === 64 ? 'C' : pan < 64 ? `L${64 - pan}` : `R${pan - 64}`;
+}
+
+/**
+ * After undo / redo: the pan knobs of tracks without a fixed pan show the file's first pan again ("Keep pan constant"
+ * undone: the one before)
+ */
+function refreshFilePans() {
+    const pans = new Map<number, number>();
+    for (const track of currentMidiFile?.tracks ?? []) {
+        for (const event of track) {
+            if (event.type === 'controller' && event.controllerType === 10 && !pans.has(event.channel)) {
+                pans.set(event.channel, event.value);
+            }
+        }
+    }
+    getMixer()?.setFilePans(pans);
+}
+
 function msToTick(ms: number) {
     return Math.max(0, Math.round(currentTempoMap?.msToTick(ms) ?? 0));
 }
@@ -474,6 +496,21 @@ async function handle(request: MidiEditRequest) {
             }
             break;
         }
+        case 'panConstant': {
+            // The knob's position: the track's fixed pan if it has one, else the file's first pan
+            const {channel} = request;
+            const pan = getMixer()?.getPan(channel) ?? 64;
+            const done = editData((data) => {
+                const removed = setConstantPan(data, channel, pan);
+                return `Channel ${channel + 1}: ${removed} pan value${removed === 1 ? '' : 's'} replaced by one ` +
+                    `(${panText(pan)}; undo with Ctrl+Z)`;
+            });
+            if (done) {
+                // The file's (now constant) pan plays, not a fixed pan of the knob
+                getMixer()?.clearPanOverride(channel, pan);
+            }
+            break;
+        }
         case 'panRecord':
             setPanRecordArmed(request.channel, request.on);
             break;
@@ -483,6 +520,8 @@ async function handle(request: MidiEditRequest) {
                 toast('Stop the song first to undo track edits', ToastSeverity.warning);
             } else if (!undoMidiEdit()) {
                 toast('Nothing to undo');
+            } else {
+                refreshFilePans();
             }
             break;
         case 'redo':
@@ -491,6 +530,8 @@ async function handle(request: MidiEditRequest) {
                 toast('Stop the song first to redo track edits', ToastSeverity.warning);
             } else if (!redoMidiEdit()) {
                 toast('Nothing to redo');
+            } else {
+                refreshFilePans();
             }
             break;
         case 'save': {

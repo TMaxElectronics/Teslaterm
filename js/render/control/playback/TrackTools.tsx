@@ -231,6 +231,8 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
     const {maxMs: glideMaxMs} = trackGlideMax(props.glideCoils);
     const sustainOff = state.sustainOff.includes(at.channel);
     const panArmed = state.panRecord.includes(at.channel);
+    // The file changes the track's pan during the song (as counted for the bar under its notes)
+    const panChanges = Math.max(0, (model.timeline?.pans?.[at.channel]?.length ?? 1) - 1);
     const run = (request: MidiEditRequest) => {
         sendMidiEdit(request);
         props.close();
@@ -301,6 +303,10 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
                 props.close();
             }}>Draw the pan on the lane</button>
         </Hint>}
+        {item(`Keep pan constant${panChanges > 0 ? ` (${panChanges} pan changes)` : ''}`,
+            {channel: at.channel, kind: 'panConstant'}, stopped && panChanges > 0,
+            editHint ?? (panChanges > 0 ? 'Removes the pan changes; the track stays where the Pan knob is.' :
+                'This track has no pan changes.'))}
         <div className={'dropdown-divider'}/>
         {header('Program changes')}
         {item(`Add a program change at ${formatTime(position)}`, {channel: at.channel, kind: 'programAt', ms: position,

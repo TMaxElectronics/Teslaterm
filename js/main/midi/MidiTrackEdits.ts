@@ -330,6 +330,25 @@ export function replacePanRange(data: MidiData, channel: number, fromTick: numbe
 }
 
 /**
+ * "Keep pan constant": every pan (CC 10) of a channel goes, one pan at the very start replaces them (in the track
+ * that has most of the channel's events). Returns the number of pans removed.
+ */
+export function setConstantPan(data: MidiData, channel: number, pan: number): number {
+    const isPan = (e: MidiEvent) => e.type === 'controller' && e.channel === channel && e.controllerType === 10;
+    const tracks = data.tracks.map(toAbsolute);
+    const removed = tracks.reduce((sum, track) => sum + track.filter((p) => isPan(p.event)).length, 0);
+    const kept = tracks.map((track) => track.filter((p) => !isPan(p.event)));
+    const counts = kept.map((t) => t.filter((p) => 'channel' in p.event && p.event.channel === channel).length);
+    const target = kept[Math.max(0, counts.indexOf(Math.max(...counts)))];
+    target.push({
+        event: {channel, controllerType: 10, deltaTime: 0, type: 'controller', value: Math.max(0, Math.min(127, pan))},
+        tick: 0,
+    });
+    rebuild(data, kept);
+    return removed;
+}
+
+/**
  * Removes a channel: all its events in every track. A track that only held this channel (and no tempo or time
  * signature) is removed with it; the first track always stays.
  */

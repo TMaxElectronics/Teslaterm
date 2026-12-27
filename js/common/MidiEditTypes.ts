@@ -31,6 +31,8 @@ export type MidiEditRequest =
     {kind: 'resetPresets'} |
     // Replaces the track's pan changes from fromMs to toMs by these (drawn on the lane); the file's pan continues after
     {kind: 'panRange', channel: number, fromMs: number, toMs: number, points: Array<{ms: number, pan: number}>} |
+    // "Keep pan constant": all the track's pan changes go, it keeps the pan knob's position for the whole song
+    {kind: 'panConstant', channel: number} |
     // "Record pan": while the song plays, the track's pan movements are recorded into the file (main/midi/PanRecorder.ts)
     {kind: 'panRecord', channel: number, on: boolean} |
     {kind: 'undo'} |
