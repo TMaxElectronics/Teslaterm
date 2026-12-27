@@ -942,7 +942,16 @@
     min-width: 0;
 }
 
-.tt-track-head-main > span:first-child { flex: 1; }
+.tt-track-head-main > span:first-child {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* "Normalize" in the track list header: lower than other chip buttons, the header is 28 px */
+.tt-chip-btn.tt-track-head-btn { height: 22px; padding: 0 8px; font-size: 11px; }
 .tt-track-head-vol { width: 34px; text-align: center; }
 
 .tt-track {
@@ -1607,6 +1616,9 @@
 .tt-led.tt-led-on { background: var(--tt-ok); box-shadow: 0 0 3px color-mix(in srgb, var(--tt-ok) 60%, transparent); }
 .tt-led-yellow.tt-led-on { background: var(--tt-warn-strong); box-shadow: 0 0 3px color-mix(in srgb, var(--tt-warn-strong) 60%, transparent); }
 .tt-led-red.tt-led-on { background: var(--tt-live); box-shadow: 0 0 3px color-mix(in srgb, var(--tt-live) 60%, transparent); }
+/* Coil without link (CoilDataZone): the last level stays, in grey */
+.tt-led-meter.tt-stale .tt-led { background: var(--tt-sunken); }
+.tt-led-meter.tt-stale .tt-led.tt-led-on { background: var(--tt-off); box-shadow: none; }
 
 .tt-fader-value {
     font-size: 13px;
@@ -1925,6 +1937,9 @@
 
 .tt-arc-name { margin-top: 3px; font-size: 11px; color: var(--tt-muted); white-space: nowrap; }
 .tt-arc-coil { font-size: 11px; font-weight: 600; white-space: nowrap; }
+/* Coil without link (CoilDataZone): the last value stays, in grey; the arc is grey too (Controls.tsx) */
+.tt-arc-gauge.tt-stale { border-color: var(--tt-border) !important; }
+.tt-arc-gauge.tt-stale .tt-arc-value-text { color: var(--tt-muted); }
 
 /* ── Narrow windows ─────────────────────────────────────────────────────── */
 @media (max-width: 900px) {
@@ -2983,6 +2998,7 @@ button.tt-sidebar-rail-btn:hover { color: var(--tt-text); }
 .tt-sig-summary { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; }
 .tt-sig-summary-ok { color: var(--tt-ok-text); }
 .tt-sig-summary-bad { color: var(--tt-fault-text); }
+.tt-sig-summary-stale { color: var(--tt-muted); }
 .tt-sig-section { display: flex; flex-direction: column; gap: 6px; }
 .tt-sig-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
 .tt-sig-grid > .tt-hint-anchor { display: block; min-width: 0; }
@@ -3026,6 +3042,9 @@ button.tt-sidebar-rail-btn:hover { color: var(--tt-text); }
 .tt-sig-chip.tt-sig-ok { border-color: color-mix(in srgb, var(--tt-ok) 60%, var(--tt-border)); color: var(--tt-ok-text); }
 .tt-sig-chip.tt-sig-unknown { color: var(--tt-muted); border-style: dashed; }
 .tt-sig-chip.tt-sig-neutral { color: var(--tt-muted); }
+/* Coil without link: the last values stay, greyed */
+.tt-sig-card.tt-sig-stale .tt-sig-value { color: var(--tt-muted); }
+.tt-sig-card.tt-sig-stale .tt-sig-bar > span { background: var(--tt-off); }
 
 /* Duty compressor (visual editor in the Settings tab) */
 .tt-comp-switch { display: inline-flex; align-items: center; gap: 6px; text-transform: none; }

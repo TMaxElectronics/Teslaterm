@@ -171,7 +171,9 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
     // The coils the track plays on (their max glide times); the first one's times are shown
     glideCoils: CoilInfo[],
     // Opens drawing the pan on the track's lane
-    onDrawPan?: () => any}) {
+    onDrawPan?: () => any,
+    // "Normalize active tracks" (MusicPanel.tsx planNormalize): the hint says what it does or why it can't
+    normalize?: {enabled: boolean, hint: string, run: () => any}}) {
     const {model, at} = props;
     const state = useMidiEditState();
     const menu = useRef<HTMLDivElement>(null);
@@ -323,6 +325,16 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
             stopped && allPrograms > 0, editHint ?? 'Removes the program changes during the song in every track.')}
         {item(`Remove all glide time changes in this file (${allGlides})`, {kind: 'removeAllGlides'},
             stopped && allGlides > 0, editHint ?? 'Removes the glide time changes during the song in every track.')}
+        {props.normalize && <>
+            {header('Mixer')}
+            <Hint hint={props.normalize.hint} placement={'right'}>
+                <button type={'button'} className={'dropdown-item'} disabled={!props.normalize.enabled}
+                    onClick={() => {
+                        props.normalize.run();
+                        props.close();
+                    }}>Normalize active tracks</button>
+            </Hint>
+        </>}
         <div className={'dropdown-divider'}/>
         {item('Undo', {kind: 'undo'}, state.canUndo && stopped)}
     </div>;

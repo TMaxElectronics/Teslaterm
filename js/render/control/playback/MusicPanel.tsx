@@ -38,6 +38,59 @@ export interface TrackUIState {
     solo: boolean;
 }
 
+/** "Normalize active tracks": what it would do now, or why it does nothing */
+export interface NormalizePlan {
+    // The track volumes to set (only those that change)
+    changes: {id: TrackInfo['id'], volumePercent: number}[];
+    // Why there is nothing to do, else undefined
+    reason?: string;
+}
+
+/**
+ * Scales (multiplies, never shifts) the track volumes of the tracks that play now: not muted, and only the soloed ones
+ * if any track is soloed. The loudest of them that has notes goes to 100 %, the others keep their ratio to it (rounded
+ * to whole percent). Muted and not soloed tracks keep their volumes, so does the track volume per coil.
+ */
+export function planNormalize(model: ScreenModel, trackUI: Map<string, TrackUIState>): NormalizePlan {
+    const anySolo = [...trackUI.values()].some((t) => t.solo);
+    const active = model.mixer.tracks.filter((track) => {
+        const ui = trackUI.get(String(track.id));
+        // The SID noise "channel" isn't a track of its own
+        return track.id !== 'sidSpecial' && !ui?.muted && (!anySolo || ui?.solo);
+    });
+    // Until the notes are known (SID preview still running), every active track counts
+    const notes = model.timeline?.notes;
+    const playing = notes ? active.filter((t) => typeof t.id === 'number' && (notes[t.id]?.length ?? 0) > 0) : active;
+    if (playing.length === 0) {
+        return {changes: [], reason: 'No active track with notes.'};
+    }
+    const loudest = Math.max(...playing.map((t) => t.volume.volumePercent));
+    if (loudest >= 99.5) {
+        return {changes: [], reason: 'The loudest active track is already at 100 %.'};
+    } else if (loudest <= 0) {
+        return {changes: [], reason: 'The active tracks are all at 0 %.'};
+    }
+    const factor = 100 / loudest;
+    const changes: NormalizePlan['changes'] = [];
+    for (const track of active) {
+        // A track without notes louder than the loudest one with notes: it stops at 100 %
+        const volumePercent = Math.min(100, Math.round(track.volume.volumePercent * factor));
+        if (volumePercent !== track.volume.volumePercent) {
+            changes.push({id: track.id, volumePercent});
+        }
+    }
+    return {changes};
+}
+
+/** Applies a plan like moving the track volume knobs by hand (saved with the song, sent to the coils at once) */
+export function runNormalize(plan: NormalizePlan) {
+    for (const change of plan.changes) {
+        actions.setVolume({channel: change.id}, {volumePercent: change.volumePercent});
+    }
+}
+
+export const NORMALIZE_HINT = 'Scales the active tracks so the loudest is at 100 %.';
+
 export interface MusicPanelProps {
     model: ScreenModel;
     trackUI: Map<string, TrackUIState>;
@@ -738,7 +791,14 @@ function TrackRow(props: MusicPanelProps & {track: TrackInfo, isSid: boolean, vi
         (menu ? ' tt-track-menu-open' : '')} onContextMenu={openMenu}>
         {menu && <TrackToolsMenu model={model} at={menu} pxPerMs={menu.pxPerMs} currentProgram={shownProgram}
             startGlide={track.glide ?? 0} glideCoils={routedCoils.length > 0 ? routedCoils : model.coils}
-            close={() => setMenu(undefined)} onDrawPan={() => setDrawPan(true)}/>}
+            close={() => setMenu(undefined)} onDrawPan={() => setDrawPan(true)} normalize={(() => {
+                const plan = planNormalize(model, props.trackUI);
+                return {
+                    enabled: plan.changes.length > 0,
+                    hint: plan.reason ?? NORMALIZE_HINT,
+                    run: () => runNormalize(plan),
+                };
+            })()}/>}
         <div className={'tt-track-main'}>
         <div className={'tt-track-buttons'}>
             <Hint hint={noise ? 'The noise channel can only be turned down (Hypervoice has its own row below)' :
@@ -977,6 +1037,7 @@ function TrackList(props: MusicPanelProps) {
     // doesn't flicker while resizing; the panel's own height doesn't change with the switch)
     const panelHeight = useParentHeight(container);
     const tracksMinHeight = useTracksMinHeight(container);
+    const normalize = planNormalize(model, props.trackUI);
     const [slimZoom, setSlimZoom] = useState(false);
     useEffect(() => {
         if (panelHeight > 0) {
@@ -1133,6 +1194,12 @@ function TrackList(props: MusicPanelProps) {
         <div className={'tt-track-head'}>
             <div className={'tt-track-head-main'}>
                 <span>{isSid ? 'SID voice · coils' : 'Track · channel · sound preset · coils'}</span>
+                {!live && <Hint hint={normalize.reason ?? NORMALIZE_HINT}>
+                    <button type={'button'} className={'tt-chip-btn tt-track-head-btn'}
+                        disabled={normalize.changes.length === 0} onClick={() => runNormalize(normalize)}>
+                        Normalize
+                    </button>
+                </Hint>}
                 {!isSid && <span className={'tt-track-head-vol'}>Pan</span>}
                 <span className={'tt-track-head-vol'}>Vol</span>
             </div>
