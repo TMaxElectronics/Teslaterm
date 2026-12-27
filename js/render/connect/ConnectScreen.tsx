@@ -107,10 +107,8 @@ function TopBar(props: TopBarProps) {
     const dark = props.config.darkMode;
     return <header className={'tt-connect-topbar'}>
         <Hint
-            hint={props.firmwareRunning ?
-                'A firmware update is running. Click to show its window.' :
-                'Update the firmware of your coils (UD3 over USB/serial or Fibernet, Fibernet itself over the ' +
-                'network). Opens its own window: the coils are made safe (kill bit, bus off and discharged) first.'}
+            hint={props.firmwareRunning ? 'A firmware update is running; click to show its window.' :
+                'Update the firmware of your coils, in a window of its own.'}
             placement={'bottom'}
         >
             <Button
@@ -125,8 +123,7 @@ function TopBar(props: TopBarProps) {
             </Button>
         </Hint>
         <Hint
-            hint={'Open a black box recording (.zip) to look at the telemetry and events of an earlier session, e.g. ' +
-                'after a fault. While connected, save one from the top bar menu: Save black box recording'}
+            hint={'Open a black box recording (.zip) of an earlier session.'}
             placement={'bottom'}
         >
             <Button
@@ -141,8 +138,7 @@ function TopBar(props: TopBarProps) {
             </Button>
         </Hint>
         <Hint
-            hint={'The online check for new releases of the UD3 firmware and of Teslaterm (on / off), what it found, ' +
-                'and the versions and UD3s you chose to ignore'}
+            hint={'The online check for new UD3 firmware and Teslaterm releases.'}
             placement={'bottom'}
         >
             <Button variant={'outline-secondary'} size={'sm'} onClick={props.openUpdates}>

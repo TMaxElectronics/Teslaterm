@@ -124,8 +124,7 @@ export function AdvancedOptionsForm(props: AdvancedOptionsProps) {
                         id={'adv-vms-file'}
                         title={'VMS presets from a file'}
                         description={'Load these sound presets at every start instead of the built-in default.'}
-                        hint={'Teslaterm starts with these presets and checks on connect that the coils hold them. ' +
-                            'Opening other presets later replaces them until Teslaterm is restarted.'}
+                        hint={'The VMS presets Teslaterm starts with and checks on the coils.'}
                         enabled={!!options.vmsFile}
                         setEnabled={(on) => on ? vmsPicker.current?.click() : set({vmsFile: undefined})}
                     >
@@ -152,9 +151,7 @@ export function AdvancedOptionsForm(props: AdvancedOptionsProps) {
                         id={'adv-sid-lengths'}
                         title={'SID song lengths (HVSC)'}
                         description={'Use the HVSC song length database (Songlengths.md5) for the length of .sid tunes.'}
-                        hint={'The file comes with the High Voltage SID Collection (DOCUMENTS/Songlengths.md5). ' +
-                            'Without it, or for tunes not in it, Teslaterm finds the length by playing the tune ' +
-                            'through quickly (up to 4 minutes).'}
+                        hint={'Song lengths file of the High Voltage SID Collection (Songlengths.md5).'}
                         enabled={!!options.sidSongLengthsFile}
                         setEnabled={(on) => on ? lengthsPicker.current?.click() : set({sidSongLengthsFile: undefined})}
                     >
@@ -168,8 +165,7 @@ export function AdvancedOptionsForm(props: AdvancedOptionsProps) {
                         id={'adv-midi-input'}
                         title={'Use MIDI devices on this computer'}
                         description={'Play the coil live from a MIDI keyboard or other MIDI device.'}
-                        hint={'Note: due to a Chromium limitation Teslaterm then occupies all MIDI ports of this ' +
-                            'computer, which can get in the way of other programs or external interrupters.'}
+                        hint={'Teslaterm then occupies all MIDI ports of this computer.'}
                         enabled={options.enableMIDIInput}
                         setEnabled={(enableMIDIInput) => set({enableMIDIInput})}
                     />
@@ -177,8 +173,7 @@ export function AdvancedOptionsForm(props: AdvancedOptionsProps) {
                         id={'adv-rtpmidi'}
                         title={'Network MIDI (RTP-MIDI)'}
                         description={'Receive MIDI from other computers or a DAW over the network.'}
-                        hint={'Starts an RTP-MIDI / AppleMIDI session that other devices can connect to, ' +
-                            'e.g. with rtpMIDI on Windows or Audio MIDI Setup on macOS.'}
+                        hint={'Starts an RTP-MIDI (AppleMIDI) session that other devices can connect to.'}
                         enabled={options.midiOptions.runMidiServer}
                         setEnabled={(runMidiServer) => setMidi({runMidiServer})}
                     >
@@ -218,8 +213,7 @@ export function AdvancedOptionsForm(props: AdvancedOptionsProps) {
                         id={'adv-netsid'}
                         title={'NetSID server'}
                         description={'Play C64 SID music sent over the network, e.g. from ACID64.'}
-                        hint={'Emulates a network SID device: SID players that support NetSID can send their ' +
-                            'music to the coil.'}
+                        hint={'Lets SID players that support NetSID send their music to the coil.'}
                         enabled={options.netSidOptions.enabled}
                         setEnabled={(enabled) => setSid({enabled})}
                     >
@@ -235,8 +229,7 @@ export function AdvancedOptionsForm(props: AdvancedOptionsProps) {
                         id={'adv-xtouch'}
                         title={'Connect X-Touch console'}
                         description={'Control the mixer, transport and playlist with a Behringer X-Touch.'}
-                        hint={'The X-Touch is connected over the network (set it to MC mode, network). Its faders ' +
-                            'control the coil and track volumes, its keys playback and the playlist.'}
+                        hint={'Use a Behringer X-Touch on the network to control volumes and playback.'}
                         enabled={xTouchOn}
                         setEnabled={(on) => setMixer({
                             type: on ? PhysicalMixerType.behringer_x_touch : PhysicalMixerType.none,

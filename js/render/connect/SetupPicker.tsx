@@ -61,7 +61,7 @@ function SetupRow(props: SetupPickerProps & {setup: ConnectionSetup, renaming: b
         />
         <IconButton
             icon={'arrow-repeat'}
-            hint={'Update: replace what is saved in this setup with the current list of coils and advanced options'}
+            hint={'Replace this setup with the current coils and advanced options.'}
             disabled={!props.canSave}
             onClick={() => props.overwrite(setup)}
         />

@@ -217,25 +217,22 @@ export interface ConnectionTypeInfo {
 /** User-facing names and explanations of the connection types, in the order they should be offered */
 export const CONNECTION_TYPE_INFO: ConnectionTypeInfo[] = [
     {
-        hint: 'A UD3 connected to this computer by USB or a serial adapter. This is the usual way to connect.',
+        hint: 'A UD3 connected to this computer by USB or a serial adapter (the usual way).',
         label: 'USB / Serial',
         type: UD3ConnectionType.serial_min,
     },
     {
-        hint: 'A UD3 reachable over the network, e.g. through a Fibernet/Ethernet interface, or the UD3 simulator.',
+        hint: 'A UD3 on the network, e.g. through a Fibernet interface.',
         label: 'Network (UDP)',
         type: UD3ConnectionType.udp_min,
     },
     {
-        hint: 'Plain text terminal without the MIN protocol. Only for very old UD3 firmware: ' +
-            'most features (telemetry, scope, music) are not available.',
+        hint: 'Plain text terminal without the MIN protocol, only for very old UD3 firmware.',
         label: 'Serial, plain text (legacy)',
         type: UD3ConnectionType.serial_plain,
     },
     {
-        hint: 'A coil without hardware: Teslaterm starts the real UD3 firmware as a program on this computer and ' +
-            'connects to it. For trying things out, e.g. settings, songs and VMS maps. It can start with the ' +
-            'settings of a coil you connected before.',
+        hint: 'A coil without hardware: the real UD3 firmware runs as a program on this computer.',
         label: 'Simulated Coil',
         type: UD3ConnectionType.sim_min,
     },

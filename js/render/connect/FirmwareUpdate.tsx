@@ -237,7 +237,7 @@ function BusReadout(props: {coil: FirmwareCoilState, dischargedVolts: number}) {
     }
     const discharged = coil.busVolts !== undefined && coil.busVolts < props.dischargedVolts;
     return <div className={'tt-fw-readouts'}>
-        {coil.busVolts !== undefined && <Hint hint={`Bus voltage. Counts as discharged below ${props.dischargedVolts} V.`}>
+        {coil.busVolts !== undefined && <Hint hint={`Bus voltage (discharged below ${props.dischargedVolts} V)`}>
             <span className={'tt-fw-chip ' + (discharged ? 'tt-fw-chip-good' : 'tt-fw-chip-warn')}>
                 <Icon name={discharged ? 'battery' : 'battery-charging'}/> {coil.busVolts.toFixed(0)} V
             </span>
@@ -277,10 +277,8 @@ function RunningCoil(props: {coil: FirmwareCoilState, index: number, dischargedV
         <div className={'tt-fw-coil-detail'}>
             {coil.part && <div
                 className={'tt-fw-part'}
-                title={coil.part.total > 1 ?
-                    'This coil gets two updates, one after the other: first the UD3 firmware (the coil\'s driver), ' +
-                    'then the Fibernet firmware (its network interface)' :
-                    'The firmware that is being updated on this coil'}
+                title={coil.part.total > 1 ? 'This coil gets the UD3 firmware first, then the Fibernet firmware.' :
+                'The firmware that is being updated on this coil'}
             >
                 {coil.part.total > 1 ? `Update ${coil.part.index} of ${coil.part.total}: ` : 'Updating: '}
                 <b>{coil.part.what}</b>
@@ -401,9 +399,7 @@ function ReleasePanel(props: ReleasePanelProps) {
             <div className={'tt-fw-release-board'}>
                 <span className={'tt-fw-release-label'}>
                     Board
-                    <Hint hint={'A release has one file per UD3 board type. ' + BOARD_HELP.TQFP + '. ' + BOARD_HELP.QFN +
-                        '. Newer firmware reports its board, so Teslaterm knows it for UD3s that were connected ' +
-                        'before.'}>
+                    <Hint hint={'A release has one firmware file per UD3 board type.'}>
                         <Icon name={'question-circle'} className={'tt-field-help'}/>
                     </Hint>
                 </span>
@@ -422,8 +418,7 @@ function ReleasePanel(props: ReleasePanelProps) {
                 <span className={'tt-spacer'}/>
                 <Hint hint={!target ? 'Choose the board first' : !asset ?
                     `Release ${release.version} has no file for ${target} boards` :
-                    `Downloads ${asset.name} from github.com, checks that it is a complete firmware file and puts ` +
-                    'it in as the UD3 firmware above. Nothing is written to a UD3 yet.'}>
+                    `Downloads ${asset.name} and uses it as the UD3 firmware above`}>
                     <Button size={'sm'} disabled={!target || !asset || props.locked || busy}
                         onClick={() => updateActions.downloadFirmware(target)}>
                         {busy ? <span className={'spinner-border spinner-border-sm'} role={'status'}/> :
@@ -511,10 +506,8 @@ function SetupCoil(props: SetupCoilProps) {
                     {!candidate.fromList && ' · favourite'}
                 </span>
             </span>
-            <Hint hint={network ?
-                'The firmware is uploaded to the Fibernet interface by FTP, which writes it to the UD3. A Fibernet ' +
-                'firmware is installed the same way.' :
-                'The UD3 is restarted into its bootloader and the firmware is written over the serial connection.'}>
+            <Hint hint={network ? 'The firmware goes to the Fibernet interface by FTP, which writes it to the UD3.' :
+                'The UD3 restarts into its bootloader and gets the firmware over the serial connection.'}>
                 <span className={'tt-fw-chip'}><Icon name={network ? 'hdd-network' : 'usb-plug'}/> {methodLabel(candidate.target)}</span>
             </Hint>
         </div>
@@ -526,8 +519,8 @@ function SetupCoil(props: SetupCoilProps) {
                     props.hasFiles ?
                         <span className={'tt-coil-problem'}><Icon name={'info-circle'}/> Nothing to install on this coil</span> :
                         <span className={'tt-muted-text'}>Choose a firmware file above</span>}
-            {props.seen && <Hint hint={`What ${props.seen.name} reported when it was last connected with this ` +
-                `Teslaterm (${formatDate(props.seen.seenAt)}). ${describeHardware(props.seen.version)}`}>
+            {props.seen && <Hint hint={`Last reported by ${props.seen.name} (${formatDate(props.seen.seenAt)}): ` +
+                describeHardware(props.seen.version)}>
                 <span className={'tt-fw-seen'}>
                     <Icon name={'cpu'}/> {describeFirmware(props.seen.version)}
                     {firmwareTargetOf(props.seen.version) && ` · ${firmwareTargetOf(props.seen.version)} board`}
@@ -536,14 +529,8 @@ function SetupCoil(props: SetupCoilProps) {
             {props.boardWarning && <span className={'tt-coil-problem'}>
                 <Icon name={'exclamation-triangle'}/> {props.boardWarning}
             </span>}
-            <Hint hint={network ?
-                'Use this if an earlier update failed and the UD3 is stuck in its bootloader (Fibernet answers, but ' +
-                'the UD3 doesn\'t connect). Teslaterm then only talks to Fibernet, which writes the firmware to the ' +
-                'UD3 again. The kill bit and bus checks are skipped: the bootloader doesn\'t run the coil, but you ' +
-                'have to confirm the bus is discharged. A Fibernet firmware can\'t be installed this way.' :
-                'Use this if an earlier update failed and the UD3 is stuck in its bootloader (it ' +
-                'doesn\'t connect normally). The kill bit and bus checks are skipped: the bootloader doesn\'t run ' +
-                'the coil, but you have to confirm the bus is discharged.'}>
+            <Hint hint={network ? 'For a UD3 stuck in its bootloader after a failed update: Fibernet writes it again.' :
+                'For a UD3 stuck in its bootloader after a failed update.'}>
                 <Form.Check
                     type={'switch'}
                     id={`fw-bl-${candidate.key}`}
@@ -729,8 +716,7 @@ export function FirmwareUpdate(props: FirmwareUpdateProps) {
                 variant={'outline-secondary'}
                 size={'sm'}
                 className={'tt-fw-header-button'}
-                title={'Before every update Teslaterm saves each UD3\'s settings in this folder, one file per coil and ' +
-                    'update. To restore them, open the coil\'s Settings and use "Import JSON".'}
+                title={'Folder where each UD3\'s settings are saved before every update.'}
                 onClick={() => processIPC.send(channels.openBackupFolder, undefined)}
             >
                 <Icon name={'folder2-open'}/> Settings backups
@@ -745,14 +731,12 @@ export function FirmwareUpdate(props: FirmwareUpdateProps) {
                         kind={'ud3'}
                         title={'UD3 firmware'}
                         extension={'cyacd'}
-                        hint={'The UD3 firmware image (.cyacd) from the UD3 release or your own build. Its chip-ID is ' +
-                            'checked against the UD3 before anything is written.'}
+                        hint={'The UD3 firmware image (.cyacd) from a release or your own build.'}
                         file={state.files.ud3}
                         error={state.fileErrors.ud3}
                         locked={!setup}
-                        extraAction={<Hint hint={'Looks up the newest release of the UD3 firmware on github.com ' +
-                            '(Netzpfuscher/UD3), shows what is new and downloads the file for your board. It is ' +
-                            'checked and then used like a file you chose yourself.'}>
+                        extraAction={<Hint hint={'Downloads the newest UD3 firmware release for your board from ' +
+                            'github.com.'}>
                             <Button variant={'outline-secondary'} size={'sm'} disabled={!setup}
                                 aria-expanded={releaseOpen} onClick={() => setReleaseOpen(!releaseOpen)}>
                                 <Icon name={'cloud-download'}/> Get latest release from GitHub
@@ -763,17 +747,13 @@ export function FirmwareUpdate(props: FirmwareUpdateProps) {
                         kind={'fibernet'}
                         title={'Fibernet firmware'}
                         extension={'hex'}
-                        hint={'Firmware of the Fibernet network interface (.hex). Only for coils connected over the ' +
-                            'network; it is installed after the UD3 firmware.'}
+                        hint={'Firmware of the Fibernet network interface (.hex).'}
                         file={state.files.fibernet}
                         error={state.fileErrors.fibernet}
                         locked={!setup}
                         unused={fibernetUnused}
                         extraAction={<>
-                            <Hint hint={'Looks up the newest release of the Fibernet firmware on github.com ' +
-                                `(${updates?.fibernetRepo ?? 'TMaxElectronics/UD3-Fibernet-Firmware'}) and downloads its ` +
-                                'image. Its size and checksum are compared with the release\'s own file list, then ' +
-                                'it is used like a file you chose yourself. Nothing is installed by this.'}>
+                            <Hint hint={'Downloads the newest Fibernet firmware release from github.com.'}>
                                 <Button variant={'outline-secondary'} size={'sm'}
                                     disabled={!setup || fibernetDownload?.phase === 'busy'}
                                     onClick={updateActions.downloadFibernet}>

@@ -72,7 +72,7 @@ function CoilListItem(props: CoilListProps & {entry: CoilEntry, index: number}) 
             active={!!favourite}
             className={'tt-heart'}
             hint={favourite ?
-                `Saved in favourites as "${favourite.name}". Click to remove it from the favourites.` :
+                `Saved in favourites as "${favourite.name}"; click to remove it.` :
                 problem ?
                     'Complete the settings first to save this coil as a favourite' :
                     'Save this coil to the favourites, to quickly add it again later'}
@@ -104,7 +104,7 @@ export function CoilList(props: CoilListProps) {
         <ul className={'tt-coil-list'}>
             {props.entries.map((entry, i) => <CoilListItem {...props} entry={entry} index={i} key={entry.key}/>)}
         </ul>
-        <Hint hint={'Connect to several coils at once. With more than one coil Teslaterm starts in show mode.'}
+        <Hint hint={'Connect to several coils at once (starts in show mode).'}
               className={'tt-block'}>
             <button type={'button'} className={'tt-add-coil'} onClick={props.add}>
                 <Icon name={'plus-lg'}/> Add another coil

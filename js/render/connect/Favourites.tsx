@@ -26,10 +26,7 @@ export interface FavouritesProps {
     suggestions: DeviceSuggestions;
 }
 
-const CLICK_HINT = <>
-    <div><strong>Click:</strong> add to the list of coils</div>
-    <div><strong>Ctrl + click:</strong> connect to only this coil right away</div>
-</>;
+const CLICK_HINT = 'Add this coil to the list (Ctrl+click: connect to it alone).';
 
 function FavouriteEditor(props: {
     favourite?: Favourite,

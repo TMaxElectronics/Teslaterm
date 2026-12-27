@@ -138,13 +138,12 @@ function SerialFields(props: TargetFormProps & {openBrowser: () => any}) {
             onChange={(mode) => set({autoconnect: mode === 'usb'})}
             options={[
                 {
-                    hint: 'Connect to a fixed port, e.g. COM3. Pick it from the list of ports on this computer.',
+                    hint: 'Connect to a fixed port, e.g. COM3.',
                     label: 'Port',
                     value: 'port',
                 },
                 {
-                    hint: 'Find the UD3 by the ID of its USB-serial adapter. Keeps working when the port name ' +
-                        'changes, e.g. after plugging it into a different USB socket.',
+                    hint: 'Find the UD3 by its USB-serial adapter, even when the port name changes.',
                     label: 'USB device ID',
                     value: 'usb',
                 },
@@ -202,7 +201,7 @@ function SerialFields(props: TargetFormProps & {openBrowser: () => any}) {
         <Field
             label={'Baud rate'}
             htmlFor={`${id}-baud`}
-            hint={`Speed of the serial connection. Must match the setting on the UD3 (default ${DEFAULT_BAUDRATE}).`}
+            hint={`Speed of the serial connection; must match the UD3 (default ${DEFAULT_BAUDRATE})`}
         >
             <Form.Control
                 id={`${id}-baud`}
@@ -235,7 +234,7 @@ function UDPFields(props: TargetFormProps & {openBrowser: () => any}) {
         <Field
             label={'UD3 name'}
             htmlFor={`${id}-name`}
-            hint={'The name set on the UD3. Teslaterm looks for a UD3 with this name on the network.'}
+            hint={'The name set on the UD3, to find it on the network.'}
         >
             <div className={'tt-input-with-addon'}>
                 <Form.Control
@@ -282,8 +281,7 @@ function UDPFields(props: TargetFormProps & {openBrowser: () => any}) {
                 options={[
                     {hint: 'Connect to a fixed IP address.', label: 'IP address', value: 'ip'},
                     {
-                        hint: 'Search the network for a UD3 with this name. Keeps working when its IP address ' +
-                            'changes.',
+                        hint: 'Find the UD3 on the network by its name, even when its IP address changes.',
                         label: 'UD3 name',
                         value: 'name',
                     },
@@ -294,7 +292,7 @@ function UDPFields(props: TargetFormProps & {openBrowser: () => any}) {
         <Field
             label={'Port'}
             htmlFor={`${id}-udpport`}
-            hint={`UDP port of the UD3 (default ${DEFAULT_UDP_PORT}). Only change it if it was changed on the UD3.`}
+            hint={`UDP port of the UD3 (default ${DEFAULT_UDP_PORT})`}
         >
             <Form.Control
                 id={`${id}-udpport`}
@@ -343,16 +341,13 @@ function SimBuildBox(props: {state: SimBuildState}) {
             UD3 firmware source: <span className={'tt-sim-build-path'}>{state.source}</span>
         </div>}
         <div className={'tt-sim-build-buttons'}>
-            <Hint hint={'Choose the folder of the UD3 firmware source the simulator is built from (the folder with ' +
-                '"common" and "simulator" in it). Teslaterm only reads it and builds in a folder of its own.'}>
+            <Hint hint={'The UD3 firmware source folder the simulator is built from.'}>
                 <Button variant={'outline-secondary'} size={'sm'} onClick={chooseSource} disabled={!!state.building}>
                     <Icon name={'folder2-open'}/> Source folder…
                 </Button>
             </Hint>
-            <Hint hint={state.built ?
-                'Build the simulator again, e.g. after the UD3 firmware source changed. Only what changed is ' +
-                'compiled. Simulated coils that are running keep the old one until they are started again.' :
-                'Build the simulator now instead of at the first connect.' + where}>
+            <Hint hint={state.built ? 'Build the simulator again, e.g. after the firmware source changed.' :
+                'Build the simulator now instead of at the first connect.'}>
                 <Button
                     variant={'outline-secondary'}
                     size={'sm'}
@@ -415,9 +410,7 @@ function SimFields(props: TargetFormProps) {
         <Field
             label={'Settings'}
             htmlFor={`${id}-simconfig`}
-            hint={'The settings (EEPROM) the simulated coil starts with: the firmware defaults, the settings of a ' +
-                'coil you connected to before (Teslaterm keeps them from each coil\'s last connect), or a settings ' +
-                'file as saved with Export JSON in the UD3 settings.'}
+            hint={'The settings (EEPROM) the simulated coil starts with.'}
             wide
         >
             <Form.Select
@@ -462,8 +455,8 @@ function SimFields(props: TargetFormProps) {
                     />
                 </div>
             </Field>
-            <Hint className={'tt-field-wide'} hint={'On: "Save to EEPROM" on the simulated UD3 writes the settings into the file (it is created ' +
-                'if it doesn\'t exist yet), so the next start has them. Off: the file is never changed.'}>
+            <Hint className={'tt-field-wide'} hint={'On: "Save to EEPROM" on the simulated UD3 writes into this ' +
+                'file.'}>
                 <Form.Check
                     type={'switch'}
                     id={`${id}-simwrite`}
@@ -475,9 +468,7 @@ function SimFields(props: TargetFormProps) {
         </>}
         <Hint
             className={'tt-field-wide'}
-            hint={'On: the simulated coil behaves like a UD3 behind a Fibernet. The connection is as slow as the ' +
-                'fiber link of a real Fibernet (460800 baud) and packets are dropped when its queue is full. For ' +
-                'testing how Teslaterm copes with a slow link. Off: a fast, direct connection.'}
+            hint={'On: the simulated coil gets a link as slow as a real Fibernet.'}
         >
             <Form.Check
                 type={'switch'}
@@ -493,9 +484,7 @@ function SimFields(props: TargetFormProps) {
         <Field
             label={'Simulator'}
             htmlFor={`${id}-simsource`}
-            hint={'The simulator is the real UD3 firmware, built as a program for this PC. Teslaterm starts it in ' +
-                'the background when connecting and stops it when you go back to the connection screen.' +
-                (IS_WINDOWS ? ' On Windows it runs in WSL (Windows Subsystem for Linux).' : '')}
+            hint={'The real UD3 firmware, run as a program on this PC' + (IS_WINDOWS ? ' (in WSL).' : '.')}
             wide
         >
             <ModeSwitch
@@ -504,14 +493,12 @@ function SimFields(props: TargetFormProps) {
                 onChange={(mode) => set({ownProgram: mode === 'own'})}
                 options={[
                     {
-                        hint: 'Teslaterm builds the simulator from the UD3 firmware source the first time it is ' +
-                            'needed. Nothing to install or choose by hand.',
+                        hint: 'Teslaterm builds the simulator from the UD3 firmware source itself.',
                         label: 'Built by Teslaterm',
                         value: 'auto',
                     },
                     {
-                        hint: 'Use a simulator program you built yourself, e.g. from a firmware version you are ' +
-                            'working on.',
+                        hint: 'Use a simulator program you built yourself.',
                         label: 'Own program',
                         value: 'own',
                     },
@@ -522,8 +509,7 @@ function SimFields(props: TargetFormProps) {
         {sim.ownProgram && <Field
             label={'Simulator program'}
             htmlFor={`${id}-simprog`}
-            hint={'The simulator program (ud3sim) you built from the UD3 firmware source.' +
-                (IS_WINDOWS ? ' On Windows it runs in WSL (Windows Subsystem for Linux).' : '')}
+            hint={'The simulator program (ud3sim) you built' + (IS_WINDOWS ? ' (runs in WSL).' : '.')}
             wide
         >
             <div className={'tt-input-with-addon'}>
