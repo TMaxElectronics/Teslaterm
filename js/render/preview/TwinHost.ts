@@ -25,7 +25,7 @@ export interface PreviewUIState {
 
 interface TwinEntry {
     engine?: PreviewEngine;
-    // The engine of the coil's firmware release; undefined: the built-in one
+    // The engine to run (its coil's firmware release's or the one set for all); undefined: the built-in one
     file?: string;
     // Messages that arrived while the engine was starting
     queue: TwinMessage[];
@@ -203,7 +203,7 @@ class TwinHost {
     }
 
     /**
-     * The engine of the coil's firmware release doesn't work: the main process starts the twin again with the built-in
+     * The engine this twin was given doesn't work: the main process starts the twin again with the built-in
      * one (what a twin is sent depends on its engine, so it can't just be swapped here)
      */
     private giveUpEngine(coil: CoilID, entry: TwinEntry, reason: string) {
@@ -256,7 +256,7 @@ class TwinHost {
                 return;
             }
             const entry: TwinEntry = {
-                closed: false, file: message.engine?.file, queue: [], rebuilds: [], setup: new Map(),
+                closed: false, file: message.file, queue: [], rebuilds: [], setup: new Map(),
             };
             this.twins.set(coil, entry);
             this.startEngine(coil, entry, false);

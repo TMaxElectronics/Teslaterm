@@ -7,6 +7,7 @@ import {
     FEATURE_VMS_PORTAMENTO,
     FEATURE_VMS_RANGE_SCALE,
 } from "../../common/constants";
+import {EngineVMSFormat} from "../../common/PreviewEngines";
 import {FullVMSData} from "../../common/vms/VMS";
 import {withoutDelayBlocks} from "../../common/vms/VMSDelays";
 import {withoutBurst} from "../../common/vms/VMSRanges";
@@ -61,7 +62,7 @@ export function vmsSupportOf(coil: CoilID, coilName?: string): CoilVMSSupport {
  * The upload frames as this coil's firmware reads them. The burst length goes as it is: firmware without it ignores
  * the value (the same bytes, so nothing needs to be sent again after a firmware update).
  */
-export function vmsFramesFor(programs: FullVMSData, support: CoilVMSSupport): Buffer[] {
+export function vmsFramesFor(programs: FullVMSData, support: EngineVMSFormat): Buffer[] {
     return buildVMSMessages(support.delayBlock ? programs : withoutDelayBlocks(programs),
         {rangeScale: support.rangeScale});
 }

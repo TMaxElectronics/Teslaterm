@@ -12,6 +12,7 @@ import {
 import {ChannelID} from "../common/IPCConstantsToRenderer";
 import {VolumeChannel, VolumeKey, VolumeUpdate} from "../common/MixerTypes";
 import {AdvancedOptions, PhysicalMixerType} from "../common/Options";
+import {fixEngineChoice} from "../common/PreviewEngines";
 import {
     SerialConnectionOptions,
     UD3ConnectionOptions,
@@ -81,6 +82,9 @@ function fixAdvancedOptions(config: Partial<AdvancedOptions>): AdvancedOptions {
     fixed.mixerOptions = {...defaultConfig.mixerOptions, ...fixed.mixerOptions};
     fixed.midiOptions = {...defaultConfig.midiOptions, ...fixed.midiOptions};
     fixed.netSidOptions = {...defaultConfig.netSidOptions, ...fixed.netSidOptions};
+    if (fixed.previewEngine) {
+        fixed.previewEngine = fixEngineChoice(fixed.previewEngine);
+    }
     return fixed;
 }
 

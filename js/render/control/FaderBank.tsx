@@ -92,10 +92,9 @@ function cacheDate(iso: string | undefined) {
     return `${date.getDate()}.${date.getMonth() + 1}.`;
 }
 
-/** The preview engine a coil's twin runs: "the UD3 3.1.0 engine" (its firmware release's) or "the built-in engine" */
+/** The preview engine a coil's twin runs: "the UD3 3.1.0 engine", "the engine from <file>" or "the built-in engine" */
 function engineText(model: ScreenModel, coil: CoilInfo) {
-    const release = model.preview.sync.engines[coil.id];
-    return release ? `the UD3 ${release} engine` : 'the built-in engine';
+    return model.preview.sync.engines[coil.id] ?? 'the built-in engine';
 }
 
 /** Offline coil: simulate it from the settings cached at its last connect */

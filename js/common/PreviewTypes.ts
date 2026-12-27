@@ -1,5 +1,5 @@
 import type {CoilID} from "./constants";
-import type {PreviewEngineFile} from "./PreviewEngines";
+import type {FixedEngine} from "./PreviewEngines";
 
 /*
  * PC preview of coils and tracks: every coil can get a simulated twin (the UD3 firmware's synth code, ud3synth/) that
@@ -19,14 +19,16 @@ export interface PreviewSyncState {
     cached: {[coil: number]: string};
     // Name of the VMS map the twins use (the one last sent from this PC), undefined = none known
     vmsName?: string;
-    // Twins that run the engine of their coil's firmware release: that release. The others run the built-in one
+    // The engine each twin runs, as in "Plays on the PC with ..."
     engines: {[coil: number]: string};
+    // The engine set for everything (option "Preview engine"); undefined: automatic, or it can't be used
+    fixedEngine?: FixedEngine;
 }
 
 /** Messages for the simulated twin of one coil */
 export type TwinMessage =
-    // engine: instead of the built-in one
-    {type: 'create', coil: CoilID, engine?: PreviewEngineFile} |
+    // file: the engine to run instead of the built-in one
+    {type: 'create', coil: CoilID, file?: string} |
     {type: 'destroy', coil: CoilID} |
     // Raw MIDI bytes, as in a MIN_ID_MIDI frame
     // `at`: when it plays (Date.now() time); the PC plays it a fixed time later, so all messages keep their spacing

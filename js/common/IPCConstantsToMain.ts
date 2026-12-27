@@ -12,6 +12,7 @@ import {FirmwareKind, FirmwareUpdateRequest} from "./FirmwareUpdateTypes";
 import {FirmwareTarget, ForgetRequest} from "./UpdateTypes";
 import {ScopeSnapshot} from "./FlightRecorderTypes";
 import {FibernetTerminalData} from "./FibernetTypes";
+import {PreviewEngineChoice} from "./PreviewEngines";
 
 export interface WindowHeartbeat {
     // Longest single task since the last beat in ms (the window could not react for that long)
@@ -217,8 +218,12 @@ export const IPC_CONSTANTS_TO_MAIN = {
     preview: {
         // All coils in preview back to firing
         allBackToCoils: makeKey<undefined>('preview-all-back'),
-        // The engine file a twin was given doesn't work
-        engineFailed: makeKey<{coil: CoilID, file: string, reason: string}>('preview-engine-failed'),
+        // Asks for preview.engineInfo about a choice of the option "Preview engine"
+        describeEngine: makeKey<PreviewEngineChoice | undefined>('preview-describe-engine'),
+        // The VMS editor starts its preview: says so if the engine set for everything can't be used
+        editorStarts: makeKey<undefined>('preview-editor-starts'),
+        // The engine file a twin (or, without a coil, the VMS editor) was given doesn't work
+        engineFailed: makeKey<{coil?: CoilID, file: string, reason: string}>('preview-engine-failed'),
         // Coil plays on the PC instead of firing
         setCoil: makeKey<[CoilID, boolean]>('preview-set-coil'),
         // Track (MIDI channel) plays on the PC through the twins of the coils it is routed to

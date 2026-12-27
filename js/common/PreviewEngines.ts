@@ -3,7 +3,8 @@ import {CoilVersion, compareVersions, parseVersion} from "./UpdateTypes";
 /*
  * Preview engines of UD3 firmware releases: the firmware's synth code as WebAssembly, attached to each release (UD3
  * repository, preview/README.md). A coil that runs exactly a release gets that release's engine for its PC twin; every
- * other coil the built-in one (assets/ud3synth/ud3synth.wasm).
+ * other coil the built-in one (assets/ud3synth/ud3synth.wasm). That is "Automatic"; the option "Preview engine"
+ * (AdvancedOptions.previewEngine) sets one engine for everything instead (main/preview/FixedEngine.ts).
  */
 
 export const ENGINE_WASM = 'ud3synth.wasm';
@@ -18,6 +19,60 @@ export interface PreviewEngineFile {
     version: string;
     // Full path of the .wasm
     file: string;
+}
+
+/** The option "Preview engine"; undefined: Automatic (each coil's own) */
+export type PreviewEngineChoice =
+    {mode: 'builtIn'} |
+    // The downloaded engine of a UD3 firmware release
+    {mode: 'release', version: string} |
+    // An engine built from any firmware
+    {mode: 'file', file: string};
+
+/** An engine set for everything. It plays as it is: nothing is adapted to the firmware of the coils */
+export interface FixedEngine {
+    // Full path of the .wasm; undefined: the built-in one
+    file?: string;
+    // Tells apart two versions of the same file
+    stamp: string;
+    // As in "Plays on the PC with ..."
+    text: string;
+    // How its firmware reads VMS presets (current firmware if its description doesn't say)
+    vms: EngineVMSFormat;
+}
+
+export interface EngineVMSFormat {
+    delayBlock: boolean;
+    rangeScale: boolean;
+}
+
+/** What the option shows about a choice */
+export interface PreviewEngineInfo {
+    // JSON of the choice it is about
+    choice: string;
+    // Firmware the engine was built from, if known
+    description?: string;
+    // Why the engine can't be used
+    problem?: string;
+    // Releases whose engine is on this PC
+    releases: string[];
+}
+
+/** A valid choice, or undefined (Automatic). It can come from an edited settings file */
+export function fixEngineChoice(choice: any): PreviewEngineChoice | undefined {
+    if (choice?.mode === 'builtIn') {
+        return {mode: 'builtIn'};
+    } else if (choice?.mode === 'release' && isReleaseNumber(choice.version)) {
+        return {mode: 'release', version: choice.version};
+    } else if (choice?.mode === 'file' && typeof choice.file === 'string' && choice.file) {
+        return {file: choice.file, mode: 'file'};
+    }
+    return undefined;
+}
+
+/** Only numbers and dots: it is a folder name */
+export function isReleaseNumber(version: any): version is string {
+    return typeof version === 'string' && /^\d+(\.\d+)*$/.test(version);
 }
 
 /** What is used of ud3synth.json */

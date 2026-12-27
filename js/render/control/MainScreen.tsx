@@ -874,6 +874,7 @@ export function MainScreen(props: MainScreenProps) {
             darkMode={props.config.darkMode}
             close={() => setShowOptions(false)}
             globalShowSettings={props.config.showmodeOptions}
+            advancedOptions={props.config.advancedOptions}
         />
         {confirmDialog}
         {!showMode && <FibernetRecoveryDialog

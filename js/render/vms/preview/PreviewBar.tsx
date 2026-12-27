@@ -3,6 +3,10 @@ import {BlockMap, FullVMSData} from "../../../common/vms/VMS";
 import {noteName} from "../../../common/vms/VMSUnits";
 import {Issue} from "../../../common/vms/VMSValidation";
 import {Hint, Icon, useConfirm} from "../../TTWidgets";
+import {IPC_CONSTANTS_TO_MAIN} from "../../../common/IPCConstantsToMain";
+import {FixedEngine} from "../../../common/PreviewEngines";
+import {processIPC} from "../../ipc/IPCProvider";
+import {usePreview} from "../../preview/TwinHost";
 import {isPreviewAvailable, PreviewEngine} from "./PreviewEngine";
 
 type Mode = 'melody' | 'repeat' | 'hold';
@@ -29,7 +33,12 @@ export interface PreviewBarProps {
     mapErrors?: Issue[];
 }
 
-/** Bottom bar of the VMS editor: plays the presets on the PC with the UD3 firmware code (coils stay silent) */
+const engineKey = (fixed: FixedEngine | undefined) => fixed?.file ? `${fixed.file} ${fixed.stamp}` : 'built-in';
+
+/**
+ * Bottom bar of the VMS editor: plays the presets on the PC with the UD3 firmware code (coils stay silent). The engine
+ * is the one the option "Preview engine" sets for everything, else the built-in one
+ */
 export function PreviewBar(props: PreviewBarProps) {
     const [engine, setEngine] = useState<PreviewEngine>();
     const [error, setError] = useState<string>();
@@ -49,6 +58,9 @@ export function PreviewBar(props: PreviewBarProps) {
     const holding = useRef(false);
     const engineRef = useRef<PreviewEngine>(undefined);
     engineRef.current = engine;
+    const fixedEngine = usePreview().sync.fixedEngine;
+    // The engine that is running (engineKey)
+    const runningEngine = useRef('');
     const [confirmDialog, ask] = useConfirm();
     // The presets the user already agreed to play despite errors
     const acceptedErrors = useRef<FullVMSData>(undefined);
@@ -85,15 +97,50 @@ export function PreviewBar(props: PreviewBarProps) {
     const starting = useRef<Promise<PreviewEngine | undefined>>(undefined);
     const closed = useRef(false);
     const getEngine = () => {
-        if (engineRef.current) {
+        if (engineRef.current && runningEngine.current === engineKey(fixedEngine)) {
             return Promise.resolve(engineRef.current);
+        }
+        if (!starting.current) {
+            // Another engine was chosen since the last note
+            dropEngine();
         }
         starting.current ??= startEngine().finally(() => starting.current = undefined);
         return starting.current;
     };
+    const dropEngine = () => {
+        void engineRef.current?.close();
+        engineRef.current = undefined;
+        setEngine(undefined);
+    };
+    /** The chosen engine, or the built-in one if it doesn't work (the main process says so) */
+    const createEngine = async () => {
+        processIPC.send(IPC_CONSTANTS_TO_MAIN.preview.editorStarts, undefined);
+        const file = fixedEngine?.file;
+        if (file) {
+            const failed = (reason: string) =>
+                processIPC.send(IPC_CONSTANTS_TO_MAIN.preview.engineFailed, {file, reason});
+            try {
+                const created = await PreviewEngine.create(undefined, false, file);
+                created.vmsFormat = fixedEngine.vms;
+                created.onFailure = (reason) => {
+                    failed(reason);
+                    if (engineRef.current === created) {
+                        cut();
+                        dropEngine();
+                    }
+                };
+                runningEngine.current = engineKey(fixedEngine);
+                return created;
+            } catch (e) {
+                failed(e instanceof Error ? e.message : String(e));
+            }
+        }
+        runningEngine.current = engineKey(undefined);
+        return PreviewEngine.create();
+    };
     const startEngine = async () => {
         try {
-            const created = await PreviewEngine.create();
+            const created = await createEngine();
             if (closed.current) {
                 // The editor was closed while the engine was starting: nobody would ever end it
                 void created.close();

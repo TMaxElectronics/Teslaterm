@@ -291,6 +291,7 @@ async function openCoils(request: ConnectRequest) {
         return;
     }
     setUIConfig({advancedOptions: request.advanced, connectionList: request.targets});
+    previewRouter.engineChoiceChanged();
     const ud3Options = request.targets.map(toUD3Options);
     if (ud3Options.length === 1) {
         // The X-Touch works with a single coil too (transport, playlist, coil and track faders)

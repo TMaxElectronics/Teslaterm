@@ -6,6 +6,7 @@ import {
     ENGINE_MANIFEST,
     ENGINE_WASM,
     EngineRequest,
+    isReleaseNumber,
     PreviewEngineFile,
 } from "../../common/PreviewEngines";
 import {compareVersions, FIRMWARE_REPO, parseRepo, repoText} from "../../common/UpdateTypes";
@@ -26,9 +27,9 @@ import {downloadReleaseAsset, fetchReleases, UpdateRequestError} from "../update
  * switched off only the engines that are already here are used.
  */
 
-const MAX_MANIFEST_BYTES = 64 * 1024;
+export const MAX_MANIFEST_BYTES = 64 * 1024;
 // An engine is about 0.12 MB
-const MAX_ENGINE_BYTES = 4 * 1024 * 1024;
+export const MAX_ENGINE_BYTES = 4 * 1024 * 1024;
 // After a failed try: offline, or anything else (a release without an engine; GitHub attaches it some minutes after the
 // release is published)
 const RETRY_OFFLINE_MS = 2 * 60_000;
@@ -59,6 +60,18 @@ function findProblem(manifestText: string, wasm: Buffer, wanted: EngineRequest):
         return 'the file does not match its checksum';
     }
     return undefined;
+}
+
+/** The releases whose engine is on this PC, newest first */
+export function storedReleases(): string[] {
+    try {
+        return fs.readdirSync(path.dirname(engineFolder({version: '0'})))
+            .filter((version) => isReleaseNumber(version) && getStoredEngine({version}))
+            .sort((a, b) => compareVersions(b, a));
+    } catch (e) {
+        // No engine was downloaded yet
+        return [];
+    }
 }
 
 /** The engine of a release if it is on this PC and in order (reads and checks about 0.12 MB) */

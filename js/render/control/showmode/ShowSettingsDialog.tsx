@@ -1,8 +1,11 @@
 import {Button, Form, FormCheck, Modal, OverlayTrigger, Tooltip} from "react-bootstrap";
 import {IPC_CONSTANTS_TO_MAIN} from "../../../common/IPCConstantsToMain";
+import {AdvancedOptions} from "../../../common/Options";
+import {PreviewEngineChoice} from "../../../common/PreviewEngines";
 import {PrecountSettings, ShowModeOptions} from "../../../common/UIConfig";
 import {KeyOfType, makeFieldUpdater} from "../../../common/helper";
 import {processIPC} from "../../ipc/IPCProvider";
+import {EngineOption} from "../../preview/EngineOption";
 import {TTComponent} from "../../TTComponent";
 import {SimpleSlider} from "../sliders/SimpleSlider";
 
@@ -11,16 +14,19 @@ export interface ShowSettingsProps {
     close: () => any;
     darkMode: boolean;
     globalShowSettings: ShowModeOptions;
+    advancedOptions: AdvancedOptions;
 }
 
 interface ShowSettingsState {
     currentSettings?: ShowModeOptions;
+    // Changed here (engine undefined: Automatic)
+    newEngine?: {choice: PreviewEngineChoice | undefined};
 }
 
 export class ShowSettingsDialog extends TTComponent<ShowSettingsProps, ShowSettingsState> {
     constructor(props: ShowSettingsProps) {
         super(props);
-        this.state = {currentSettings: undefined};
+        this.state = {currentSettings: undefined, newEngine: undefined};
     }
 
     public render() {
@@ -45,11 +51,16 @@ export class ShowSettingsDialog extends TTComponent<ShowSettingsProps, ShowSetti
 
     private saveAndClose() {
         processIPC.send(IPC_CONSTANTS_TO_MAIN.setUIConfig, {showmodeOptions: this.getSettings()});
+        if (this.state.newEngine) {
+            processIPC.send(IPC_CONSTANTS_TO_MAIN.setUIConfig, {
+                advancedOptions: {...this.props.advancedOptions, previewEngine: this.state.newEngine.choice},
+            });
+        }
         this.close();
     }
 
     private close() {
-        this.setState({currentSettings: undefined});
+        this.setState({currentSettings: undefined, newEngine: undefined});
         this.props.close();
     }
 
@@ -77,6 +88,18 @@ export class ShowSettingsDialog extends TTComponent<ShowSettingsProps, ShowSetti
                             label={'Skip initial silence in MIDI'}
                         />
                     </OverlayTrigger>
+                </div>
+            </div>
+
+            <div className={'tt-settings-section'}>
+                <div className={'tt-settings-section-heading'}>Playing on this PC</div>
+                <div className={'tt-setting-card'}>
+                    <EngineOption
+                        id={'playback-preview-engine'}
+                        choice={this.state.newEngine ? this.state.newEngine.choice :
+                            this.props.advancedOptions.previewEngine}
+                        setChoice={(choice) => this.setState({newEngine: {choice}})}
+                    />
                 </div>
             </div>
 

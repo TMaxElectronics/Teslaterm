@@ -19,6 +19,7 @@ import {playLiveMidi} from "../midi/MidiComms";
 import {midiPresetProblem, sendSongTimeline} from "../midi/midi_file";
 import {MediaFileType} from "../../common/MediaTypes";
 import {announceMediaKeyProblem, applyMediaKeys, sendMediaKeyState} from "../MediaKeys";
+import {previewRouter} from "../preview/PreviewRouter";
 import {getUIConfig, setUIConfig} from "../UIConfigHandler";
 import {sendSessionState} from "../vms/SessionVMS";
 import {ipcs, MainIPC} from "./IPCProvider";
@@ -102,6 +103,9 @@ export class CommonMiscIPC {
         this.processIPC.onAsync(IPC_CONSTANTS_TO_MAIN.setLiveMode, (on) => media_state.setLive(on));
         this.processIPC.on(IPC_CONSTANTS_TO_MAIN.setUIConfig, (newConfig) => {
             setUIConfig(newConfig);
+            if ('advancedOptions' in newConfig) {
+                previewRouter.engineChoiceChanged();
+            }
             if ('mediaKeys' in newConfig) {
                 applyMediaKeys();
             }

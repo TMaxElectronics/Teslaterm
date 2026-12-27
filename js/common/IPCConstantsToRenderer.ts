@@ -4,6 +4,7 @@ import {CoilID, coilSuffix, UD3AlarmLevel} from "./constants";
 import {InitialFRState, ParsedEvent, StoredScopeSnapshot} from "./FlightRecorderTypes";
 import {MediaFileType, PlayerActivity} from './MediaTypes';
 import {AllFaders, EndOfSongMode, MixerLayer, MixerSnapshot} from "./MixerTypes";
+import {PreviewEngineInfo} from "./PreviewEngines";
 import {PreviewSyncState, TwinMessage} from "./PreviewTypes";
 import {SimBuildState} from "./SimProgram";
 import {SongTimeline} from "./SongTimeline";
@@ -78,6 +79,7 @@ export const IPC_CONSTANTS_TO_RENDERER = {
     // What a connecting coil is waiting for (main/connection/ConnectSteps.ts); undefined once done
     connectStep: makeKey<{coil: CoilID, text: string | undefined}>('connect-step'),
     preview: {
+        engineInfo: makeKey<PreviewEngineInfo>('preview-engine-info'),
         state: makeKey<PreviewSyncState>('preview-state'),
         twin: makeKey<TwinMessage>('preview-twin'),
     },

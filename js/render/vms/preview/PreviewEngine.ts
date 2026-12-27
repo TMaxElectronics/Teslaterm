@@ -2,6 +2,8 @@ import * as fs from "fs";
 import * as path from "path";
 import {pathToFileURL} from "url";
 import {FullVMSData, KnownValue} from "../../../common/vms/VMS";
+import {EngineVMSFormat} from "../../../common/PreviewEngines";
+import {withoutDelayBlocks} from "../../../common/vms/VMSDelays";
 import {buildVMSMessages} from "../../../common/vms/VMSWireFormat";
 
 /*
@@ -235,9 +237,13 @@ export class PreviewEngine {
         };
     }
 
+    // How this engine's firmware reads VMS presets, for loadPrograms
+    public vmsFormat: EngineVMSFormat = {delayBlock: true, rangeScale: true};
+
     /** Uploads the presets exactly like Teslaterm uploads them to a coil */
     public loadPrograms(programs: FullVMSData) {
-        const frames = buildVMSMessages(programs).map((b) => new Uint8Array(b));
+        const {delayBlock, rangeScale} = this.vmsFormat;
+        const frames = buildVMSMessages(delayBlock ? programs : withoutDelayBlocks(programs), {rangeScale}).map((b) => new Uint8Array(b));
         this.node.port.postMessage({frames, type: 'vms'});
     }
 

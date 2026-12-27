@@ -1,12 +1,12 @@
 import {CoilID} from "../../common/constants";
 import {IPC_CONSTANTS_TO_MAIN} from "../../common/IPCConstantsToMain";
-import {IPC_CONSTANTS_TO_RENDERER, UD3ConfigOption, UD3ConfigType} from "../../common/IPCConstantsToRenderer";
+import {IPC_CONSTANTS_TO_RENDERER, ToastSeverity, UD3ConfigOption, UD3ConfigType} from "../../common/IPCConstantsToRenderer";
 import {PlayerActivity, SynthType} from "../../common/MediaTypes";
 import {undoVelocityGain} from "../../common/MidiVelocityGain";
 import {PreviewSyncState, TwinMessage} from "../../common/PreviewTypes";
 import {FullVMSData} from "../../common/vms/VMS";
 import {loadVMSFromFile} from "../../common/vms/VMSFileIO";
-import {EngineRequest, exactRelease, PreviewEngineFile} from "../../common/PreviewEngines";
+import {EngineRequest, exactRelease, FixedEngine, PreviewEngineFile} from "../../common/PreviewEngines";
 import {CoilVersion, versionFromFeatures} from "../../common/UpdateTypes";
 import {twinFramesFor, vmsFramesFor, vmsSupportOf} from "../vms/VMSCoilSupport";
 import {getConnectedCoils, getCoilCommands, getMixer, getOptionalUD3Connection} from "../connection/connection";
@@ -15,9 +15,16 @@ import {getUD3State} from "../connection/telemetry/UD3State";
 import {ipcs, MainIPC} from "../ipc/IPCProvider";
 import {UD3_MAX_VOLUME} from "../media/mixer/MixerState";
 import {sendMidiToRealCoil} from "../midi/MidiComms";
-import {getCoilCache, getCoilSettings, setCoilCache} from "../UIConfigHandler";
+import {getCoilCache, getCoilSettings, getUIConfig, setCoilCache} from "../UIConfigHandler";
 import {withStereoDefaults} from "../../common/Stereo";
 import {fetchEngine, getStoredEngine, markEngineBroken} from "./EngineStore";
+import {
+    BUILT_IN_TEXT,
+    describeEngineChoice,
+    forgetBrokenFixedEngines,
+    getFixedEngine,
+    markFixedEngineBroken,
+} from "./FixedEngine";
 import {PreviewHooks, setPreviewHooks} from "./PreviewState";
 import {playingEventTime} from "../midi/MidiPlayer";
 import {media_state} from "../media/media_player";
@@ -35,7 +42,11 @@ import * as microtime from "../microtime";
  * A twin runs the preview engine of its coil's firmware release if there is one (EngineStore.ts), else the built-in
  * one, which is current firmware. With its own engine a twin gets exactly what the coil gets; with the built-in one
  * the differences to the coil's older firmware are made up for in what it gets (twinFramesFor, undoVelocityGain,
- * TWIN_DEFAULTS_FOR_OLDER_FIRMWARE). The engine is chosen when a twin is created; a twin that is playing keeps it.
+ * TWIN_DEFAULTS_FOR_OLDER_FIRMWARE). The engine is chosen when a twin is created; a twin that is playing keeps it until
+ * the song or TR stops.
+ *
+ * With the option "Preview engine" every twin runs the engine set there (FixedEngine.ts) as it is, also the built-in
+ * one: nothing is made up for. If that engine can't be used, the twins get the built-in one with the usual adaptations.
  */
 
 const NOTE_OFF = 0x80;
@@ -58,6 +69,8 @@ interface Twin {
     tr: boolean;
     // The engine of the coil's firmware release it runs; undefined: the built-in one
     engine?: PreviewEngineFile;
+    // The engine set for everything, which it runs instead
+    fixed?: FixedEngine;
     // Notes the twin is playing
     notes: NoteMap;
 }
@@ -89,6 +102,24 @@ function takeNoteOffs(notes: NoteMap, accept: (channel: number) => boolean = () 
     return result;
 }
 
+/** Which engine a twin runs and how it is used, to notice that it should be another */
+function engineKey(twin: Pick<Twin, 'engine' | 'fixed'>) {
+    return twin.fixed ? `fixed ${twin.fixed.file} ${twin.fixed.stamp}` : twin.engine?.file;
+}
+
+/** The built-in engine plays for a coil: what the coil's firmware does differently is made up for */
+function adaptsToCoil(twin: Twin | undefined) {
+    return !twin?.engine && !twin?.fixed;
+}
+
+/** As in "Plays on the PC with ..." */
+function engineText(twin: Twin) {
+    return twin.fixed?.text ?? (twin.engine ? `the UD3 ${twin.engine.version} engine` : BUILT_IN_TEXT);
+}
+
+// After a stop the twins get another engine only this much later, so the end of the last notes is heard
+const SWITCH_AFTER_STOP_MS = 1500;
+
 // What a twin is set to for settings its coil's firmware doesn't have (see sendMissingDefaults).
 // min_music_pw: shortest pulse of a sounding note in µs, 0 = off (firmware without it never widens a pulse)
 const TWIN_DEFAULTS_FOR_OLDER_FIRMWARE: Array<[string, string]> = [['min_music_pw', '0']];
@@ -112,6 +143,10 @@ class PreviewRouter implements PreviewHooks {
     // coils can have the same (default) name and different firmware
     private readonly releases = new Map<CoilID, EngineRequest | undefined>();
     private processIPC: MainIPC;
+    // The option "Preview engine" the twins follow (JSON), and the problem with it that was already told
+    private engineChoice?: string;
+    private toldProblem?: string;
+    private switchTimer?: ReturnType<typeof setTimeout>;
     // Simulated coils (docs 01): offline coils emulated from the settings cached at their last connect. They stay
     // simulated when the real coil connects again, until the user switches to it.
     private readonly simulatedCoils = new Set<CoilID>();
@@ -129,6 +164,9 @@ class PreviewRouter implements PreviewHooks {
         processIPC.on(channels.setSimulated, ([coil, on]) => this.setSimulated(coil, on));
         processIPC.on(channels.allBackToCoils, () => [...this.previewCoils].forEach((c) => this.setCoilPreview(c, false)));
         processIPC.on(channels.engineFailed, ({coil, file, reason}) => this.engineFailed(coil, file, reason));
+        processIPC.on(channels.editorStarts, () => this.tellEngineProblem());
+        processIPC.on(channels.describeEngine, (choice) =>
+            processIPC.send(IPC_CONSTANTS_TO_RENDERER.preview.engineInfo, describeEngineChoice(choice)));
         processIPC.on(IPC_CONSTANTS_TO_MAIN.requestFullSync, () => this.syncState());
         setPreviewHooks(this);
     }
@@ -257,6 +295,9 @@ class PreviewRouter implements PreviewHooks {
                         this.sendCommandToTwin(coil, line);
                         twin.tr = words[1] === 'start';
                         twin.synth = undefined;
+                        if (!twin.tr) {
+                            this.refreshEnginesSoon();
+                        }
                         // The real coil may stop TR, never start it
                         if (words[1] !== 'start') {
                             toCoil.push(line);
@@ -303,13 +344,13 @@ class PreviewRouter implements PreviewHooks {
     /** A twin made before its coil connected (or with other firmware) gets the presets as this coil reads them */
     private refreshTwinVMS(coil: CoilID) {
         const support = vmsSupportOf(coil, this.coilNames.get(coil));
-        if (this.twins.has(coil) && (this.twinRangeScale.get(coil) !== support.rangeScale ||
+        if (this.twins.has(coil) && !this.twins.get(coil).fixed && (this.twinRangeScale.get(coil) !== support.rangeScale ||
             this.twinBurst.get(coil) !== support.burst)) {
             this.sendVMS(coil);
         }
     }
 
-    /** The presets to a twin, in the format of its coil's firmware (with or without range scales) */
+    /** The presets to a twin, in the format of its coil's firmware (with or without range scales) or fixed engine */
     private sendVMS(coil: CoilID) {
         if (!this.vms) {
             return;
@@ -317,9 +358,10 @@ class PreviewRouter implements PreviewHooks {
         const support = vmsSupportOf(coil, this.coilNames.get(coil));
         this.twinRangeScale.set(coil, support.rangeScale);
         this.twinBurst.set(coil, support.burst);
-        const framesFor = this.twins.get(coil)?.engine ? vmsFramesFor : twinFramesFor;
-        const frames = framesFor(this.vms.programs, support).map((frame) => Array.from(frame));
-        this.send({coil, frames, type: 'vms'});
+        const twin = this.twins.get(coil);
+        const frames = adaptsToCoil(twin) ? twinFramesFor(this.vms.programs, support) :
+            vmsFramesFor(this.vms.programs, twin.fixed?.vms ?? support);
+        this.send({coil, frames: frames.map((frame) => Array.from(frame)), type: 'vms'});
     }
 
     public setCoilPreview(coil: CoilID, on: boolean) {
@@ -495,7 +537,39 @@ class PreviewRouter implements PreviewHooks {
             this.twins.forEach((_, coil) => this.sendCoilVolumes(coil));
             this.syncState();
         }
+        this.refreshEngines();
+    }
+
+    public songStopped() {
+        this.refreshEnginesSoon();
+    }
+
+    /** The option "Preview engine" may have been changed */
+    public engineChoiceChanged() {
+        const choice = JSON.stringify(getUIConfig().syncedConfig.advancedOptions.previewEngine);
+        if (choice === this.engineChoice) {
+            return;
+        }
+        this.engineChoice = choice;
+        this.toldProblem = undefined;
+        forgetBrokenFixedEngines();
+        if (getConnectedCoils().length > 0) {
+            // (At the start the note comes with the first coil that plays on the PC)
+            this.tellEngineProblem();
+        }
+        this.refreshEngines();
+        // Automatic again: the engines of coils without a twin are fetched too
+        getConnectedCoils().filter((coil) => !this.twins.has(coil)).forEach((coil) => this.refreshEngine(coil));
+        this.syncState();
+    }
+
+    private refreshEngines() {
         [...this.twins.keys()].forEach((coil) => this.refreshEngine(coil));
+    }
+
+    private refreshEnginesSoon() {
+        clearTimeout(this.switchTimer);
+        this.switchTimer = setTimeout(() => this.refreshEngines(), SWITCH_AFTER_STOP_MS);
     }
 
     // ===== Twins =====
@@ -528,6 +602,22 @@ class PreviewRouter implements PreviewHooks {
         return connection ? versionFromFeatures((feature) => connection.getFeatureValue(feature)) : {};
     }
 
+    /** The engine the coil's twin should run now; neither: the built-in one, adapted to the coil */
+    private wantedEngine(coil: CoilID): Pick<Twin, 'engine' | 'fixed'> {
+        const {engine: fixed, problem} = getFixedEngine();
+        return fixed ? {fixed} : problem ? {} : {engine: getStoredEngine(this.wantedRelease(coil))};
+    }
+
+    /** The engine set for everything can't be used: says so once */
+    private tellEngineProblem() {
+        const {problem} = getFixedEngine();
+        if (problem && problem !== this.toldProblem) {
+            this.toldProblem = problem;
+            ipcs.misc.openGenericToast('Preview engine', `${problem}: the built-in engine plays instead.`,
+                ToastSeverity.warning, 'preview-engine');
+        }
+    }
+
     /** The firmware release whose engine the coil's twin should run; undefined: the built-in one */
     private wantedRelease(coil: CoilID): EngineRequest | undefined {
         // A connected coil that reports no version has firmware from before versions: the built-in engine
@@ -539,11 +629,11 @@ class PreviewRouter implements PreviewHooks {
      * it to a twin that runs another one, unless that is playing
      */
     private refreshEngine(coil: CoilID) {
-        const wanted = this.wantedRelease(coil);
+        const wanted = getUIConfig().syncedConfig.advancedOptions.previewEngine ? undefined : this.wantedRelease(coil);
         const useIt = () => {
             const twin = this.twins.get(coil);
             const idle = twin && twin.notes.size === 0 && !twin.tr && media_state.state !== PlayerActivity.playing;
-            if (idle && getStoredEngine(this.wantedRelease(coil))?.file !== twin.engine?.file) {
+            if (idle && engineKey(this.wantedEngine(coil)) !== engineKey(twin)) {
                 this.restartTwin(coil);
             }
         };
@@ -555,12 +645,19 @@ class PreviewRouter implements PreviewHooks {
     }
 
     /** The renderer could not use the engine a twin was given: the built-in one takes over */
-    private engineFailed(coil: CoilID, file: string, reason: string) {
+    private engineFailed(coil: CoilID | undefined, file: string, reason: string) {
         console.warn(`Preview engine ${file} does not work (${reason}): using the built-in one`);
-        markEngineBroken(file);
-        if (this.twins.get(coil)?.engine?.file === file) {
+        const twin = this.twins.get(coil);
+        if (getFixedEngine().engine?.file === file) {
+            markFixedEngineBroken(file);
+            this.tellEngineProblem();
+        } else if (twin && !twin.fixed) {
+            markEngineBroken(file);
+        }
+        if (twin && (twin.fixed ?? twin.engine)?.file === file) {
             this.restartTwin(coil);
         }
+        this.syncState();
     }
 
     private restartTwin(coil: CoilID) {
@@ -581,11 +678,11 @@ class PreviewRouter implements PreviewHooks {
         if (this.twins.has(coil)) {
             return;
         }
-        const twin: Twin = {engine: getStoredEngine(this.wantedRelease(coil)), notes: new Map(), tr: false};
+        const twin: Twin = {...this.wantedEngine(coil), notes: new Map(), tr: false};
         this.twins.set(coil, twin);
-        console.log(`Preview of coil ${coil}: ` +
-            (twin.engine ? `engine of UD3 firmware ${twin.engine.version}` : 'built-in engine'));
-        this.send({coil, engine: twin.engine, type: 'create'});
+        console.log(`Preview of coil ${coil}: ${engineText(twin)}${twin.fixed ? ' (set for all coils)' : ''}`);
+        this.tellEngineProblem();
+        this.send({coil, file: (twin.fixed ?? twin.engine)?.file, type: 'create'});
         this.sendVMS(coil);
         this.sendRuntimeParameters(coil);
         this.sendStereo(coil);
@@ -630,7 +727,7 @@ class PreviewRouter implements PreviewHooks {
      * max_tr_pw, max_tr_duty and min_music_pw; later changes follow as the `set` commands Teslaterm sends the coil.)
      */
     private sendMissingDefaults(coil: CoilID, known: string[]) {
-        if (this.twins.get(coil)?.engine) {
+        if (!adaptsToCoil(this.twins.get(coil))) {
             return;
         }
         for (const [name, value] of TWIN_DEFAULTS_FOR_OLDER_FIRMWARE) {
@@ -724,7 +821,7 @@ class PreviewRouter implements PreviewHooks {
         this.switchTwinSynth(coil, twin, SynthType.MIDI);
         trackNotes(twin.notes, bytes);
         // The built-in engine always has the velocity gain: undone for a coil whose firmware doesn't have it
-        if (!twin.engine && (bytes[0] & 0xf0) === NOTE_ON && bytes[2] > 0 &&
+        if (adaptsToCoil(twin) && (bytes[0] & 0xf0) === NOTE_ON && bytes[2] > 0 &&
             !vmsSupportOf(coil, this.coilNames.get(coil)).velocityGain) {
             bytes = [bytes[0], bytes[1], undoVelocityGain(bytes[2])];
         }
@@ -755,8 +852,8 @@ class PreviewRouter implements PreviewHooks {
         const state: PreviewSyncState = {
             cached,
             coils: [...this.previewCoils],
-            engines: Object.fromEntries([...this.twins].filter(([, twin]) => twin.engine)
-                .map(([coil, twin]) => [coil, twin.engine.version])),
+            engines: Object.fromEntries([...this.twins].map(([coil, twin]) => [coil, engineText(twin)])),
+            fixedEngine: getFixedEngine().engine,
             simulated: [...this.simulatedCoils],
             listen: [...this.listen],
             trCoils: [...this.twins.entries()].filter(([c, t]) => t.tr && this.previewCoils.has(c)).map(([c]) => c),

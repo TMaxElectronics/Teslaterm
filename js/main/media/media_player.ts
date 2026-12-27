@@ -20,6 +20,7 @@ import {liveInputStopped} from "../midi/MidiComms";
 import {
     clearMidiFile, currentMidiFile, guessMicrosecondsPerQuarter, loadMidiFile, warnPresetProblemOnce,
 } from "../midi/midi_file";
+import {notifyPreviewSongStopped} from "../preview/PreviewState";
 import * as scripting from "../scripting";
 import {clearSidFile, loadSidFile} from "../sid/sid";
 import {songSettingsKey} from "./SongSettingsKey";
@@ -439,6 +440,7 @@ export class PlayerState {
         }
         this.stopCallback();
         this.setState(PlayerActivity.idle);
+        notifyPreviewSongStopped();
         this.goToCue();
         ipcs.misc.updateMediaInfo();
         scripting.onMediaStopped();

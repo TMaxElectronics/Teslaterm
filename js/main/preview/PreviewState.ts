@@ -22,6 +22,9 @@ export interface PreviewHooks {
     /** A new song was loaded */
     songChanged(): void;
 
+    /** The song stopped (or ended) */
+    songStopped(): void;
+
     /** A SID frame for a coil (registers, PC time in µs). Returns false if the real coil must not get it. */
     routeSidFrame(coil: CoilID, registers: ArrayLike<number>, time: number): boolean;
 
@@ -76,6 +79,10 @@ export function isCoilSimulated(coil: CoilID): boolean {
 
 export function notifyPreviewVolumesChanged() {
     hooks?.volumesChanged();
+}
+
+export function notifyPreviewSongStopped() {
+    hooks?.songStopped();
 }
 
 export function notifyPreviewSongChanged() {

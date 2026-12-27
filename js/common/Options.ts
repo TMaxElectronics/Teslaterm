@@ -1,3 +1,5 @@
+import {PreviewEngineChoice} from "./PreviewEngines";
+
 export interface MidiConfig {
     readonly runMidiServer: boolean;
     readonly port: number;
@@ -41,5 +43,7 @@ export interface AdvancedOptions {
     vmsFile?: string;
     // HVSC song length database (Songlengths.md5) for the length of .sid tunes
     sidSongLengthsFile?: string;
+    // Engine for everything played on the PC; none = each coil's own
+    previewEngine?: PreviewEngineChoice;
 }
 

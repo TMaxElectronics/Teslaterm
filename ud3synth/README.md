@@ -9,13 +9,18 @@ until that folder is committed there: change the UD3 repository's files, not the
 
 ## Which engine plays
 
-- **Built-in**: `assets/ud3synth/ud3synth.wasm`, committed in this repository. The VMS editor always uses it, and so
+- **Built-in**: `assets/ud3synth/ud3synth.wasm`, committed in this repository. The VMS editor uses it, and so
   does every coil without an engine of its own (test and custom firmware, releases without an engine, no internet).
   Where the coil's firmware is older, Teslaterm changes what it sends to the twin so it sounds like the coil
   (`js/main/vms/VMSCoilSupport.ts`, `js/main/preview/PreviewRouter.ts`).
 - **The coil's own**: a coil that runs exactly a UD3 release gets the engine attached to that release
   (`ud3synth.wasm`, `ud3synth.json`). `js/main/preview/EngineStore.ts` downloads it once after the coil connected,
   checks it and keeps it in `<user data>/preview-engines/`. Its twin gets exactly what the coil gets.
+- **One for everything**: the option "Preview engine" (connect screen, Advanced options; while connected: ⋯ menu,
+  Playback options) sets the built-in engine, a downloaded release's, or a `ud3synth.wasm` file (for example built from
+  a custom firmware with `preview/build.js`) for all coils and the VMS editor. It plays as it is: nothing is adapted to
+  the coils' firmware. A file that can't be used is replaced by the built-in engine, with a note
+  (`js/main/preview/FixedEngine.ts`).
 
 Teslaterm only loads engines whose interface number (ABI) it knows: `js/common/PreviewEngines.ts` and
 `assets/ud3synth/ud3synth-worklet.js`.

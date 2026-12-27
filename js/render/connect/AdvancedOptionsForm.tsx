@@ -2,6 +2,7 @@ import {webUtils} from "electron";
 import React, {useRef, useState} from "react";
 import {Collapse, Form} from "react-bootstrap";
 import {AdvancedOptions, MidiConfig, NetSidConfig, PhysicalMixerConfig, PhysicalMixerType} from "../../common/Options";
+import {EngineOption} from "../preview/EngineOption";
 import {Hint, Icon} from "../TTWidgets";
 
 export interface AdvancedOptionsProps {
@@ -67,6 +68,7 @@ function activeOptionNames(options: AdvancedOptions): string[] {
     const active: string[] = [];
     if (options.vmsFile) { active.push('VMS file'); }
     if (options.sidSongLengthsFile) { active.push('SID lengths'); }
+    if (options.previewEngine) { active.push('Preview engine'); }
     if (options.enableMIDIInput) { active.push('MIDI devices'); }
     if (options.midiOptions.runMidiServer) { active.push('Network MIDI'); }
     if (options.netSidOptions.enabled) { active.push('NetSID'); }
@@ -161,6 +163,13 @@ export function AdvancedOptionsForm(props: AdvancedOptionsProps) {
                         <button type={'button'} className={'btn btn-outline-secondary btn-sm'}
                             onClick={() => lengthsPicker.current?.click()}>Choose…</button>
                     </OptionRow>
+                    <div className={'tt-option-row'}>
+                        <EngineOption
+                            id={'adv-preview-engine'}
+                            choice={options.previewEngine}
+                            setChoice={(previewEngine) => set({previewEngine})}
+                        />
+                    </div>
                     <OptionRow
                         id={'adv-midi-input'}
                         title={'Use MIDI devices on this computer'}
