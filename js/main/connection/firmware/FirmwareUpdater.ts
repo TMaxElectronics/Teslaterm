@@ -33,13 +33,18 @@ import {
     FIBERNET_DONE_NAME,
     FIBERNET_IMAGE_NAME,
     FibernetFTP,
+    FlashProgress,
     flashUD3,
     FlashResult,
     prepareCyacdForFibernet,
     prepareHexForFibernet,
+    StoreProgress,
     storeVerified,
     UD3_IMAGE_NAME,
 } from "../bootloader/FibernetFTP";
+import {
+    FIBERNET_INSTALL_MS, FLASH_ROW_MS, flashMs, readBackMs, rememberSpeed, UD3_RESTART_MS, UpdateProgress, uploadMs,
+} from "./UpdateProgress";
 import {
     beginUtilitySession,
     endUtilitySession,
@@ -74,8 +79,10 @@ import {TerminalHandle, UD3Connection} from "../types/UD3Connection";
  */
 
 // The bus counts as discharged below this
-// Share of the progress bar for the FTP upload (the rest: Fibernet writing the image, without progress reports)
-const FTP_UPLOAD_SHARE = 0.9;
+// While Fibernet installs its own firmware it can't answer: how long one try to reach it may take, and the pause
+// before the next (the usual 8 s + 2 s would notice the end of the install up to 10 s late)
+const FIBERNET_RETRY_OPEN_MS = 4_000;
+const FIBERNET_RETRY_PAUSE_MS = 1_000;
 const DISCHARGED_VOLTS = 10;
 // No bus voltage reading after this long: the user has to confirm the bus is discharged
 const TELEMETRY_WAIT_MS = 5_000;
@@ -185,6 +192,11 @@ interface CoilJob {
     // A warning about this coil (waiting, but not safe) is in the log already
     guardWarned?: boolean;
     state: FirmwareCoilState;
+    // An update through Fibernet: one bar over its steps (UpdateProgress.ts), shown by a timer; barText is the line
+    // above the bar while the running step has one that changes
+    bar?: UpdateProgress;
+    barText?: () => string;
+    barTimer?: NodeJS.Timeout;
 }
 
 interface LoadedFile {
@@ -812,12 +824,70 @@ class FirmwareUpdater {
         const ftp = await FibernetFTP.open(host).catch((e) => {
             throw ftpError(e, host);
         });
-        // The upload fills the bar up to 90 %; Fibernet's own writing reports no progress, the bar stays there
-        ftp.onUploadProgress = (fraction) => {
-            job.state.progress = fraction === undefined ? undefined : fraction * FTP_UPLOAD_SHARE;
-            this.scheduleSend();
-        };
         return ftp;
+    }
+
+    // ---- The bar of an update through Fibernet ----
+
+    private startBar(job: CoilJob, bar: UpdateProgress) {
+        this.stopBar(job);
+        job.bar = bar;
+        job.barTimer = setInterval(() => this.showBar(job), 250);
+    }
+
+    private showBar(job: CoilJob) {
+        if (!job.bar) {
+            return;
+        }
+        job.state.progress = job.bar.value();
+        if (job.barText) {
+            job.state.step = job.barText();
+        }
+        this.scheduleSend();
+    }
+
+    /** The bar stays where it is (after a failure it shows how far the update came) */
+    private stopBar(job: CoilJob) {
+        if (job.barTimer) {
+            clearInterval(job.barTimer);
+        }
+        job.barTimer = undefined;
+        job.bar = undefined;
+        job.barText = undefined;
+    }
+
+    /** A step of the bar begins, with the line above the bar (a function if it changes while the step runs) */
+    private barStep(job: CoilJob, id: string, text: string | (() => string), expectedMs?: number) {
+        job.bar?.begin(id, expectedMs);
+        job.barText = typeof text === 'function' ? text : undefined;
+        this.setPhase(job, job.state.phase === 'verifying' ? 'verifying' : 'flashing',
+            typeof text === 'function' ? text() : text);
+        this.showBar(job);
+    }
+
+    /** Upload and read-back of a file: both move the bar, and the read-back says how far it is */
+    private async storeWithBar(job: CoilJob, ftp: FibernetFTP, name: string, data: Uint8Array, uploadText: string) {
+        let stage: StoreProgress['stage'] | undefined;
+        let stageStart = Date.now();
+        await storeVerified(ftp, name, data, this.ftpLog(job), (progress) => {
+            if (progress.stage === stage && progress.fraction === 1) {
+                rememberSpeed(ftp.host, stage, data.length, Date.now() - stageStart);
+            }
+            if (progress.stage !== stage) {
+                stage = progress.stage;
+                stageStart = Date.now();
+                if (stage === 'upload') {
+                    this.barStep(job, 'upload', uploadText);
+                } else {
+                    this.barStep(job, 'check', () => {
+                        const fraction = job.bar?.stepFraction();
+                        return 'Checking the file on Fibernet\'s SD card' +
+                            (fraction === undefined ? '…' : `: ${Math.round(fraction * 100)} %`);
+                    });
+                }
+            }
+            job.bar?.report(progress.fraction);
+        });
     }
 
     private ftpLog(job: CoilJob) {
@@ -832,14 +902,23 @@ class FirmwareUpdater {
         await this.checkStillSafe(job);
         const host = this.ftpAddress(job);
         job.state.progress = undefined;
-        this.setPhase(job, 'flashing', `Uploading the firmware to Fibernet (${host})…`);
+        const uploadText = `Uploading the firmware to Fibernet (${host})…`;
+        this.setPhase(job, 'flashing', uploadText);
+        // One row per line after the header
+        const rows = Math.max(1, image.reduce((count, byte) => count + (byte === 10 ? 1 : 0), 0) - 1);
         const ftp = await this.openFTP(job);
+        this.startBar(job, new UpdateProgress([
+            {expectedMs: uploadMs(image.length, host), id: 'upload'},
+            {expectedMs: readBackMs(image.length, host), id: 'check'},
+            {expectedMs: flashMs(rows), id: 'flash'},
+            {expectedMs: UD3_RESTART_MS, id: 'restart'},
+        ]));
         try {
-            await storeVerified(ftp, UD3_IMAGE_NAME, image, this.ftpLog(job));
+            await this.storeWithBar(job, ftp, UD3_IMAGE_NAME, image, uploadText);
             await this.checkStillSafe(job);
             await this.release(job);
             for (let attempt = 1; ; ++attempt) {
-                const result = await this.runFlash(job, host, ftp);
+                const result = await this.runFlash(job, host, ftp, rows);
                 if (result.log?.ok) {
                     this.addLog('ok', `Fibernet wrote the firmware: ${result.log.rowsWritten} rows, ` +
                         `"${result.log.result}"`, job);
@@ -868,23 +947,48 @@ class FirmwareUpdater {
                 this.addLog('warn', `Fibernet reported "${result.log!.result}" after writing ` +
                     `${result.log!.rowsWritten} rows. The UD3 waits in its bootloader: trying once more.`, job);
             }
+            ftp.close();
+            this.barStep(job, 'restart', 'Waiting for the UD3 to start the new firmware…');
+            await this.verify(job, 3000, VERIFY_FTP_MS, 'Waiting for the UD3 to start the new firmware…');
         } finally {
             ftp.close();
+            this.stopBar(job);
         }
-        await this.verify(job, 3000, VERIFY_FTP_MS, 'Waiting for the UD3 to start the new firmware…');
     }
 
-    private async runFlash(job: CoilJob, host: string, ftp: FibernetFTP) {
-        const start = Date.now();
-        const text = () => `Fibernet is writing the firmware to the UD3 (${Math.round((Date.now() - start) / 1000)} s)…`;
-        this.setPhase(job, 'flashing', text());
-        const ticker = setInterval(() => this.setPhase(job, 'flashing', text()), 1000);
-        try {
-            this.addLog('info', 'Fibernet is writing the firmware to the UD3', job);
-            return await flashUD3(host, ftp, FLASH_TIMEOUT_MS, this.ftpLog(job), () => false);
-        } finally {
-            clearInterval(ticker);
-        }
+    /**
+     * Fibernet writes the UD3. Newer Fibernet firmware reports how far it is; the bar and the percentage follow it.
+     * Older firmware says nothing until it is done: the bar goes by the clock then, and the text gives the usual
+     * duration instead of a percentage that would only be a guess.
+     */
+    private async runFlash(job: CoilJob, host: string, ftp: FibernetFTP, rows: number) {
+        const usual = Math.round(flashMs(rows) / 1000);
+        let reported: FlashProgress | undefined;
+        this.barStep(job, 'flash', () => {
+            if (reported?.phase === 'write' && reported.total > 0) {
+                return `Fibernet is writing the UD3 firmware: ${Math.round(100 * reported.done / reported.total)} %`;
+            }
+            if (reported) {
+                return 'Fibernet is restarting the UD3 into its bootloader…';
+            }
+            return `Fibernet is writing the UD3 firmware (usually about ${usual} s, ${job.bar?.stepSeconds() ?? 0} s so far)…`;
+        });
+        this.addLog('info', 'Fibernet is writing the firmware to the UD3', job);
+        const result = await flashUD3(host, ftp, FLASH_TIMEOUT_MS, this.ftpLog(job), () => false, (progress) => {
+            if (!reported) {
+                this.addLog('info', 'Fibernet reports its progress while writing', job);
+            }
+            reported = progress;
+            // Entering the bootloader is the first 3.5 s of the step and goes by the clock; the rows are the rest
+            if (progress.phase === 'write' && progress.total > 0) {
+                if (job.bar && job.bar.stepFraction() === undefined) {
+                    job.bar.begin('flash', rows * FLASH_ROW_MS);
+                }
+                job.bar?.report(progress.done / progress.total);
+            }
+            this.showBar(job);
+        });
+        return result;
     }
 
     /** What went wrong (in words, with what to do), for a flash that didn't report success */
@@ -928,10 +1032,27 @@ class FirmwareUpdater {
                         'was not uploaded');
                 }
             }
-            await storeVerified(ftp, FIBERNET_IMAGE_NAME, image, this.ftpLog(job));
+            this.startBar(job, new UpdateProgress([
+                {expectedMs: uploadMs(image.length, ftp.host), id: 'upload'},
+                {expectedMs: readBackMs(image.length, ftp.host), id: 'check'},
+                {expectedMs: FIBERNET_INSTALL_MS, id: 'install'},
+            ]));
+            await this.storeWithBar(job, ftp, FIBERNET_IMAGE_NAME, image, 'Uploading the Fibernet firmware…');
+        } catch (e) {
+            this.stopBar(job);
+            throw e;
         } finally {
             ftp.close();
         }
+        try {
+            await this.installFibernet(job, image);
+        } finally {
+            this.stopBar(job);
+        }
+    }
+
+    /** The uploaded firmware is on the SD card: restart Fibernet and wait until its bootloader has installed it */
+    private async installFibernet(job: CoilJob, image: Uint8Array) {
         await this.checkStillSafe(job);
         this.addLog('info', 'Restarting Fibernet: its bootloader installs the new firmware', job);
         const commands = getCoilCommands(job.coil);
@@ -939,7 +1060,14 @@ class FirmwareUpdater {
         // Restart Fibernet and leave its terminal (Ctrl+C) in one frame
         await commands.sendCommand('reset\r\u0003').catch((e) => console.warn('During Fibernet reset', e));
         await this.release(job);
-        await this.verify(job, 8000, VERIFY_FIBERNET_MS, 'Fibernet is installing its new firmware…');
+        // Fibernet's bootloader can't report anything: the bar goes by the clock, and never fills before Fibernet
+        // answers again
+        const usual = Math.round(FIBERNET_INSTALL_MS / 10_000) * 10;
+        const text = () => `Fibernet is installing its new firmware (usually about ${usual} s, ` +
+            `${job.bar?.stepSeconds() ?? 0} s so far)…`;
+        this.barStep(job, 'install', text);
+        await this.verify(job, 8000, VERIFY_FIBERNET_MS, text(), FIBERNET_RETRY_OPEN_MS, FIBERNET_RETRY_PAUSE_MS);
+        job.barText = undefined;
         await this.checkFibernetInstalled(job, image.length);
     }
 
@@ -971,16 +1099,22 @@ class FirmwareUpdater {
     }
 
     /** Opens the coil again until it answers (the new firmware runs), and makes it safe again */
-    private async verify(job: CoilJob, initialWaitMs: number, timeoutMs: number, waitText: string) {
+    private async verify(
+        job: CoilJob, initialWaitMs: number, timeoutMs: number, waitText: string, openTimeoutMs: number = 8000,
+        pauseMs: number = 2000,
+    ) {
         this.setPhase(job, 'verifying', waitText);
-        job.state.progress = undefined;
+        if (!job.bar) {
+            job.state.progress = undefined;
+        }
         job.request = {...job.request, alreadyInBootloader: false};
         await sleep(initialWaitMs);
         const start = Date.now();
         let lastError = '';
         for (;;) {
             try {
-                await this.open(job, 8000);
+                await this.open(job, openTimeoutMs);
+                job.barText = undefined;
                 this.setPhase(job, 'verifying', 'Running again');
                 const name = job.state.udName;
                 this.addLog('ok', name ? `The UD3 runs again, as "${name}"` : 'The UD3 runs again', job);
@@ -993,7 +1127,7 @@ class FirmwareUpdater {
                 throw new Error(`The UD3 did not come back within ${timeoutMs / 1000} s (${lastError})`);
             }
             this.setPhase(job, 'verifying', waitText);
-            await sleep(2000);
+            await sleep(pauseMs);
         }
     }
 

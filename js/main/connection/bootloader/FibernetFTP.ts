@@ -11,7 +11,11 @@ import {parseCyacd} from "./bootloader";
  *   (STOR) arrive complete on a normal network, but that has to be checked: LIST gives the stored size.
  * - Opening the data connection sometimes fails ("550 couldn't open data socket"): try again.
  * - FLASH <file> writes a .cyacd image to the UD3 and answers "211 Finished" when done, also when it failed. The
- *   result is only in /UD3_flash.log. It can print plain text lines (no reply code) before that.
+ *   result is only in /UD3_flash.log. It can print plain text lines (no reply code) before that. Newer firmware
+ *   reports its progress meanwhile, as lines "211-PROGRESS <phase> <done> <total>" (docs/ftp-flash-progress.md in the
+ *   firmware repository); older firmware sends nothing until it is done.
+ * - Downloads from older firmware run at about 10 KB/s (it sends one TCP segment per acknowledgement, which the PC
+ *   delays); newer firmware is much faster.
  * - QUIT is unknown (504): just close.
  * - The data socket of the last transfer has to be closed by us before Fibernet answers the next command.
  */
@@ -21,7 +25,8 @@ export const UD3_FLASH_LOG = 'UD3_flash.log';
 export const FIBERNET_IMAGE_NAME = 'boot.hex';
 export const FIBERNET_DONE_NAME = 'bootDone.hex';
 
-const FTP_PORT = 21;
+// Development: TT_FIBERNET_FTP_PORT talks to a fake Fibernet on another port of this computer
+const FTP_PORT = Number(process.env.TT_FIBERNET_FTP_PORT) || 21;
 const CONNECT_TIMEOUT_MS = 8_000;
 const COMMAND_TIMEOUT_MS = 15_000;
 // After the final reply of a transfer: how long the data connection may still deliver
@@ -53,9 +58,26 @@ export class FTPReplyError extends Error {
 }
 
 /** One FTP session with a Fibernet. Commands run one at a time. */
+/** What Fibernet reports while FLASH runs. Phases so far: "enter" (the UD3 restarts into its bootloader), "write" */
+export interface FlashProgress {
+    phase: string;
+    done: number;
+    total: number;
+}
+
+/** Where storing a file on the SD card is: the upload, then reading it back to compare. fraction undefined: unknown */
+export interface StoreProgress {
+    stage: 'upload' | 'check';
+    fraction: number | undefined;
+}
+
 export class FibernetFTP {
     // Lines without a reply code (e.g. from FLASH) since the last command
     public textLines: string[] = [];
+    // Progress lines of the running command ("211-PROGRESS ...")
+    public onProgressLine: ((progress: FlashProgress) => void) | undefined;
+    // Bytes of the running download that have arrived
+    public onDownloadProgress: ((received: number) => void) | undefined;
     private buffer = '';
     private replies: FTPReply[] = [];
     private waiter: (() => void) | undefined;
@@ -236,9 +258,12 @@ export class FibernetFTP {
         await this.transfer('STOR ' + name, data);
     }
 
-    /** RETR. Fibernet may cut the file off and still report success: compare with sizeOf() */
-    public async download(name: string): Promise<Buffer> {
-        return this.transfer('RETR ' + name);
+    /**
+     * RETR. Fibernet may cut the file off and still report success: compare with sizeOf(). expectedBytes: the size
+     * of a large file, so the time limit fits it (older firmware sends about 10 KB/s)
+     */
+    public async download(name: string, expectedBytes?: number): Promise<Buffer> {
+        return this.transfer('RETR ' + name, undefined, expectedBytes);
     }
 
     /** DELE. Returns false if the file didn't exist (or couldn't be deleted) */
@@ -248,10 +273,10 @@ export class FibernetFTP {
     }
 
     /** One data transfer in active mode, repeated if Fibernet can't open the data connection */
-    public async transfer(command: string, upload?: Uint8Array): Promise<Buffer> {
+    public async transfer(command: string, upload?: Uint8Array, expectedBytes?: number): Promise<Buffer> {
         for (let attempt = 1; ; ++attempt) {
             try {
-                return await this.transferOnce(command, upload);
+                return await this.transferOnce(command, upload, expectedBytes);
             } catch (e) {
                 if (!(e instanceof FTPReplyError && e.isDataSocketError()) || attempt >= TRANSFER_ATTEMPTS) {
                     if (e instanceof FTPReplyError && e.isDataSocketError()) {
@@ -267,7 +292,7 @@ export class FibernetFTP {
         }
     }
 
-    private async transferOnce(command: string, upload?: Uint8Array): Promise<Buffer> {
+    private async transferOnce(command: string, upload?: Uint8Array, expectedBytes: number = 0): Promise<Buffer> {
         this.throwIfClosed();
         const localAddress = this.socket.localAddress;
         const server = net.createServer();
@@ -284,7 +309,14 @@ export class FibernetFTP {
             server.once('connection', (socket) => {
                 dataSocket = socket;
                 server.close();
-                socket.on('data', (chunk) => chunks.push(chunk));
+                let received = 0;
+                socket.on('data', (chunk) => {
+                    chunks.push(chunk);
+                    received += chunk.length;
+                    if (!upload) {
+                        this.onDownloadProgress?.(received);
+                    }
+                });
                 socket.on('error', (e) => {
                     dataError = e;
                 });
@@ -302,7 +334,9 @@ export class FibernetFTP {
                 throw new FTPReplyError('PORT', portReply);
             }
             // Transfers can take a while (downloads crawl along at about 10 KB/s): 10 s per 100 KB on top
-            const timeout = COMMAND_TIMEOUT_MS + (upload ? upload.length / 10 : DOWNLOAD_EXTRA_MS);
+            // (a download: at least 5 KB/s, half of what older firmware manages)
+            const timeout = COMMAND_TIMEOUT_MS +
+                (upload ? upload.length / 10 : Math.max(DOWNLOAD_EXTRA_MS, expectedBytes / 5));
             const reply = await this.command(command, timeout);
             if (reply.code !== 226 && reply.code !== 250) {
                 throw new FTPReplyError(command, reply);
@@ -332,7 +366,10 @@ export class FibernetFTP {
             const line = this.buffer.substring(0, end).replace(/\r$/, '');
             this.buffer = this.buffer.substring(end + 1);
             const match = /^(\d{3})([ -])(.*)$/.exec(line);
-            if (match && match[2] === ' ') {
+            const progress = match && match[2] === '-' ? /^PROGRESS (\w+) (\d+) (\d+)$/.exec(match[3]) : undefined;
+            if (progress) {
+                this.onProgressLine?.({done: Number(progress[2]), phase: progress[1], total: Number(progress[3])});
+            } else if (match && match[2] === ' ') {
                 this.replies.push({code: Number(match[1]), text: match[3]});
             } else if (line.trim() !== '' && !match) {
                 this.textLines.push(line.trim());
@@ -482,11 +519,43 @@ export function prepareHexForFibernet(bytes: number[]): {data: Uint8Array, recor
  * Uploads a file and checks that Fibernet stored all of it (size by LIST, and as much of it as Fibernet sends back
  * compared). Tries up to three times. If it still isn't right, the file is deleted again.
  */
-export async function storeVerified(ftp: FibernetFTP, name: string, data: Uint8Array, log: FTPLog) {
+export async function storeVerified(
+    ftp: FibernetFTP, name: string, data: Uint8Array, log: FTPLog, onProgress?: (progress: StoreProgress) => void,
+) {
+    let lastProblem = '';
+    ftp.onUploadProgress = (fraction) => onProgress?.({fraction, stage: 'upload'});
+    try {
+        await storeVerifiedTries(ftp, name, data, log, onProgress, (problem) => lastProblem = problem);
+        return;
+    } catch (e) {
+        if (e !== GIVE_UP) {
+            throw e;
+        }
+    } finally {
+        ftp.onUploadProgress = undefined;
+        ftp.onDownloadProgress = undefined;
+    }
+    // Don't leave a broken file behind
+    try {
+        await ftp.remove(name);
+    } catch {
+        // The connection may be gone
+    }
+    throw new Error(`Could not upload ${name}: ${lastProblem}`);
+}
+
+const GIVE_UP = new Error('upload attempts used up');
+
+async function storeVerifiedTries(
+    ftp: FibernetFTP, name: string, data: Uint8Array, log: FTPLog,
+    onProgress: ((progress: StoreProgress) => void) | undefined, setProblem: (problem: string) => void,
+) {
     let lastProblem = '';
     for (let attempt = 1; attempt <= 3; ++attempt) {
+        setProblem(lastProblem);
         try {
             const start = Date.now();
+            onProgress?.({fraction: undefined, stage: 'upload'});
             await ftp.upload(name, data);
             const size = await ftp.sizeOf(name);
             if (size !== data.length) {
@@ -499,7 +568,13 @@ export async function storeVerified(ftp: FibernetFTP, name: string, data: Uint8A
             const seconds = ((Date.now() - start) / 1000).toFixed(1);
             let checked: string;
             try {
-                const back = await ftp.download(name);
+                // Reading back is the slow part with older firmware: its progress is exact (bytes that came back)
+                onProgress?.({fraction: 0, stage: 'check'});
+                ftp.onDownloadProgress = (received) => onProgress?.({
+                    fraction: Math.min(1, received / Math.max(1, data.length)), stage: 'check',
+                });
+                const back = await ftp.download(name, data.length);
+                ftp.onDownloadProgress = undefined;
                 if (!Buffer.from(data.subarray(0, back.length)).equals(back)) {
                     lastProblem = 'The file on the SD card differs from the one sent';
                     log('warn', lastProblem + (attempt < 3 ? ', uploading again' : ''));
@@ -511,22 +586,22 @@ export async function storeVerified(ftp: FibernetFTP, name: string, data: Uint8A
                 // Reading back is only an extra check, the size is right
                 checked = `size checked, reading back failed: ${e instanceof Error ? e.message : e}`;
             }
-            log('ok', `${name} stored on the Fibernet SD card (${data.length} bytes in ${seconds} s, ${checked})`);
+            const checkSeconds = ((Date.now() - start) / 1000 - Number(seconds)).toFixed(1);
+            log('ok', `${name} stored on the Fibernet SD card (${data.length} bytes in ${seconds} s, ${checked} ` +
+                `in ${checkSeconds} s)`);
+            onProgress?.({fraction: 1, stage: 'check'});
             return;
         } catch (e) {
             lastProblem = e instanceof Error ? e.message : String(e);
             if (attempt < 3) {
                 log('warn', `Upload of ${name} failed (${lastProblem}), trying again`);
             }
+        } finally {
+            ftp.onDownloadProgress = undefined;
         }
     }
-    // Don't leave a broken file behind
-    try {
-        await ftp.remove(name);
-    } catch {
-        // The connection may be gone
-    }
-    throw new Error(`Could not upload ${name}: ${lastProblem}`);
+    setProblem(lastProblem);
+    throw GIVE_UP;
 }
 
 export interface FlashLogResult {
@@ -598,6 +673,7 @@ export interface FlashResult {
  */
 export async function flashUD3(
     host: string, ftp: FibernetFTP, timeoutMs: number, log: FTPLog, isCancelled: () => boolean,
+    onProgress?: (progress: FlashProgress) => void,
 ): Promise<FlashResult> {
     // An old log would look like the result of this flash
     await ftp.remove(UD3_FLASH_LOG);
@@ -609,7 +685,10 @@ export async function flashUD3(
     // One limit for the whole flash, also when the connection breaks halfway
     const deadline = Date.now() + timeoutMs;
     try {
-        const reply = await ftp.command('FLASH ' + UD3_IMAGE_NAME, timeoutMs);
+        ftp.onProgressLine = onProgress;
+        const reply = await ftp.command('FLASH ' + UD3_IMAGE_NAME, timeoutMs).finally(() => {
+            ftp.onProgressLine = undefined;
+        });
         messages = ftp.textLines;
         if (reply.code !== 211) {
             throw new FTPReplyError('FLASH', reply);
