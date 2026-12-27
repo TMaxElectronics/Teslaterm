@@ -153,7 +153,7 @@ export const UD3_SETTING_SECTIONS: SettingSection[] = [
         title: 'Bus and charging',
     },
     {
-        description: 'The coil\'s name, the serial port, and the watchdog that stops the coil when the connection is lost.',
+        description: 'The coil\'s name, the serial port, and what the coil does when the connection is lost (watchdog).',
         groups: [
             {names: ['ud_name'], title: 'Name'},
             {names: ['watchdog', 'watchdog_timeout'], title: 'Watchdog'},
@@ -198,6 +198,7 @@ export interface SettingInfo {
 }
 
 const HALT_NOTE = ' (halts the coil briefly when sent).';
+const WATCHDOG_KILL = 'Stop with kill bit';
 
 /** Plain names, units and hover hints of the settings Teslaterm knows. Settings a UD3 doesn't have aren't shown. */
 export const UD3_SETTING_LABELS: {[name: string]: SettingInfo} = {
@@ -473,13 +474,14 @@ export const UD3_SETTING_LABELS: {[name: string]: SettingInfo} = {
         hint: 'Coil name shown in Teslaterm and on the X-Touch.',
         label: 'Coil name',
     },
+    // What 0 means depends on the firmware and on other settings: see settingInfo
     watchdog: {
-        hint: 'On: the coil stops when the connection to Teslaterm is lost' + HALT_NOTE,
-        kind: 'switch',
+        choices: [{label: WATCHDOG_KILL, value: 1}, {label: 'Off', value: 0}],
+        hint: 'What the coil does when the link to Teslaterm is silent for the watchdog timeout.',
         label: 'Watchdog',
     },
     watchdog_timeout: {
-        hint: 'How long the connection may be silent before the watchdog stops the coil' + HALT_NOTE,
+        hint: 'How long the link may be silent before the watchdog acts.',
         label: 'Watchdog timeout',
         unit: 'ms',
     },
@@ -538,6 +540,47 @@ export function groupSettings<T extends {name: string}>(section: SettingSection,
     result.push({settings: settings.filter((s) => groupOf(s.name) === undefined), title: 'More'});
     const filled = result.filter((group) => group.settings.length > 0);
     return filled.length > 1 ? filled : [{settings, title: undefined}];
+}
+
+/** What the texts of some settings depend on: the coil's firmware and the values of other settings */
+export interface SettingContext {
+    // UD3 firmware with the feature watchdog_soft
+    watchdogSoft: boolean;
+    // The value of a setting as shown (with changes not sent yet); undefined if the UD3 doesn't have it
+    value: (name: string) => string | undefined;
+}
+
+/**
+ * Name, choices and hover hint of a setting for the coil at hand. The watchdog's value 0 means "no watchdog" in older
+ * firmware; in firmware with watchdog_soft it pauses the output until the link is back, and only switches the watchdog
+ * off in the stand-alone driver mode (autostart on and the external interrupter input on).
+ */
+export function settingInfo(name: string, context: SettingContext): SettingInfo | undefined {
+    const info = UD3_SETTING_LABELS[name];
+    if (name === 'watchdog') {
+        const standAlone = Number(context.value('autostart')) === 1 && Number(context.value('ena_ext_int')) > 0;
+        const off = !context.watchdogSoft ?
+            {hint: 'No watchdog: the coil keeps running when the link is lost.', label: 'Off'} :
+            standAlone ?
+                {hint: 'The watchdog is off: the coil keeps running without a host.', label: 'Off (stand-alone driver)'} :
+                {
+                    hint: 'Link silence for the timeout pauses the output; it goes on by itself when the link is back.',
+                    label: 'Pause until the link is back',
+                };
+        return {
+            ...info,
+            choices: [{label: WATCHDOG_KILL, value: 1}, {label: off.label, value: 0}],
+            hint: Number(context.value(name)) !== 0 ?
+                'Link silence for the timeout stops the coil with the kill bit; it stays off until kill reset.' : off.hint,
+        };
+    } else if (name === 'watchdog_timeout') {
+        return {
+            ...info,
+            hint: context.watchdogSoft ? 'How long the link may be silent before the watchdog acts; a change counts at once.' :
+                'How long the link may be silent before the watchdog acts; a change counts after a restart of the UD3.',
+        };
+    }
+    return info;
 }
 
 /** Order inside a section: as listed in the section, then alphabetical (ignoring case) */

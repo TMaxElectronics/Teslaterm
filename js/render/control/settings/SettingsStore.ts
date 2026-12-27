@@ -34,6 +34,8 @@ export interface CoilSettingsState {
     sweepRunning: boolean;
     // The revision the board itself reports (see reportedBoardRevision); undefined if it reports none
     boardRevision?: number;
+    // The UD3's firmware has the feature watchdog_soft (what the watchdog setting 0 means: common/UD3SettingGroups.ts)
+    watchdogSoft: boolean;
 }
 
 // The UD3 setting for the board revision. Never written for a board that reports its revision itself.
@@ -146,7 +148,7 @@ export function valueProblem(option: SettingOption, value: string): string | und
 }
 
 class CoilSettingsStore {
-    private state: CoilSettingsState = {edits: {}, sending: false, sweepRunning: false};
+    private state: CoilSettingsState = {edits: {}, sending: false, sweepRunning: false, watchdogSoft: false};
     private readonly listeners = new Set<() => any>();
     private sendingTimer: number | undefined;
 
@@ -262,6 +264,13 @@ class CoilSettingsStore {
         return parms.size > 0;
     }
 
+    /** What the UD3 reports about its firmware arrived (with the version info of the session's coils) */
+    public setWatchdogSoft(soft: boolean) {
+        if (soft !== this.state.watchdogSoft) {
+            this.set({...this.state, watchdogSoft: soft});
+        }
+    }
+
     /** What the UD3 reports about its board arrived (with the version info of the session's coils) */
     public setBoardRevision(revision: number | undefined) {
         if (revision === this.state.boardRevision) {
@@ -312,8 +321,12 @@ const stores = new Map<CoilID, CoilSettingsStore>();
 let versions: UpdateState | undefined;
 let listeningForVersions = false;
 
+function versionOf(coil: CoilID) {
+    return versions?.coils.find((c) => c.coil === coil && c.connected)?.version;
+}
+
 function boardRevisionOf(coil: CoilID) {
-    return reportedBoardRevision(versions?.coils.find((c) => c.coil === coil && c.connected)?.version);
+    return reportedBoardRevision(versionOf(coil));
 }
 
 export function settingsStore(coil: CoilID) {
@@ -321,13 +334,17 @@ export function settingsStore(coil: CoilID) {
         listeningForVersions = true;
         processIPC.on(IPC_CONSTANTS_TO_RENDERER.updateState, (state) => {
             versions = state;
-            stores.forEach((store, id) => store.setBoardRevision(boardRevisionOf(id)));
+            stores.forEach((store, id) => {
+                store.setBoardRevision(boardRevisionOf(id));
+                store.setWatchdogSoft(versionOf(id)?.watchdogSoft === true);
+            });
         });
         processIPC.send(IPC_CONSTANTS_TO_MAIN.updates.requestState, undefined);
     }
     if (!stores.has(coil)) {
         const store = new CoilSettingsStore(coil);
         store.setBoardRevision(boardRevisionOf(coil));
+        store.setWatchdogSoft(versionOf(coil)?.watchdogSoft === true);
         stores.set(coil, store);
     }
     return stores.get(coil);

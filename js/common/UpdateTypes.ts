@@ -1,4 +1,4 @@
-import {CoilID} from "./constants";
+import {CoilID, FEATURE_WATCHDOG_SOFT} from "./constants";
 
 /*
  * Version info of the UD3s and the update checks (main/updates/UpdateCheck.ts, render/updates/).
@@ -52,6 +52,8 @@ export interface CoilVersion {
     hwTarget?: string;
     hwRev?: string;
     hwChip?: string;
+    // Firmware whose watchdog setting 0 pauses the output instead of switching the watchdog off (FEATURE_WATCHDOG_SOFT)
+    watchdogSoft?: boolean;
     // When the firmware was built (all firmware versions report this)
     buildTime?: string;
 }
@@ -299,6 +301,7 @@ export function versionFromFeatures(get: (feature: string) => string | undefined
     result.hwTarget = known(get(FEATURE_HW_TARGET))?.toUpperCase();
     result.hwRev = known(get(FEATURE_HW_REV));
     result.hwChip = known(get(FEATURE_HW_CHIP));
+    result.watchdogSoft = known(get(FEATURE_WATCHDOG_SOFT)) === '1' ? true : undefined;
     // "Dec 13 2026;14:02:11"
     result.buildTime = known(get(FEATURE_BUILD_TIME))?.replace(';', ' ');
     for (const key of Object.keys(result) as Array<keyof CoilVersion>) {

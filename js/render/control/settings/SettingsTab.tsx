@@ -2,8 +2,8 @@ import React, {useEffect, useLayoutEffect, useRef, useState} from "react";
 import {Dropdown} from "react-bootstrap";
 import {UD3ConfigType} from "../../../common/IPCConstantsToRenderer";
 import {
-    ALL_SETTING_SECTIONS, compareSettingNames, groupSettings, SettingInfo, SettingSection, settingSection,
-    UD3_SETTING_LABELS,
+    ALL_SETTING_SECTIONS, compareSettingNames, groupSettings, SettingContext, SettingInfo, settingInfo, SettingSection,
+    settingSection, UD3_SETTING_LABELS,
 } from "../../../common/UD3SettingGroups";
 import {downloadJSON, uploadFile} from "../../FileHelper";
 import {TTDropdown} from "../../TTDropdown";
@@ -35,6 +35,8 @@ const VISUAL_EDITORS: {[sectionId: string]: (props: EditorProps) => React.JSX.El
     stereo: StereoEditor,
 };
 
+// A choice with a longer name than this gets a wider dropdown
+const LONG_CHOICE = 16;
 // Below this height of the scrolling area the toolbar is not kept in view
 const SHORT_HEIGHT = 380;
 // Below this height for the list of sections it is not kept in view either: it scrolls with the settings
@@ -120,15 +122,18 @@ function rangeText(option: SettingOption, info: SettingInfo | undefined) {
     return `${option.min} to ${option.max}${info?.unit ? ' ' + info.unit : ''}`;
 }
 
-function SettingRow(props: {option: SettingOption, store: SettingsStore, value: string, idPrefix: string}) {
-    const {option, store, value} = props;
-    const info = UD3_SETTING_LABELS[option.name];
+function SettingRow(props: {
+    option: SettingOption, store: SettingsStore, value: string, idPrefix: string, info: SettingInfo | undefined,
+}) {
+    const {option, store, value, info} = props;
     const changed = !sameValue(value, option.current);
     const problem = changed ? valueProblem(option, value) : undefined;
     const id = props.idPrefix + option.name;
     const asSwitch = isSwitch(option, info);
     const range = rangeText(option, info);
     const choices = info?.choices && option.type !== UD3ConfigType.TYPE_STRING ? info.choices : undefined;
+    // Room for the longest choice, so the closed dropdown shows what is chosen
+    const longChoices = choices?.some((c) => c.label.length > LONG_CHOICE);
     const shownOld = () => {
         if (asSwitch) {
             return Number.parseFloat(option.current) !== 0 ? 'On' : 'Off';
@@ -188,7 +193,7 @@ function SettingRow(props: {option: SettingOption, store: SettingsStore, value: 
             </Hint>
             <div className={'tt-set-help'}>{option.help}</div>
         </div>
-        <div className={'tt-set-row-field'}>
+        <div className={'tt-set-row-field' + (longChoices ? ' tt-set-row-field-wide' : '')}>
             <div className={'tt-set-field'}>{field}</div>
             {problem ? <div className={'tt-set-problem'}>{problem}</div> :
                 changed ? <div className={'tt-set-was'}>
@@ -281,6 +286,12 @@ function SectionBody(props: {
     idPrefix: string,
 }) {
     const {content, shown, showBoardRevision} = props.found;
+    const {state} = props;
+    // Some texts follow the firmware and other settings as they are shown (with changes not sent yet)
+    const context: SettingContext = {
+        value: (name) => state.edits[name] ?? state.options?.find((o) => o.name === name)?.current,
+        watchdogSoft: state.watchdogSoft,
+    };
     return <div className={'tt-set-body'}>
         {props.editor && <div className={'tt-set-editors'}>{props.editor}</div>}
         <div className={'tt-set-groups'}>
@@ -296,6 +307,7 @@ function SectionBody(props: {
                             option={option}
                             store={props.store}
                             value={props.state.edits[option.name] ?? option.current}
+                            info={settingInfo(option.name, context)}
                             idPrefix={props.idPrefix}
                         />)}
                     </div>
