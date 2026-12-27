@@ -22,7 +22,7 @@ import {StereoEditor} from "./StereoEditor";
 
 /*
  * Coil tab "Settings": every setting the UD3 reports, in sections by function (common/UD3SettingGroups.ts). The
- * sections are an overview of tiles; one is open at a time. Some sections start with a visual editor that edits the
+ * sections are a list on the left; the chosen one's settings are on the right. Some sections start with a visual editor that edits the
  * same pending values as the rows below it. Nothing is sent before "Send": a "set" of many settings halts the coil for a moment.
  */
 
@@ -37,21 +37,14 @@ const VISUAL_EDITORS: {[sectionId: string]: (props: EditorProps) => React.JSX.El
 
 // Below this height of the scrolling area the toolbar is not kept in view
 const SHORT_HEIGHT = 380;
-// This much of a section's panel shows below its tile when it opens
-const PANEL_IN_VIEW = 220;
-
-/*
- * Overview: the sections are tiles of one size in a grid, in list order, row by row; how many columns follows the
- * width of the tab (styles: .tt-set-tiles). Nothing but the open tile's panel ever changes its place: one section is
- * open at a time, as a panel as wide as the tab right below the row of its tile.
- */
-const TILE_GAP = 12;
-const TILE_MIN_WIDTH = 250;
-const MAX_TILE_COLUMNS = 7;
-
-function tileColumns(width: number) {
-    return Math.max(1, Math.min(MAX_TILE_COLUMNS, Math.floor((width + TILE_GAP) / (TILE_MIN_WIDTH + TILE_GAP))));
-}
+// Below this height for the list of sections it is not kept in view either: it scrolls with the settings
+const NAV_MIN_HEIGHT = 240;
+// Height kept free for the bar with Send below the list of sections
+const ACTIONS_ROOM = 70;
+// Gap between the list of sections and the bar with Send
+const NAV_GAP = 10;
+// Below this width of the tab the list of sections is a column of icons
+const COMPACT_WIDTH = 720;
 
 interface SectionContent {
     section: SettingSection;
@@ -224,26 +217,62 @@ interface FoundSection {
     showBoardRevision: boolean;
 }
 
-/** A section in the overview: always the same size and place, whatever is open */
-function SectionTile(props: {content: SectionContent, open: boolean, toggle: () => any, store: SettingsStore, panelId: string}) {
-    const {section, options} = props.content;
-    const changed = props.store.changedNames(options.map((o) => o.name)).length;
-    return <Hint hint={section.description} className={'tt-set-tile-slot'}>
-        <button type={'button'} data-section={section.id} aria-expanded={props.open} aria-controls={props.panelId}
-            className={'tt-set-tile' + (props.open ? ' tt-set-tile-open' : '') + (changed > 0 ? ' tt-set-tile-changed' : '')}
-            onClick={props.toggle}>
-            <span className={'tt-set-head-icon'}><Icon name={section.icon}/></span>
-            <span className={'tt-set-tile-text'}>
-                <span className={'tt-set-title'}>{section.title}</span>
-                <span className={'tt-set-description'}>{section.description}</span>
-            </span>
-            <span className={'tt-set-tile-foot'}>
-                <span className={'tt-set-count'}>{settingCount(options.length)}</span>
-                {changed > 0 && <span className={'tt-set-badge'}>{changed} not sent</span>}
-                <Icon name={props.open ? 'chevron-up' : 'chevron-down'} className={'tt-set-chevron'}/>
-            </span>
-        </button>
-    </Hint>;
+/**
+ * The list of sections on the left: always all of them, in list order. Tab reaches the chosen one, the arrow keys
+ * (and Home / End) move through the list, Enter or Space chooses.
+ */
+function SectionNav(props: {
+    sections: SectionContent[],
+    chosen: string | undefined,
+    choose: (id: string) => any,
+    store: SettingsStore,
+    // During a search: how many settings it found per section (sections without any can't be chosen)
+    matches?: Map<string, number>,
+    // Only the icons
+    compact: boolean,
+}) {
+    const usable = props.sections.filter((c) => !props.matches || props.matches.has(c.section.id));
+    // Tab stops at one entry: the one the arrow keys went to, else the chosen one
+    const [focused, setFocused] = useState<string>();
+    const tabStop = (usable.find((c) => c.section.id === focused) ?? usable.find((c) => c.section.id === props.chosen) ??
+        usable[0])?.section.id;
+    const onKeyDown = (ev: React.KeyboardEvent<HTMLElement>) => {
+        const items = [...ev.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
+        const at = items.indexOf(ev.target as HTMLButtonElement);
+        const to = {ArrowDown: at + 1, ArrowUp: at - 1, End: items.length - 1, Home: 0}[ev.key];
+        if (at < 0 || to === undefined) {
+            return;
+        }
+        ev.preventDefault();
+        items[Math.max(0, Math.min(items.length - 1, to))].focus();
+    };
+    return <nav className={'tt-set-nav'} aria-label={'Sections of the settings'} onKeyDown={onKeyDown}
+        onBlur={(ev) => !ev.currentTarget.contains(ev.relatedTarget) && setFocused(undefined)}>
+        {props.sections.map(({section, options}) => {
+            const changed = props.store.changedNames(options.map((o) => o.name)).length;
+            const found = props.matches?.get(section.id);
+            const count = props.matches ? `${found ?? 0} found` : String(options.length);
+            const chosen = !props.matches && section.id === props.chosen;
+            return <Hint key={section.id} placement={'right'} className={'tt-set-nav-slot'} hint={<>
+                <b>{section.title}</b><br/>{section.description}<br/>
+                {settingCount(options.length)}{changed > 0 && `, ${changed} changed and not sent yet`}
+                {props.matches && <><br/>{found ? `The search found ${found} here` : 'The search found nothing here'}</>}
+            </>}>
+                <button type={'button'} data-section={section.id} aria-current={chosen ? 'true' : undefined}
+                    aria-label={`${section.title}, ${settingCount(options.length)}` + (changed > 0 ? `, ${changed} not sent` : '')}
+                    className={'tt-set-nav-item' + (chosen ? ' tt-set-nav-chosen' : '') +
+                        (changed > 0 ? ' tt-set-nav-changed' : '')}
+                    disabled={props.matches && !found} tabIndex={section.id === tabStop ? 0 : -1}
+                    onFocus={() => setFocused(section.id)} onClick={() => props.choose(section.id)}>
+                    <span className={'tt-set-head-icon'}><Icon name={section.icon}/></span>
+                    <span className={'tt-set-nav-title'}>{section.title}</span>
+                    {(props.matches || changed === 0) && <span className={'tt-set-count'}>{count}</span>}
+                    {changed > 0 &&
+                        <span className={'tt-set-badge'}>{props.compact || props.matches ? changed : `${changed} not sent`}</span>}
+                </button>
+            </Hint>;
+        })}
+    </nav>;
 }
 
 /** The settings of a section: its visual editors, then its settings in boxes of settings that belong together */
@@ -279,21 +308,31 @@ function SectionBody(props: {
     </div>;
 }
 
-/** What a search found in one section: a panel as wide as the tab, with the section's name on top */
-function SearchResult(props: {found: FoundSection, state: CoilSettingsState, store: SettingsStore, idPrefix: string}) {
+/** A section on the right: its name and what it is for on top, then its settings (all, or what a search found) */
+function SectionPanel(props: {
+    found: FoundSection,
+    state: CoilSettingsState,
+    store: SettingsStore,
+    editor?: React.ReactNode,
+    idPrefix: string,
+}) {
     const {content, shown} = props.found;
     const {section} = content;
     const changed = props.store.changedNames(content.options.map((o) => o.name)).length;
-    return <section className={'tt-set-panel tt-set-result'}>
-        <h3 className={'tt-set-result-head'}>
+    return <section className={'tt-set-panel'} id={props.idPrefix + 'panel-' + section.id}>
+        <h3 className={'tt-set-panel-head'}>
             <span className={'tt-set-head-icon'}><Icon name={section.icon}/></span>
-            <span className={'tt-set-title'}>{section.title}</span>
+            <span className={'tt-set-panel-text'}>
+                <span className={'tt-set-title'}>{section.title}</span>
+                <span className={'tt-set-description'}>{section.description}</span>
+            </span>
+            {changed > 0 && <span className={'tt-set-badge'}>{changed} not sent</span>}
             <span className={'tt-set-count'}>
                 {shown.length !== content.options.length ? `${shown.length} of ` : ''}{settingCount(content.options.length)}
             </span>
-            {changed > 0 && <span className={'tt-set-badge'}>{changed} not sent</span>}
         </h3>
-        <SectionBody found={props.found} state={props.state} store={props.store} idPrefix={props.idPrefix}/>
+        <SectionBody found={props.found} state={props.state} store={props.store} idPrefix={props.idPrefix}
+            editor={props.editor}/>
     </section>;
 }
 
@@ -312,9 +351,9 @@ export function SettingsTab(props: SettingsTabProps) {
     const connected = isConnected(coil);
     const [state, store] = useCoilSettings(coil.id);
     const [search, setSearch] = useState('');
-    // The one open section; none when the tab is first shown
-    const [openId, setOpenId] = useState<string>();
-    const [columns, setColumns] = useState(1);
+    // The section shown on the right; the first one when the tab is first shown
+    const [chosenId, setChosenId] = useState<string>();
+    const [compact, setCompact] = useState(false);
     const [visual, setVisual] = useStoredState('tt-settings-visual', true);
     // Something an import left out, until it is closed
     const [importNote, setImportNote] = useState<string>();
@@ -337,41 +376,52 @@ export function SettingsTab(props: SettingsTabProps) {
             const short = scroller !== null && scroller.clientHeight < SHORT_HEIGHT;
             root.current?.classList.toggle('tt-set-short', short);
             root.current?.style.setProperty('--tt-set-toolbar-height', short ? '0px' : `${toolbar.current.offsetHeight}px`);
-            // The number of columns of tiles follows the width of the list
-            const list = root.current?.querySelector('.tt-set-list');
-            if (list) {
-                setColumns(tileColumns(list.clientWidth));
+            // The list of sections stays in view between the toolbar and the bar with Send, if that leaves it room
+            const toolbarHeight = short ? 0 : toolbar.current.offsetHeight;
+            const room = (scroller?.clientHeight ?? 0) - toolbarHeight - ACTIONS_ROOM;
+            root.current?.classList.toggle('tt-set-nav-free', room < NAV_MIN_HEIGHT);
+            // ... and ends above the bar with Send, wherever the two are right now
+            const nav = root.current?.querySelector('.tt-set-nav');
+            const actions = root.current?.querySelector('.tt-set-actions');
+            if (nav && actions && scroller) {
+                const bottom = Math.min(actions.getBoundingClientRect().top, scroller.getBoundingClientRect().bottom);
+                const height = Math.max(NAV_MIN_HEIGHT / 2, Math.round(bottom - nav.getBoundingClientRect().top - NAV_GAP));
+                root.current.style.setProperty('--tt-set-nav-height', `${height}px`);
             }
+            setCompact((root.current?.clientWidth ?? COMPACT_WIDTH) < COMPACT_WIDTH);
         };
-        const observer = new ResizeObserver(measure);
+        // Measured in the next frame, not inside the observer's own callback (what it changes would count as a
+        // resize loop there). Scrolling counts too: it moves the list until it sticks below the toolbar.
+        let frame = 0;
+        const onScroll = () => {
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(measure);
+        };
+        const observer = new ResizeObserver(onScroll);
         observer.observe(toolbar.current);
         if (scroller) {
             observer.observe(scroller);
+            scroller.addEventListener('scroll', onScroll, {passive: true});
         }
         measure();
-        return () => observer.disconnect();
+        return () => {
+            observer.disconnect();
+            cancelAnimationFrame(frame);
+            scroller?.removeEventListener('scroll', onScroll);
+        };
     }, [loaded]);
-    // Opening or closing a section moves what is below the open panel. The tile that was clicked stays where it is
-    // on the screen; only if nothing of its panel would be in view, the tile moves up to the top.
-    const anchor = useRef<{id: string, top: number}>(undefined);
-    const tileOf = (id: string) => root.current?.querySelector<HTMLElement>(`[data-section="${id}"]`);
-    const toggle = (id: string) => {
-        anchor.current = {id, top: tileOf(id)?.getBoundingClientRect().top ?? 0};
-        setOpenId(openId === id ? undefined : id);
-    };
+    // Another section was chosen while the top of the right side was scrolled out of view: back to its top
+    const idPrefix = `tt-set-${coil.id}-`;
+    const scrollTo = useRef<string>(undefined);
     useLayoutEffect(() => {
-        const {id, top} = anchor.current ?? {};
-        anchor.current = undefined;
-        const tile = id && tileOf(id);
-        const scroller = root.current?.closest('.tt-tab-content');
-        if (!tile || !scroller) {
-            return;
+        const panel = scrollTo.current && document.getElementById(`${idPrefix}panel-${scrollTo.current}`);
+        const edge = toolbar.current?.getBoundingClientRect().bottom;
+        scrollTo.current = undefined;
+        if (panel && edge !== undefined && Math.abs(panel.getBoundingClientRect().top - edge) > 12 &&
+            (search || panel.getBoundingClientRect().top < edge)) {
+            panel.scrollIntoView({block: 'start'});
         }
-        scroller.scrollTop += tile.getBoundingClientRect().top - top;
-        if (openId === id && tile.getBoundingClientRect().bottom + PANEL_IN_VIEW > scroller.getBoundingClientRect().bottom) {
-            tile.scrollIntoView({block: 'start'});
-        }
-    }, [openId]);
+    });
     if (!connected) {
         return <div className={'tt-empty-note'}>Connect to {coilName(coil)} to see and change its settings.</div>;
     }
@@ -434,13 +484,12 @@ export function SettingsTab(props: SettingsTabProps) {
             console.log('Failed to load data: ', e);
         }
     };
-    const idPrefix = `tt-set-${coil.id}-`;
-    const panelId = `${idPrefix}panel`;
-    // The open section's panel comes after the last tile of the row its tile is in
-    const openIndex = found.findIndex((entry) => entry.content.section.id === openId);
-    const opened = found[openIndex];
-    const panelAfter = opened ? Math.min(found.length, (Math.floor(openIndex / columns) + 1) * columns) - 1 : -1;
-    const OpenEditor = opened && VISUAL_EDITORS[opened.content.section.id];
+    // Without a search the right side shows one section; with one, all sections with matches, and choosing goes there
+    const chosen = found.find((entry) => entry.content.section.id === chosenId) ?? found[0];
+    const choose = (id: string) => {
+        scrollTo.current = id;
+        setChosenId(id);
+    };
     const unsentText = `${changed.length} change${changed.length === 1 ? '' : 's'} not sent to the UD3 yet`;
     // During a tuning sweep the UD3 holds temporary values in some settings: it takes none and can't save
     const statusText = state.sweepRunning ?
@@ -502,30 +551,21 @@ export function SettingsTab(props: SettingsTabProps) {
                 <button type={'button'} className={'tt-icon-btn'} aria-label={'Close'}
                     onClick={() => setImportNote(undefined)}><Icon name={'x-lg'}/></button>
             </div>}
-            {found.length === 0 && <div className={'tt-empty-note'}>No setting matches “{search}”.</div>}
-            {needle ? found.map((entry) => <SearchResult key={entry.content.section.id} found={entry} state={state}
-                store={store} idPrefix={idPrefix}/>) :
-                <div className={'tt-set-tiles'} style={{'--tt-set-columns': columns} as React.CSSProperties}>
-                    {found.map((entry, i) => {
-                        const {section} = entry.content;
-                        return <React.Fragment key={section.id}>
-                            <SectionTile content={entry.content} open={section.id === openId} store={store}
-                                toggle={() => toggle(section.id)} panelId={panelId}/>
-                            {i === panelAfter && <section className={'tt-set-panel'} id={panelId}
-                                aria-label={opened.content.section.title}>
-                                <div className={'tt-set-panel-head'}>
-                                    <span className={'tt-set-description'}>{opened.content.section.description}</span>
-                                    <Hint hint={'Close this section. Changes you have not sent stay.'}>
-                                        <button type={'button'} className={'tt-icon-btn'} aria-label={'Close'}
-                                            onClick={() => toggle(openId)}><Icon name={'x-lg'}/></button>
-                                    </Hint>
-                                </div>
-                                <SectionBody found={opened} state={state} store={store} idPrefix={idPrefix}
-                                    editor={visual && OpenEditor ? <OpenEditor {...editorProps}/> : undefined}/>
-                            </section>}
-                        </React.Fragment>;
+            <div className={'tt-set-main' + (compact ? ' tt-set-compact' : '')}>
+                <SectionNav sections={sections} chosen={chosen?.content.section.id} choose={choose} store={store}
+                    compact={compact} matches={needle ?
+                        new Map(found.map((e) => [e.content.section.id, e.shown.length + (e.showBoardRevision ? 1 : 0)])) :
+                        undefined}/>
+                <div className={'tt-set-detail'}>
+                    {found.length === 0 && <div className={'tt-empty-note'}>No setting matches “{search}”.</div>}
+                    {(needle ? found : chosen ? [chosen] : []).map((entry) => {
+                        const Editor = VISUAL_EDITORS[entry.content.section.id];
+                        return <SectionPanel key={entry.content.section.id} found={entry} state={state} store={store}
+                            idPrefix={idPrefix}
+                            editor={visual && !needle && Editor ? <Editor {...editorProps}/> : undefined}/>;
                     })}
-                </div>}
+                </div>
+            </div>
         </div>
         <div className={'tt-set-actions' + (changed.length > 0 ? ' tt-set-actions-dirty' : '')}>
             <span className={'tt-set-status'} role={'status'} title={statusText}>
