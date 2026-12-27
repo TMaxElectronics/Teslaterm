@@ -78,6 +78,10 @@ function takeNoteOffs(notes: NoteMap, accept: (channel: number) => boolean = () 
     return result;
 }
 
+// What a twin is set to for settings its coil's firmware doesn't have (see sendMissingDefaults).
+// min_music_pw: shortest pulse of a sounding note in µs, 0 = off (firmware without it never widens a pulse)
+const TWIN_DEFAULTS_FOR_OLDER_FIRMWARE: Array<[string, string]> = [['min_music_pw', '0']];
+
 class PreviewRouter implements PreviewHooks {
     private readonly previewCoils = new Set<CoilID>();
     private readonly listen = new Set<number>();
@@ -522,6 +526,7 @@ class PreviewRouter implements PreviewHooks {
         const cached = this.simulatedCoils.has(coil) ? this.cacheFor(coil) : undefined;
         if (cached) {
             cached.config.forEach(([name, value]) => this.sendCommandToTwin(coil, `set ${name} ${value}`));
+            this.sendMissingDefaults(coil, cached.config.map(([name]) => name));
             this.sendRuntimeParameters(coil);
             return;
         }
@@ -536,8 +541,22 @@ class PreviewRouter implements PreviewHooks {
                     this.sendCommandToTwin(coil, `set ${option.name} ${option.current}`);
                 }
             }
+            this.sendMissingDefaults(coil, config.map((option) => option.name));
             this.sendRuntimeParameters(coil);
         });
+    }
+
+    /**
+     * Settings the PC synth knows but this coil's firmware doesn't have yet: the twin gets the value that makes it
+     * behave like that firmware. (All settings the coil does have reach the twin with its configuration, among them
+     * max_tr_pw, max_tr_duty and min_music_pw; later changes follow as the `set` commands Teslaterm sends the coil.)
+     */
+    private sendMissingDefaults(coil: CoilID, known: string[]) {
+        for (const [name, value] of TWIN_DEFAULTS_FOR_OLDER_FIRMWARE) {
+            if (!known.includes(name)) {
+                this.sendCommandToTwin(coil, `set ${name} ${value}`);
+            }
+        }
     }
 
     /** The values Teslaterm sets on the coil at runtime (sliders, volume, kill bit) */
