@@ -530,6 +530,10 @@ export function ControllerDrawLane(props: {
                 ctx.fillText('Not set in the file: draw to set it', width - 6, height / 2);
             }
             const point = hovered !== undefined ? values[hovered] : undefined;
+            if (!point && props.enabled) {
+                ctx.fillStyle = text;
+                ctx.fillText('Right-drag keeps the last value', width - 6, DRAW_PAD + 4);
+            }
             if (point) {
                 ctx.strokeStyle = strong;
                 ctx.lineWidth = 2;
@@ -540,11 +544,15 @@ export function ControllerDrawLane(props: {
             }
         }
         ctx.textAlign = 'left';
-    }, [timeline, cc, values, view.startMs, view.lengthMs, theme, version, hovered]);
+    }, [timeline, cc, values, view.startMs, view.lengthMs, theme, version, hovered, props.enabled]);
     const at = (ev: React.PointerEvent<HTMLCanvasElement>) => {
         const rect = ev.currentTarget.getBoundingClientRect();
         const ms = view.startMs + (ev.clientX - rect.left) / rect.width * view.lengthMs;
-        return {ms: Math.max(0, Math.round(ms)), value: valueFromY(ev.clientY - rect.top, rect.height, cc)};
+        // Not past the end of the song (the pointer is captured while drawing and may leave the lane)
+        return {
+            ms: Math.max(0, Math.min(timeline.durationMs, Math.round(ms))),
+            value: valueFromY(ev.clientY - rect.top, rect.height, cc),
+        };
     };
     // The change near the mouse (not the start value)
     const pick = (ev: React.PointerEvent<HTMLCanvasElement>) => {
@@ -626,11 +634,13 @@ export function ControllerDrawLane(props: {
             if (!drawn || drawn.size === 0) {
                 return;
             }
-            // A right-click on a change removes it
             const click = Math.abs(ev.clientX - downX.current) < CLICK_PX;
-            const picked = carry.current && click ? pick(ev) : undefined;
-            if (picked !== undefined) {
-                props.onRemove(values[picked].ms);
+            // A right-click removes the change under it (none there: nothing happens)
+            if (carry.current && click) {
+                const picked = pick(ev);
+                if (picked !== undefined) {
+                    props.onRemove(values[picked].ms);
+                }
                 redraw((n) => n + 1);
                 return;
             }
@@ -639,7 +649,7 @@ export function ControllerDrawLane(props: {
                 // A click: its value from there to the next change (a step)
                 const ms = keys[0];
                 props.onDrawn(ms, values.find((v) => v.ms > ms)?.ms, [{ms, value: drawn.get(keys[keys.length - 1])}],
-                    carry.current);
+                    false);
                 redraw((n) => n + 1);
                 return;
             }
@@ -651,7 +661,10 @@ export function ControllerDrawLane(props: {
                     points.push({ms, value});
                 }
             }
-            props.onDrawn(keys[0], keys[keys.length - 1] + DRAW_STEP_MS, points, carry.current);
+            // Drawn up to the end of the song: nothing comes after it
+            const end = keys[keys.length - 1];
+            props.onDrawn(keys[0], end >= timeline.durationMs - DRAW_STEP_MS ? undefined : end + DRAW_STEP_MS, points,
+                carry.current);
             redraw((n) => n + 1);
         }}
     />;

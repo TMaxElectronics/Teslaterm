@@ -45,7 +45,6 @@ import {
     setGlideAt,
     setAllPrograms,
     setConstantCc,
-    setStartCc,
     setProgramChangeAt,
     simplifyChords,
     transposeChannel,
@@ -308,6 +307,9 @@ const editEffects = new WeakMap<object, {undo: () => any, redo: () => any}>();
  *   line is at 100 % everywhere: the file's volumes of the channel become one full volume (CC 7 = 127) at the start
  *   before the drawn values are written, and the knob's value is saved with the song (it no longer comes from the
  *   file's start volume when the song is loaded again). So nothing changes outside the drawn sections.
+ *   A line that ends up without changes but not at 100 % (drawn before the first note only, its only change removed):
+ *   the knob takes that value (knob × value / 127) and the file gets 100 %; undo sets the knob back. The only case
+ *   where drawing moves the knob.
  * - Glide time: values before the track's first note set the glide fader (the start value, like the program); the
  *   file gets changes after it only. Undo sets the fader back.
  * - Volume of a channel that several file tracks share: refused (their volumes are ignored).
@@ -324,8 +326,11 @@ function drawController(request: {channel: number, cc: number, fromMs: number, t
     let points = request.points.map((p) => ({tick: msToTick(p.ms), value: p.value}));
     // The value after the drawn range (undefined: the file's, see replaceCcRange)
     let restore: ((fileValue: number | undefined) => number | undefined) | undefined;
+    // The value playing before the range, if not the file's (glide time: the glide fader)
+    let valueBefore: number | undefined;
     let effect: {undo: () => any, redo: () => any} | undefined;
     let toFullVolume = false;
+    let foldedStart: number | undefined;
     if (cc === VOLUME_CC) {
         const volumes = channelVolumes(currentMidiFile).get(channel);
         if (volumes?.shared) {
@@ -344,8 +349,14 @@ function drawController(request: {channel: number, cc: number, fromMs: number, t
         // After the range: the file's change in effect there, else the start value (the glide fader)
         restore = () => laterChanges(currentMidiFile, channel, 'glide').filter((c) => c.tick <= toTick).pop()?.value ??
             startGlide;
+        const startAfter = start.length > 0 ? start[start.length - 1].value : startGlide;
+        if (first !== undefined) {
+            const tickFrom = start.length > 0 ? first + 1 : fromTick;
+            valueBefore = laterChanges(currentMidiFile, channel, 'glide').filter((c) => c.tick < tickFrom).pop()?.value ??
+                startAfter;
+        }
         if (mixer && start.length > 0) {
-            const after = start[start.length - 1].value;
+            const after = startAfter;
             effect = {
                 redo: () => mixer.setGlideForChannel(channel, after),
                 undo: () => mixer.setGlideForChannel(channel, startGlide),
@@ -362,14 +373,26 @@ function drawController(request: {channel: number, cc: number, fromMs: number, t
             setConstantCc(data, channel, VOLUME_CC, 127);
         }
         if (toTick >= fromTick) {
-            replaceCcRange(data, channel, cc, fromTick, toTick, points, restore);
+            replaceCcRange(data, channel, cc, fromTick, toTick, points, restore, valueBefore);
+        }
+        // A volume line without changes that isn't at 100 %: the knob takes its value, the file gets 100 % (the
+        // line is a modifier on top of the knob, and a track without a fade plays the knob alone)
+        const volumes = cc === VOLUME_CC ? channelVolumes(data).get(channel) : undefined;
+        if (volumes && !volumes.shared && volumes.changes.length === 0 && volumes.start !== undefined &&
+            volumes.start !== 127) {
+            foldedStart = volumes.start;
+            setConstantCc(data, channel, VOLUME_CC, 127);
         }
         return undefined;
     });
     if (!done) {
         return;
     }
-    if (toFullVolume && mixer) {
+    if (mixer && foldedStart !== undefined) {
+        const knob = mixer.getTrackVolume(channel);
+        const knobAfter = knob * foldedStart / 127;
+        effect = {redo: () => mixer.setTrackVolume(channel, knobAfter), undo: () => mixer.setTrackVolume(channel, knob)};
+    } else if (toFullVolume && mixer) {
         // The knob keeps its value, now saved with the song
         mixer.setTrackVolume(channel, mixer.getTrackVolume(channel));
     }

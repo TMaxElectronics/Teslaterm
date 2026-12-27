@@ -303,12 +303,14 @@ export function replacePanRange(data: MidiData, channel: number, fromTick: numbe
  * value at that tick (it stays) or toTick is infinite (up to the end of the song). fromTick = toTick: removes the
  * values at that tick. `restore` picks that value from the file's value there (undefined: the file sets none); by
  * default the file's, else MIDI's default for pan (centre) and volume (full), else none (the drawn value continues).
- * Returns the number of values written.
+ * `valueBefore`: the value playing before the range, if not the file's (glide time: the glide fader). Drawn values at
+ * the start of the range that only repeat it are not written. Returns the number of values written.
  */
 export function replaceCcRange(data: MidiData, channel: number, cc: number, fromTick: number, toTick: number,
                                points: Array<{tick: number, value: number}>,
                                restore = (fileValue: number | undefined) =>
-                                   fileValue ?? (cc === 10 ? 64 : cc === 7 ? 127 : undefined)): number {
+                                   fileValue ?? (cc === 10 ? 64 : cc === 7 ? 127 : undefined),
+                               valueBefore?: number): number {
     const isCc = (e: MidiEvent) => e.type === 'controller' && e.channel === channel && e.controllerType === cc;
     const tracks = data.tracks.map(toAbsolute);
     // The value in effect at the end of the range before the edit (undefined: the file never sets one there)
@@ -325,7 +327,8 @@ export function replaceCcRange(data: MidiData, channel: number, cc: number, from
     });
     const inside = points.filter((p) => p.tick >= fromTick && p.tick < toTick).sort((a, b) => a.tick - b.tick);
     // Not the drawn values that only repeat the value before the range
-    const before = ccValueAt(tracks, channel, cc, fromTick - 1) ?? (cc === 10 ? 64 : cc === 7 ? 127 : undefined);
+    const before = valueBefore ??
+        ccValueAt(tracks, channel, cc, fromTick - 1) ?? (cc === 10 ? 64 : cc === 7 ? 127 : undefined);
     while (inside.length > 0 && inside[0].value === before) {
         inside.shift();
     }
@@ -380,14 +383,9 @@ function firstCcValue(tracks: Placed[][], channel: number, cc: number): number |
 }
 
 /**
- * "Keep pan constant": every pan (CC 10) of a channel goes, one pan at the very start replaces them (in the track
- * that has most of the channel's events). Returns the number of pans removed.
+ * "Keep ... constant": every value of a controller of the channel goes, one at the very start replaces them (in the
+ * track that has most of the channel's events). Returns the number of values removed.
  */
-export function setConstantPan(data: MidiData, channel: number, pan: number): number {
-    return setConstantCc(data, channel, 10, pan);
-}
-
-/** As setConstantPan for any controller: every value of the channel goes, one at the very start replaces them */
 export function setConstantCc(data: MidiData, channel: number, cc: number, value: number): number {
     const isCc = (e: MidiEvent) => e.type === 'controller' && e.channel === channel && e.controllerType === cc;
     const tracks = data.tracks.map(toAbsolute);
@@ -401,24 +399,6 @@ export function setConstantCc(data: MidiData, channel: number, cc: number, value
     });
     rebuild(data, kept);
     return removed;
-}
-
-/**
- * The value of a controller at the start of a track (up to its first note, SongStart.ts): the ones there go, one at
- * the very start replaces them; later ones stay
- */
-export function setStartCc(data: MidiData, channel: number, cc: number, value: number) {
-    const firstNotes = firstNoteTicks(data);
-    const isStart = (p: Placed) => p.event.type === 'controller' && p.event.channel === channel &&
-        p.event.controllerType === cc && isTrackStart(firstNotes, channel, p.tick);
-    const tracks = data.tracks.map(toAbsolute);
-    const kept = tracks.map((track) => track.filter((p) => !isStart(p)));
-    const counts = kept.map((t) => t.filter((p) => 'channel' in p.event && p.event.channel === channel).length);
-    kept[Math.max(0, counts.indexOf(Math.max(...counts)))].push({
-        event: {channel, controllerType: cc, deltaTime: 0, type: 'controller', value: Math.max(0, Math.min(127, value))},
-        tick: 0,
-    });
-    rebuild(data, kept);
 }
 
 /**

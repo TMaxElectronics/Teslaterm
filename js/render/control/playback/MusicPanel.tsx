@@ -884,8 +884,7 @@ function TrackRow(props: MusicPanelProps & {track: TrackInfo, isSid: boolean, vi
                     </button>
                 </Hint>}
                 {drawCc !== undefined && <Hint hint={sharedVolume ? 'Tracks that share a channel have one volume: ' +
-                    'move them to free channels first.' : `Drawing ${controllerText(drawCc)}: right-drag keeps the ` +
-                    'last value, right-click a change removes it. Click to finish.'}>
+                    'move them to free channels first.' : `Drawing ${controllerText(drawCc)} on the lane; click to finish.`}>
                     <button type={'button'} className={'tt-track-flag tt-track-flag-draw'}
                         onClick={() => setDrawCc(undefined)}>
                         <Icon name={'pencil'}/> Done drawing
@@ -1073,6 +1072,26 @@ function useTracksMinHeight(ref: React.RefObject<HTMLElement>) {
 // Controllers added with "Other CC…" (the dropdown of the bar under the notes), for this session
 const extraControllers: number[] = [];
 
+/** The number field of "Other CC…": has the focus when the dialog opens, Enter adds the bar */
+function ControllerNumberInput(props: {onChange: (value: number) => any}) {
+    const ref = useRef<HTMLInputElement>(null);
+    useEffect(() => {
+        // After the dialog has focused its button
+        const timer = setTimeout(() => ref.current?.focus(), 150);
+        return () => clearTimeout(timer);
+    }, []);
+    return <input ref={ref} type={'number'} className={'form-control'} min={1} max={119}
+        aria-label={'Controller number (CC)'} placeholder={'Controller number, e.g. 102'}
+        onChange={(ev) => props.onChange(ev.target.value === '' ? NaN : Number(ev.target.value))}
+        onKeyDown={(ev) => {
+            if (ev.key === 'Enter') {
+                ev.preventDefault();
+                ev.currentTarget.closest('.modal')?.querySelector<HTMLButtonElement>('.modal-footer .btn-primary')
+                    ?.click();
+            }
+        }}/>;
+}
+
 function TrackList(props: MusicPanelProps) {
     const {model} = props;
     // Live mode: the input's 16 MIDI channels, without note lanes
@@ -1093,29 +1112,33 @@ function TrackList(props: MusicPanelProps) {
     // "Other CC…": asks for a controller number and adds its bar to the dropdown for this session
     const [otherConfirm, askOther] = useConfirm();
     const [, setOtherCount] = useState(0);
-    const pickOther = () => {
+    const pickOther = (problem?: string) => {
         let draft = NaN;
         askOther({
             body: <>
                 <p>Shows this controller in the bar under the notes and lets you draw it, for this session.</p>
-                <input type={'number'} className={'form-control'} min={1} max={119} autoFocus
-                    aria-label={'Controller number (CC)'} placeholder={'Controller number, e.g. 102'}
-                    onChange={(ev) => draft = Number(ev.target.value)}/>
+                {problem && <p className={'tt-text-warn'}>{problem}</p>}
+                {/* A new field each time the dialog opens (not the last number again) */}
+                <ControllerNumberInput key={Date.now()} onChange={(value) => draft = value}/>
             </>,
             confirmLabel: 'Add the bar',
             title: 'Other controller (CC)',
         }).then((ok) => {
             const cc = Math.round(draft);
-            if (!ok || !(cc >= 1 && cc <= 119)) {
+            if (!ok) {
+                return;
+            }
+            if (!(cc >= 1 && cc <= 119) || !(hasControllerBar(cc) || cc === PAN_CC || cc === VOLUME_CC)) {
+                pickOther(Number.isNaN(draft) ? 'Enter a number from 1 to 119.' : !(cc >= 1 && cc <= 119) ?
+                    `${draft} is not a controller number (1 to 119).` :
+                    `CC ${cc} is part of other messages (bank select, data entry or (N)RPN); pick another number.`);
                 return;
             }
             if (hasControllerBar(cc) && !extraControllers.includes(cc)) {
                 extraControllers.push(cc);
                 setOtherCount((n) => n + 1);
             }
-            if (hasControllerBar(cc) || cc === PAN_CC || cc === VOLUME_CC) {
-                setLaneParam(cc);
-            }
+            setLaneParam(cc);
         });
     };
     const [slimZoom, setSlimZoom] = useState(false);
