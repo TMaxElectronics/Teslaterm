@@ -5,6 +5,7 @@ import {actions} from "./Actions";
 import {
     busVoltage, CoilInfo, coilColor, coilName, findMeter, isArmed, isConnected, isHot, temperature,
 } from "./CoilModel";
+import {CoilLinkZone, coilLinkLost} from "./CoilLink";
 import {FaderKnob, HoldButton, StatusPill, VFader} from "./Controls";
 import {CoilLevelMeter, LedMeter} from "./LevelMeter";
 import {coilDuty, formatDuty, ScreenModel, useOptimistic} from "./ScreenModel";
@@ -195,8 +196,8 @@ function CoilStrip(props: {model: ScreenModel, coil: CoilInfo, knobs: boolean}) 
     const twinDuty = useTwinDuty(coil.id);
     const playsOnPC = model.inPreview(coil.id) || simulated;
     const shownDuty = playsOnPC ? twinDuty ?? 0 : measuredDuty?.value ?? 0;
-    // A simulated coil can be adjusted while offline (it plays on the PC)
-    const disabled = !isConnected(coil) && !simulated;
+    // Greys out what needs the coil (CoilLink.tsx); a simulated coil can be adjusted while offline (it plays on the PC)
+    const lost = coilLinkLost(model, coil);
     const previewOn = model.inPreview(coil.id) && !simulated;
     const muteButtons = <>
         <SquareToggle
@@ -216,7 +217,7 @@ function CoilStrip(props: {model: ScreenModel, coil: CoilInfo, knobs: boolean}) 
         <PreviewToggle model={model} coil={coil}/>
     </>;
     const armButtons = <>
-        <ArmButton model={model} coil={coil}/>
+        <CoilLinkZone lost={lost}><ArmButton model={model} coil={coil}/></CoilLinkZone>
         <SquareToggle
             label={'Keep off'}
             hint={ui.keptOff ? 'Kept off: excluded from arming; click to allow arming again.' :
@@ -230,7 +231,7 @@ function CoilStrip(props: {model: ScreenModel, coil: CoilInfo, knobs: boolean}) 
     return <div className={'tt-strip-frame' + (previewOn ? ' tt-strip-frame-preview' : '') +
         (simulated ? ' tt-strip-frame-sim' : '')}>
     <div
-        className={'tt-strip' + (disabled ? ' tt-strip-offline' : '')}
+        className={'tt-strip' + (lost ? ' tt-strip-offline' : '')}
         style={{borderTopColor: color}}
     >
         {previewOn && <Hint hint={'This coil plays on the PC and does not fire; click to fire on the coil again.'}>
@@ -286,7 +287,7 @@ function CoilStrip(props: {model: ScreenModel, coil: CoilInfo, knobs: boolean}) 
                     actions.setVolume({coil: coil.id}, {volumePercent: v});
                 }}
             />
-            {model.mode !== 'tr' ? <Control
+            <CoilLinkZone lost={lost}>{model.mode !== 'tr' ? <Control
                 allowReset={model.allowReset}
                 label={'Duty'}
                 value={duty}
@@ -295,7 +296,6 @@ function CoilStrip(props: {model: ScreenModel, coil: CoilInfo, knobs: boolean}) 
                 step={dutyInfo.known ? 0.1 : 1}
                 defaultValue={0}
                 color={color}
-                disabled={disabled}
                 format={(v) => formatDuty(v, dutyInfo.known)}
                 meterElement={<LedMeter level={dutyScale > 0 ? shownDuty / dutyScale : 0}
                     label={playsOnPC ? 'Duty cycle of the preview' : 'Measured duty cycle'}/>}
@@ -315,7 +315,7 @@ function CoilStrip(props: {model: ScreenModel, coil: CoilInfo, knobs: boolean}) 
                 max={maxOntime}
                 defaultValue={0}
                 color={color}
-                disabled={disabled || maxOntime === 0}
+                disabled={maxOntime === 0}
                 format={(v) => `${v.toFixed(0)} µs`}
                 meter={firing && maxOntime > 0 ? realOntime / maxOntime : 0}
                 real={`real ${realOntime.toFixed(0)} µs`}
@@ -325,7 +325,7 @@ function CoilStrip(props: {model: ScreenModel, coil: CoilInfo, knobs: boolean}) 
                     setOntime(v);
                     actions.setCoilOntime(coil.id, v);
                 }}
-            />}
+            />}</CoilLinkZone>
         </div>
         <div className={'tt-strip-buttons'}>{knobs && muteButtons}{armButtons}</div>
     </div>

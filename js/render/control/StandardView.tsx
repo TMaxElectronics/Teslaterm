@@ -16,6 +16,7 @@ import {
     isHot,
     temperature,
 } from "./CoilModel";
+import {CoilLinkZone, coilLinkLost} from "./CoilLink";
 import {ArcGauge, HFader, HoldButton, isKeyboardClick, StatusPill} from "./Controls";
 import {Playlist, useFilePicker} from "./playback/MusicPanel";
 import {coilDuty, formatTime, isPaused, isPlaying, positionNow, ScreenModel, useOptimistic, useTicker} from "./ScreenModel";
@@ -59,7 +60,6 @@ function DutyPower(props: {model: ScreenModel, coil: CoilInfo, single: boolean})
         step={duty.known ? 0.1 : 1}
         defaultValue={0}
         allowReset={model.allowReset}
-        disabled={!isConnected(coil)}
         color={coilColor(coil.index)}
         format={(v) => v.toFixed(duty.known ? 1 : 0)}
         hint={'Power: the coil\'s duty cycle, ' +
@@ -91,7 +91,7 @@ function SingleCoilPower(props: {model: ScreenModel, coil: CoilInfo, label: stri
         max={max}
         defaultValue={0}
         allowReset={model.allowReset}
-        disabled={!isConnected(coil) || max === 0}
+        disabled={max === 0}
         color={coilColor(coil.index)}
         format={(v) => v.toFixed(0)}
         hint={`Power: how long each pulse lasts (ontime), up to the coil's limit of ${max} µs.`}
@@ -118,7 +118,7 @@ function CoilPower(props: {model: ScreenModel, coil: CoilInfo}) {
         max={max}
         defaultValue={0}
         allowReset={model.allowReset}
-        disabled={!isConnected(coil) || max === 0}
+        disabled={max === 0}
         color={coilColor(coil.index)}
         format={(v) => v.toFixed(0)}
         hint={`Power: ontime of this coil, up to its limit of ${max} µs.`}
@@ -133,6 +133,8 @@ function CoilCard(props: {model: ScreenModel, coil: CoilInfo}) {
     const {model, coil} = props;
     const ui = model.ui(coil.id);
     const armed = isArmed(coil);
+    // Greys out what needs the coil (CoilLink.tsx)
+    const lost = coilLinkLost(model, coil);
     const problem = !isConnected(coil) ? 'Not connected' :
         !coil.ud.busControllable ? 'This UD3 has no bus control' :
         coil.ud.killBitSet ? 'Reset the kill bit first' :
@@ -142,11 +144,11 @@ function CoilCard(props: {model: ScreenModel, coil: CoilInfo}) {
             <div className={'tt-std-card-title'}>{model.single ? 'Coil' : coilName(coil)}</div>
             <StatusPill status={model.status(coil)}/>
         </div>
-        <div className={'tt-grow'}>
+        <div className={'tt-grow'}><CoilLinkZone lost={lost}>
             {model.single ?
                 <SingleCoilPower model={model} coil={coil} label={powerLabel(model)}/> :
                 <CoilPower model={model} coil={coil}/>}
-        </div>
+        </CoilLinkZone></div>
         <PreviewToggle model={model} coil={coil} big/>
         <Hint hint={'Mute: this coil stays silent'}>
             <button
@@ -165,7 +167,7 @@ function CoilCard(props: {model: ScreenModel, coil: CoilInfo}) {
                     aria-label={'Armed'}
                 ><Icon name={'lightning-charge-fill'}/></span>
             </Hint> :
-            <HoldButton
+            <CoilLinkZone lost={lost}><HoldButton
                 holdMs={SINGLE_ARM_MS}
                 className={'tt-square tt-square-big tt-square-arm'}
                 fill={'up'}
@@ -177,7 +179,7 @@ function CoilCard(props: {model: ScreenModel, coil: CoilInfo}) {
                     actions.arm(coil.id);
                     model.log('info', 'Armed', coil.id);
                 }}
-            ><Icon name={'lightning-charge'}/></HoldButton>}
+            ><Icon name={'lightning-charge'}/></HoldButton></CoilLinkZone>}
     </div>;
 }
 
@@ -334,7 +336,9 @@ function TRControls(props: {model: ScreenModel, trRunning: boolean}) {
             }}
         />
         {model.single ?
-            <SingleCoilPower model={model} coil={model.coils[0]} label={'Ontime'}/> :
+            <CoilLinkZone lost={coilLinkLost(model, model.coils[0])}>
+                <SingleCoilPower model={model} coil={model.coils[0]} label={'Ontime'}/>
+            </CoilLinkZone> :
             <HFader
                 label={'Ontime, all coils'}
                 unit={'µs'}

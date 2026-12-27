@@ -5,6 +5,7 @@ import {PopOutBar} from "../PopOutControls";
 import {PopOutWindow, PoppedOutNote} from "../PopOutWindow";
 import {Hint, Icon} from "../TTWidgets";
 import {actions} from "./Actions";
+import {CoilLinkZone} from "./CoilLink";
 import {CoilInfo, coilColor, coilName, isArmed, isConnected} from "./CoilModel";
 import {StatusPill} from "./Controls";
 import {QCWControls} from "./qcw/QCWControls";
@@ -154,20 +155,21 @@ export function CoilPanel(props: CoilPanelProps) {
                     onClick={() => model.setUI(coil.id, {keptOff: !ui.keptOff})}
                 ><Icon name={ui.keptOff ? 'lock-fill' : 'unlock'}/> Keep off: {ui.keptOff ? 'on' : 'off'}</button>
             </Hint>
-            <Hint hint={sweepRunning ? 'A tuning sweep is running: the settings can be saved when it has ended' :
+            <CoilLinkZone lost={!connected}><Hint hint={sweepRunning ?
+                'A tuning sweep is running: the settings can be saved when it has ended' :
                 props.eepromDirty ? 'Unsaved settings are lost when the UD3 is switched off; click to save them.' :
                     'Save the current settings permanently in the UD3 (EEPROM)'}>
                 <button
                     type={'button'}
                     className={'btn btn-outline-secondary' + (props.eepromDirty ? ' tt-btn-dirty' : '')}
-                    disabled={!connected || model.showMode || sweepRunning}
+                    disabled={model.showMode || sweepRunning}
                     onClick={() => {
                         actions.saveEEPROM(coil.id);
                         props.setEepromDirty(false);
                         model.log('info', 'Settings saved to EEPROM', coil.id);
                     }}
                 >{props.eepromDirty && <span className={'tt-dirty-dot'}/>}Save to EEPROM</button>
-            </Hint>
+            </Hint></CoilLinkZone>
             {!model.showMode && connectionButton}
         </div>
         <div className={'tt-subtabs'}>
@@ -252,7 +254,8 @@ export function CoilPanel(props: CoilPanelProps) {
                 <PopOutBar onDock={() => setConsoleOut(false)}/>
                 <div className={'tt-popout-console'}>{terminal}</div>
             </PopOutWindow>}
-            {coil.ud.isQCW && sub === 'qcw' && <QCWControls coil={coil.id}/>}
+            {coil.ud.isQCW && sub === 'qcw' &&
+                <CoilLinkZone lost={!connected}><QCWControls coil={coil.id}/></CoilLinkZone>}
             {sub === 'signals' && (isConnected(coil) ?
                 <SignalPanel coil={coil.id} active={props.visible}/> :
                 <div className={'tt-empty-note'}>Connect to {coilName(coil)} to see its signals.</div>)}

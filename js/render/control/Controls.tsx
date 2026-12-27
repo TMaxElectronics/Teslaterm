@@ -1,6 +1,7 @@
 import React, {CSSProperties, useEffect, useRef, useState} from "react";
 import {Placement} from "react-bootstrap/types";
 import {Hint, Icon} from "../TTWidgets";
+import {useLinkLost} from "./CoilLink";
 import {CoilStatus, statusIcon} from "./CoilModel";
 
 /**
@@ -26,8 +27,14 @@ export interface HoldButtonProps {
     children: React.ReactNode;
 }
 
+/** Disabled inside the CoilLinkZone of a coil without connection (CoilLink.tsx) */
+function withLink<T extends {disabled?: boolean}>(props: T, lost: boolean): T {
+    return lost && !props.disabled ? {...props, disabled: true} : props;
+}
+
 /** Button that has to be held down until the fill completes (deliberate actions like arming) */
 export function HoldButton(props: HoldButtonProps) {
+    props = withLink(props, useLinkLost());
     const [progress, setProgress] = useState(0);
     const timer = useRef<number>(undefined);
     const start = useRef(0);
@@ -42,6 +49,12 @@ export function HoldButton(props: HoldButtonProps) {
         setProgress(0);
     };
     useEffect(() => () => stop(true), []);
+    // Disabled while held (e.g. the connection was lost): the hold ends without completing
+    useEffect(() => {
+        if (props.disabled) {
+            stop(true);
+        }
+    }, [props.disabled]);
     const fillStyle: CSSProperties = props.fill === 'up' ?
         {height: `${progress}%`, left: 0, right: 0, bottom: 0} :
         {width: `${progress}%`, left: 0, top: 0, bottom: 0};
@@ -300,6 +313,7 @@ function percent(props: FaderProps) {
  * there and dragging follows the pointer (see useDrag); double-click resets.
  */
 export function VFader(props: FaderProps) {
+    props = withLink(props, useLinkLost());
     const handlers = useDrag(props, (ev, rect) => clamp((rect.bottom - ev.clientY) / rect.height, 0, 1));
     const p = percent(props);
     const color = props.color || 'var(--tt-accent)';
@@ -344,6 +358,7 @@ const KNOB_SWEEP_DEGREES = 270;
  * small knobs of the track list (MusicPanel.tsx) are turned the same way.
  */
 export function FaderKnob(props: FaderProps) {
+    props = withLink(props, useLinkLost());
     const handlers = useTurn(props);
     const p = percent(props);
     const color = props.color || 'var(--tt-accent)';
@@ -395,6 +410,7 @@ export interface HFaderProps extends FaderProps {
 
 /** Horizontal fader with a big value readout */
 export function HFader(props: HFaderProps) {
+    props = withLink(props, useLinkLost());
     const handlers = useDrag(props, (ev, rect) => clamp((ev.clientX - rect.left) / rect.width, 0, 1));
     const p = percent(props);
     const range = props.max - props.min;

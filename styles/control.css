@@ -126,6 +126,13 @@
     outline-offset: 2px;
 }
 
+/* A fader that became disabled while focused (e.g. its coil lost the connection) doesn't look active */
+.tt-disabled .tt-vfader-track:focus-visible,
+.tt-disabled .tt-hfader-track:focus-visible,
+.tt-disabled .tt-fknob-dial:focus-visible {
+    outline: none;
+}
+
 .tt-bar-btn {
     height: 42px;
     padding: 0 14px;
@@ -1403,7 +1410,18 @@
     box-sizing: border-box;
 }
 
-.tt-strip-offline { opacity: 0.6; }
+/* No connection: the controls that need the coil are disabled by their CoilLinkZone (CoilLink.tsx) and greyed by
+   their own disabled style; volume, mute, solo and keep off stay usable. Only the last telemetry is dimmed (stale). */
+.tt-strip-offline .tt-strip-telemetry { opacity: 0.45; }
+
+/* Wrapper of the controls that need the coil: no box of its own, so it doesn't change the layout */
+.tt-link-zone {
+    display: contents;
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+}
 
 .tt-strip-master {
     flex: 0 0 auto;

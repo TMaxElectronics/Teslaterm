@@ -426,7 +426,10 @@ export function MainScreen(props: MainScreenProps) {
     // E-stop and black box (saved from the top bar menu; alarms are common, so there is no prompt to save one)
     const emergencyStop = () => {
         actions.emergencyStop();
-        log('err', 'E-stop: kill bit set, all coils disarmed, playback and TR stopped');
+        // The kill bit can't reach a coil without connection (main sends it anyway): the log says so
+        const unreached = coils.filter((c) => !isConnected(c) && !preview.sync.simulated.includes(c.id));
+        log('err', 'E-stop: kill bit set, all coils disarmed, playback and TR stopped' + (unreached.length > 0 ?
+            `; not reached (no connection): ${unreached.map(coilName).join(', ')}` : ''));
     };
     const saveFlightLog = () => coils.forEach((c) => actions.exportFlightRecording(c.id));
     const stopOutput = () => {
