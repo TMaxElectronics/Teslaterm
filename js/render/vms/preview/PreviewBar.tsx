@@ -81,12 +81,24 @@ export function PreviewBar(props: PreviewBarProps) {
     const mapped = (n: number) => props.programs[props.programIndex]?.maps.some(
         (m) => n >= m.options.startNote && n <= m.options.endNote);
 
-    const getEngine = async () => {
+    // The engine being started (a second click meanwhile waits for the same one), and whether the editor was closed
+    const starting = useRef<Promise<PreviewEngine | undefined>>(undefined);
+    const closed = useRef(false);
+    const getEngine = () => {
         if (engineRef.current) {
-            return engineRef.current;
+            return Promise.resolve(engineRef.current);
         }
+        starting.current ??= startEngine().finally(() => starting.current = undefined);
+        return starting.current;
+    };
+    const startEngine = async () => {
         try {
             const created = await PreviewEngine.create();
+            if (closed.current) {
+                // The editor was closed while the engine was starting: nobody would ever end it
+                void created.close();
+                return undefined;
+            }
             created.setOntime(ontime);
             created.setOutputVolume(volume);
             created.loadPrograms(props.programs);
@@ -122,14 +134,20 @@ export function PreviewBar(props: PreviewBarProps) {
     useEffect(() => engine?.setOntime(ontime), [engine, ontime]);
     useEffect(() => engine?.setOutputVolume(volume), [engine, volume]);
     useEffect(() => props.setPlayingNote(current), [current]);
-    useEffect(() => () => {
+    useEffect(() => {
+        // (React's development build runs this effect, its cleanup and the effect again)
+        closed.current = false;
+        return cleanup;
+    }, []);
+    const cleanup = () => {
+        closed.current = true;
         window.clearTimeout(timer.current);
         window.clearTimeout(failsafe.current);
         engineRef.current?.panic();
         void engineRef.current?.close();
         props.setRunningBlocks(new Set());
         props.setPlayingNote(undefined);
-    }, []);
+    };
 
     const play = (e: PreviewEngine, n: number) => {
         if (sounding.current !== undefined) {

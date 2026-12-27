@@ -335,4 +335,21 @@ export class PreviewEngine {
             await this.context.close();
         }
     }
+    /**
+     * Ends the engine. A node that is only disconnected keeps rendering on the audio thread for as long as the audio
+     * context lives (the twins share one context: every stop and start of a preview left one more engine running):
+     * the worklet is told to stop, which ends its processor and releases the firmware instance.
+     */
 }
+        const port = this.node.port;
+        // From here on only the worklet's answer is of interest; then the port is closed, so the node and the
+        // processor can be collected (an open port with a listener keeps them alive)
+        port.onmessage = (event) => {
+            if (event.data?.type === 'closed') {
+                port.close();
+            }
+        };
+        port.postMessage({type: 'close'});
+        this.node.onprocessorerror = null;
+        this.onFailure = undefined;
+        this.listeners.clear();

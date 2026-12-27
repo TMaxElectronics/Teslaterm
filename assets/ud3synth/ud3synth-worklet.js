@@ -11,6 +11,11 @@
  *   {type: 'sidPayload', bytes}              MIN_ID_SID payload (SID commands: channel volumes, noise, hypervoice)
  *   {type: 'sidFrame', registers, delayMs}   one SID frame (25 register bytes) that plays delayMs from now
  *   {type: 'synth', command: number}         MIN_ID_SYNTH payload (SYNTH_CMD_MIDI 3, _SID 2, _OFF 4, _FLUSH 1)
+ *   {type: 'sidFlush'}                       SID pause/stop/seek: drops the SID frames waiting for their time and
+ *                                            silences the SID voices at once (the firmware's own SYNTH_CMD_FLUSH)
+ *   {type: 'close'}                          ends this engine: process() returns false, so the audio thread stops
+ *                                            calling it, and the firmware instance is released
+ *   {type: 'debugLive'}                      diagnostics: answers {type: 'live', ...} with how many engines exist
  * Messages to the page:
  *   {type: 'ready'}  {type: 'error', message}
  *   {type: 'state', blocks: number[], voiceOn: boolean, timeMs, values?: number[], audioLevel: number,
@@ -19,6 +24,9 @@
  *     dutyPercent: ontime of the pulses since the last state per elapsed time, i.e. the duty cycle the coil would
  *     fire at; undefined with an engine build that doesn't count it)
  *   {type: 'alarm', message, value}  {type: 'log', text}
+ *   {type: 'closed'}                 answer to close; nothing follows it
+ *   {type: 'live', alive, rendering, loaded}   answer to debugLive: engine objects not yet collected, engines whose
+ *                                              process() ran in the last 100 ms, engines holding a firmware instance
  */
 
 const SCRATCH_INPUT = 0;      // input bytes for MIDI and VMS frames
@@ -42,6 +50,9 @@ const MAX_AHEAD_S = 1;
 // moment now get the same time anyway, see audioTimeOf; right after a jump of the audio clock the mapping moved by up to
 // 10 ms between two messages, more than this tolerance.)
 const ORDER_TOLERANCE_S = 0.001;
+
+// Every engine made in this audio context (weakly held), for the debugLive count
+const allProcessors = new Set();
 
 function makeWasi(state) {
     let lineBuffer = '';
@@ -114,6 +125,10 @@ class UD3SynthProcessor extends AudioWorkletProcessor {
         this.levelSum = 0;
         this.levelFrames = 0;
         this.alarmsSeen = 0;
+        this.closed = false;
+        // currentTime of the last process() call (debugLive)
+        this.lastProcess = -1;
+        allProcessors.add(new WeakRef(this));
         this.port.onmessage = (event) => this.onMessage(event.data);
     }
 
@@ -122,6 +137,10 @@ class UD3SynthProcessor extends AudioWorkletProcessor {
             const state = {memory: undefined, port: this.port};
             const {instance} = await WebAssembly.instantiate(wasm, {wasi_snapshot_preview1: makeWasi(state)});
             state.memory = instance.exports.memory;
+            if (this.closed) {
+                // Closed while the module was loading
+                return;
+            }
             if (instance.exports._initialize) {
                 instance.exports._initialize();
             }
@@ -142,7 +161,36 @@ class UD3SynthProcessor extends AudioWorkletProcessor {
     }
 
     onMessage(message) {
-        if (message.type === 'init') {
+        if (message.type === 'debugLive') {
+            let alive = 0;
+            let rendering = 0;
+            let loaded = 0;
+            for (const ref of allProcessors) {
+                const processor = ref.deref();
+                if (!processor) {
+                    allProcessors.delete(ref);
+                    continue;
+                }
+                ++alive;
+                rendering += processor.lastProcess >= currentTime - 0.1 ? 1 : 0;
+                loaded += processor.exports ? 1 : 0;
+            }
+            this.port.postMessage({type: 'live', alive, rendering, loaded});
+        } else if (message.type === 'close') {
+            // The end of this engine: nothing is rendered or applied any more, and without the references the
+            // firmware instance (its memory) can be collected. process() returns false from now on
+            this.closed = true;
+            this.exports = undefined;
+            this.memory = undefined;
+            this.timed = [];
+            this.pending = [];
+            // An open port keeps the processor and its node from being collected. The page closes its end when it
+            // gets this answer
+            this.port.postMessage({type: 'closed'});
+            this.port.close();
+        } else if (this.closed) {
+            // Messages that were on their way
+        } else if (message.type === 'init') {
             this.load(message.wasm);
         } else if (message.type === 'clearTimed') {
             this.timed = [];
@@ -262,6 +310,11 @@ class UD3SynthProcessor extends AudioWorkletProcessor {
         if (this.timed.length > 0 && this.timed[0].time > currentTime + MAX_AHEAD_S) {
             this.flushTimed();
         }
+        if (this.closed) {
+            // Closed: the audio thread drops this processor
+            return false;
+        }
+        this.lastProcess = currentTime;
         // Render up to each timed message, apply it, go on (the engine runs in 1 ms steps, so that is ms-accurate)
         let done = 0;
         while (done < frames) {
