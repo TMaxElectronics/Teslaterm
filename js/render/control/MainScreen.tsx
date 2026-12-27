@@ -428,7 +428,7 @@ export function MainScreen(props: MainScreenProps) {
         actions.emergencyStop();
         // The kill bit can't reach a coil without connection (main sends it anyway): the log says so
         const unreached = coils.filter((c) => !isConnected(c) && !preview.sync.simulated.includes(c.id));
-        log('err', 'E-stop: kill bit set, all coils disarmed, playback and TR stopped' + (unreached.length > 0 ?
+        log('err', 'E-stop: kill bit set, all coils disarmed, playback paused, TR stopped' + (unreached.length > 0 ?
             `; not reached (no connection): ${unreached.map(coilName).join(', ')}` : ''));
     };
     const saveFlightLog = () => coils.forEach((c) => actions.exportFlightRecording(c.id));

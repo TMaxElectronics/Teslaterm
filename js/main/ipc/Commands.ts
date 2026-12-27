@@ -7,7 +7,6 @@ import {
 } from "../../common/IPCConstantsToMain";
 import {forEachCoilAsync, getCoilCommands} from "../connection/connection";
 import {media_state} from "../media/media_player";
-import {PlayerActivity} from "../../common/MediaTypes";
 import {TemporaryIPC} from "./TemporaryIPC";
 import {isCoilSimulated} from "../preview/PreviewState";
 import {getUD3State} from "../connection/telemetry/UD3State";
@@ -116,12 +115,11 @@ export class CommandIPC {
     }
 }
 
-/** Kill bit on every coil, disarm, stop TR and playback. Never asks, never waits for anything else. */
+/** Kill bit on every coil, disarm, stop TR, pause playback. Never asks, never waits for anything else. */
 export async function emergencyStop() {
-    // Also a paused song: Play afterwards starts over instead of continuing
-    if (media_state.state !== PlayerActivity.idle) {
-        media_state.stopPlaying();
-    }
+    // Pauses (silences the output like the Pause button) and keeps the position, a paused song stays paused: Play
+    // continues from there once the coils are armed again
+    media_state.pausePlaying();
     await forEachCoilAsync(async (coil) => {
         const commands = getCoilCommands(coil);
         await commands.setKill();
