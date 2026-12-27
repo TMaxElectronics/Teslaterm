@@ -262,7 +262,7 @@ export function FREventList(props: EventListProps) {
             <div className={'tt-fr-row'}>
                 <div className={'tt-fr-cell'} title={'Seconds before the end of the recording'}>Time</div>
                 <div className={'tt-fr-cell'}>Type</div>
-                <div className={'tt-fr-cell'} title={'TT: Teslaterm (this program). UD3: the coil\'s controller'}>
+                <div className={'tt-fr-cell'} title={'Source: TT is Teslaterm, UD3 is the coil\'s controller.'}>
                     Direction
                 </div>
                 <div className={'tt-fr-cell'}>Message</div>

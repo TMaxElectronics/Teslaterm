@@ -280,17 +280,14 @@ export function SetupAssistant(props: {
                             value={value}
                             onChange={(ev) => setEdits({...edits, [field.name]: ev.target.value})}
                         />
-                        {measure && <Hint hint={'Measure the resonant frequency with a frequency sweep: opens the ' +
-                            'Tune tab of this coil. The assistant keeps everything you entered; come back with ' +
-                            '"Setup assistant" in the Tune tab. The resonant frequency is then read from the coil ' +
-                            'again, so a value typed here is replaced.'}>
+                        {measure && <Hint hint={'Measure the resonant frequency with a sweep in the Tune tab.'}>
                             <button type={'button'} className={'btn btn-outline-secondary btn-sm'} onClick={() => {
                                 measuring.current = coil;
                                 props.onMeasure(coil);
                             }}><Icon name={'soundwave'}/> Measure…</button>
                         </Hint>}
                         {suggestion && <Hint hint={useSuggestion ?
-                            `Fills in ${suggestion.shown}: ${suggestion.why}. Nothing is sent before the last step.` :
+                            `Fills in ${suggestion.shown}: ${suggestion.why}.` :
                             `This is the suggested value: ${suggestion.why}.`}>
                             <button type={'button'} className={'btn btn-outline-secondary btn-sm'}
                                 disabled={!useSuggestion}

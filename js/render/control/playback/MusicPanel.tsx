@@ -849,7 +849,7 @@ function CoilRouting(props: {model: ScreenModel, track: TrackInfo, what?: string
         {model.coils.map((coil) => {
             const on = routedCoils.includes(coil);
             const status = model.status(coil).ready ? '' : ` (${model.status(coil).label})`;
-            return <Hint key={coil.id} hint={(on ? `${props.what ?? 'Plays'} on ${coilName(coil)}. Click to stop that.` :
+            return <Hint key={coil.id} hint={(on ? `${props.what ?? 'Plays'} on ${coilName(coil)}; click to stop that.` :
                 `Not on ${coilName(coil)}. Click to ${props.what ? 'switch it on there' : 'play it there'}.`) + status}>
                 <button
                     type={'button'}

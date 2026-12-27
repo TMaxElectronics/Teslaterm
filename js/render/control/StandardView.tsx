@@ -62,9 +62,8 @@ function DutyPower(props: {model: ScreenModel, coil: CoilInfo, single: boolean})
         disabled={!isConnected(coil)}
         color={coilColor(coil.index)}
         format={(v) => v.toFixed(duty.known ? 1 : 0)}
-        hint={'Power: the share of time the coil is switched on (duty cycle), ' +
-            (duty.known ? `up to the coil's limit of ${duty.max} %.` : 'in % of the coil\'s limit.') +
-            (props.single ? '' : ' "Power, all coils" scales it.') + ' Double-click resets to 0.'}
+        hint={'Power: the coil\'s duty cycle, ' +
+                (duty.known ? `up to its limit of ${duty.max} %.` : 'in % of its limit.')}
         onChange={(v) => {
             setValue(v);
             actions.setCoilDuty(coil.id, duty.max > 0 ? v / duty.max : 0);
@@ -95,8 +94,7 @@ function SingleCoilPower(props: {model: ScreenModel, coil: CoilInfo, label: stri
         disabled={!isConnected(coil) || max === 0}
         color={coilColor(coil.index)}
         format={(v) => v.toFixed(0)}
-        hint={`Power: how long each pulse lasts (ontime), up to the coil's limit of ${max} µs. ` +
-            'Double-click resets to 0.'}
+        hint={`Power: how long each pulse lasts (ontime), up to the coil's limit of ${max} µs.`}
         onChange={(v) => {
             setValue(v);
             actions.setCoilOntime(coil.id, v);
@@ -123,7 +121,7 @@ function CoilPower(props: {model: ScreenModel, coil: CoilInfo}) {
         disabled={!isConnected(coil) || max === 0}
         color={coilColor(coil.index)}
         format={(v) => v.toFixed(0)}
-        hint={`Power: ontime of this coil, up to its limit of ${max} µs. "Power, all coils" limits it further.`}
+        hint={`Power: ontime of this coil, up to its limit of ${max} µs.`}
         onChange={(v) => {
             setValue(v);
             actions.setCoilOntime(coil.id, v);
@@ -160,7 +158,7 @@ function CoilCard(props: {model: ScreenModel, coil: CoilInfo}) {
             >M</button>
         </Hint>
         {armed ?
-            <Hint hint={'Armed (bus charged). Use "Disarm all" in the top bar or the E-stop to disarm.'}>
+            <Hint hint={'Armed (bus charged); "Disarm all" in the top bar or the E-stop disarms it.'}>
                 <span
                     className={'tt-square tt-square-big tt-square-on tt-square-live tt-square-indicator'}
                     role={'img'}
@@ -197,8 +195,7 @@ function MasterCard(props: {model: ScreenModel}) {
                 defaultValue={0}
                 allowReset={model.allowReset}
                 format={(v) => v.toFixed(0)}
-                hint={'Scales the power (duty cycle) of every coil: 100 % = each coil\'s own fader. ' +
-                    'Double-click resets to 0.'}
+                hint={'Scales the power (duty cycle) of every coil.'}
                 onChange={(v) => model.setMasterDuty(v / 100)}
             /> : <HFader
                 label={'Ontime limit, all coils'}
@@ -210,7 +207,7 @@ function MasterCard(props: {model: ScreenModel}) {
                 allowReset={model.allowReset}
                 disabled={model.maxOntime === 0}
                 format={(v) => v.toFixed(0)}
-                hint={'No coil fires longer than this, whatever its own fader says. Double-click resets to 0.'}
+                hint={'No coil fires longer than this, whatever its own fader says.'}
                 onChange={model.setMasterOntime}
             />}
         </div>
@@ -292,8 +289,8 @@ function WhoPlaysWhat(props: {model: ScreenModel}) {
                 const label = model.single ? (on ? 'Plays' : 'Silent') : coilName(coil);
                 return <Hint
                     key={coil.id}
-                    hint={on ? `${track.name} plays on ${coilName(coil)}. Click to silence it there.` :
-                        `${track.name} is silent on ${coilName(coil)}. Click to let it play there.`}
+                    hint={on ? `${track.name} plays on ${coilName(coil)}; click to silence it there.` :
+                        `${track.name} is silent on ${coilName(coil)}; click to let it play there.`}
                 >
                     <button
                         type={'button'}
@@ -330,7 +327,7 @@ function TRControls(props: {model: ScreenModel, trRunning: boolean}) {
             defaultValue={20}
             allowReset={model.allowReset}
             format={(v) => v.toFixed(0)}
-            hint={'How often the coil fires per second. Double-click resets to 20 Hz.'}
+            hint={'How often the coil fires per second.'}
             onChange={(v) => {
                 setBps(v);
                 actions.setBPS(v);
@@ -347,7 +344,7 @@ function TRControls(props: {model: ScreenModel, trRunning: boolean}) {
                 defaultValue={0}
                 allowReset={model.allowReset}
                 format={(v) => v.toFixed(0)}
-                hint={'How long each pulse lasts at most, for all coils. Double-click resets to 0.'}
+                hint={'How long each pulse lasts at most, for all coils.'}
                 onChange={model.setMasterOntime}
             />}
         </div>
@@ -362,7 +359,7 @@ function TRControls(props: {model: ScreenModel, trRunning: boolean}) {
                         onClick={() => model.coils.forEach((c) => actions.setTR(c.id, false))}
                     ><Icon name={'stop-fill'}/> Stop TR <span className={'tt-kbd'}>Space</span></button>
                 </Hint> :
-                <Hint hint={`Start TR. The ontime is set to 0 µs first; then bring it up. (${shortcutText('playPause')})`}
+                <Hint hint={`Start TR, from 0 µs ontime (${shortcutText('playPause')})`}
                     className={'tt-grow'}>
                     <button
                         type={'button'}
@@ -398,8 +395,7 @@ export function StandardView(props: StandardViewProps) {
         {model.mode === 'music' && custom && <div className={'tt-log-prompt'}>
             This song has settings from the Advanced view that still apply here: {customParts.join(', ')}.
             <span className={'tt-spacer'}/>
-            {mutedTracks > 0 && <Hint hint={'Let all tracks play for now. The saved settings of the song stay as ' +
-                'they are.'}>
+            {mutedTracks > 0 && <Hint hint={'Let all tracks play for now (the song\'s saved settings stay).'}>
                 <button type={'button'} className={'btn btn-outline-primary btn-sm'} onClick={props.ignoreCustomSettings}>
                     Unmute for now
                 </button>

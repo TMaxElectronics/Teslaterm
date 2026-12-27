@@ -229,7 +229,7 @@ export function ResizeHandle(props: ResizeHandleProps) {
         aria-valuemin={props.min}
         aria-valuemax={props.max}
         tabIndex={0}
-        title={props.label + (props.defaultWidth ? '. Double-click resets it.' : '')}
+        title={props.label}
         onPointerDown={(ev) => {
             if (ev.button !== 0) {
                 return;

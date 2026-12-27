@@ -64,7 +64,7 @@ export function RangeBar(props: RangeBarProps) {
         {props.maps.map((map, i) => {
             const {startNote, endNote} = map.options;
             const what = drum ? drumRangeText(map.options) : `${noteName(startNote)} to ${noteName(endNote)}`;
-            return <Hint key={i} hint={`Range ${i + 1}: ${what}. Click to edit.`}>
+            return <Hint key={i} hint={`Range ${i + 1}: ${what}; click to edit.`}>
                 <button
                     type={'button'}
                     className={'tt-vrange-seg' + (i === props.selected ? ' tt-vrange-seg-on' : '')}

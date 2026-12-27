@@ -154,10 +154,9 @@ export function CoilPanel(props: CoilPanelProps) {
                     onClick={() => model.setUI(coil.id, {keptOff: !ui.keptOff})}
                 ><Icon name={ui.keptOff ? 'lock-fill' : 'unlock'}/> Keep off: {ui.keptOff ? 'on' : 'off'}</button>
             </Hint>
-            <Hint hint={sweepRunning ?
-                'A tuning sweep is running: the settings can be saved when it has ended' : props.eepromDirty ?
-                'Settings were changed but not saved: they are lost when the UD3 is switched off. Click to save.' :
-                'Save the current settings permanently in the UD3 (EEPROM)'}>
+            <Hint hint={sweepRunning ? 'A tuning sweep is running: the settings can be saved when it has ended' :
+                props.eepromDirty ? 'Unsaved settings are lost when the UD3 is switched off; click to save them.' :
+                    'Save the current settings permanently in the UD3 (EEPROM)'}>
                 <button
                     type={'button'}
                     className={'btn btn-outline-secondary' + (props.eepromDirty ? ' tt-btn-dirty' : '')}
@@ -178,13 +177,12 @@ export function CoilPanel(props: CoilPanelProps) {
                 {subTab('tune', 'soundwave', 'Tune')}
             </Hint>}
             {subTab('console', 'terminal', 'Console')}
-            {hasFibernetTab && <Hint hint={'Terminal of the Fibernet, the network interface between this computer ' +
-                'and the UD3. It answers even when the UD3 does not; the Console tab is the UD3\'s own terminal.'}>
+            {hasFibernetTab && <Hint hint={'Terminal of the Fibernet network interface, which answers even when the ' +
+                'UD3 doesn\'t.'}>
                 {subTab('fibernet', 'hdd-network', 'Fibernet')}
             </Hint>}
             {!model.showMode && <Hint hint={unsentSettings > 0 ?
-                `All settings of this UD3. ${unsentSettings} change${unsentSettings === 1 ? ' was' : 's were'} ` +
-                    'made there but not sent to the UD3 yet.' :
+                `All settings of this UD3 (${unsentSettings} not sent yet)` :
                 'All settings of this UD3 (tuning, limits, duty compressor, mains breaker, stereo …)'}>
                 {subTab('settings', 'gear', 'Settings', unsentSettings > 0 &&
                     <span className={'tt-subtab-marker'}>{unsentSettings}</span>)}

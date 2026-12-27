@@ -46,7 +46,7 @@ function ArmButton(props: {model: ScreenModel, coil: CoilInfo}) {
     const ui = model.ui(coil.id);
     if (isArmed(coil)) {
         // Only shows the state: a click here disarmed too easily by accident. "Disarm all" and the E-stop disarm.
-        return <Hint hint={'Armed (bus charged). Use "Disarm all" in the top bar or the E-stop to disarm.'}>
+        return <Hint hint={'Armed (bus charged); "Disarm all" in the top bar or the E-stop disarms it.'}>
             <span className={'tt-square tt-square-on tt-square-live tt-square-indicator'} role={'img'} aria-label={'Armed'}>
                 <Icon name={'lightning-charge-fill'}/>
             </span>
@@ -95,8 +95,7 @@ function SimulateToggle(props: {model: ScreenModel, coil: CoilInfo, big?: boolea
     const {coil, model} = props;
     const on = model.preview.sync.simulated.includes(coil.id);
     const cached = model.preview.sync.cached[coil.id];
-    const hint = on ? 'Simulated: plays on the PC with the settings cached at the last connect. Click to stop ' +
-        'simulating.' : !model.preview.available ?
+    const hint = on ? 'Simulated: plays on the PC; click to stop simulating.' : !model.preview.available ?
         'Simulate: not available, the preview engine is not built yet ("npm run build-preview")' : cached ?
         `Simulate this coil on the PC from the settings cached at its last connect (${cacheDate(cached)})` :
         'Simulate: no settings cached for this coil yet (they are saved at every connect)';
@@ -161,8 +160,7 @@ export function PreviewBadge(props: {
     }
     return <Hint
         placement={props.compact ? 'bottom' : undefined}
-        hint={`${count === 1 ? 'This coil plays' : 'These coils play'} on the PC and ${count === 1 ? 'does' : 'do'} ` +
-            'not fire. Click: all back to coils (firing again).'}
+        hint={`${count === 1 ? 'This coil plays' : 'These coils play'} on the PC; click to fire on the coils again.`}
     >
         <button type={'button'} className={'tt-preview-badge ' + (props.className || '')}
             onClick={actions.allBackToCoils}>
@@ -223,8 +221,7 @@ function CoilStrip(props: {model: ScreenModel, coil: CoilInfo, knobs: boolean}) 
         <ArmButton model={model} coil={coil}/>
         <SquareToggle
             label={'Keep off'}
-            hint={ui.keptOff ?
-                'Kept off: excluded from arming, also from "Hold to arm all". Click to allow arming again.' :
+            hint={ui.keptOff ? 'Kept off: excluded from arming; click to allow arming again.' :
                 'Keep off: exclude this coil from arming, also from "Hold to arm all"'}
             active={ui.keptOff}
             variant={'neutral'}
@@ -238,7 +235,7 @@ function CoilStrip(props: {model: ScreenModel, coil: CoilInfo, knobs: boolean}) 
         className={'tt-strip' + (disabled ? ' tt-strip-offline' : '')}
         style={{borderTopColor: color}}
     >
-        {previewOn && <Hint hint={'This coil plays on the PC and does not fire. Click to fire on the coil again.'}>
+        {previewOn && <Hint hint={'This coil plays on the PC and does not fire; click to fire on the coil again.'}>
             <button
                 type={'button'}
                 className={'tt-strip-banner'}
@@ -246,15 +243,14 @@ function CoilStrip(props: {model: ScreenModel, coil: CoilInfo, knobs: boolean}) 
             ><Icon name={'headphones'}/> Preview · not firing</button>
         </Hint>}
         {simulated && (isConnected(coil) ?
-            <Hint hint={'The real coil is connected again. It stays simulated until you switch to it; it comes up ' +
-                'disarmed.'}>
+            <Hint hint={'The real coil is connected again; it stays simulated until you switch to it.'}>
                 <button
                     type={'button'}
                     className={'tt-strip-banner tt-strip-banner-sim'}
                     onClick={() => actions.setSimulated(coil.id, false)}
                 ><Icon name={'plug'}/> Simulated · use the real coil</button>
             </Hint> :
-            <Hint hint={'Simulated from the settings cached at the last connect. It plays on the PC and can\'t be armed.'}>
+            <Hint hint={'Simulated from the settings cached at the last connect; it can\'t be armed.'}>
                 <span className={'tt-strip-banner tt-strip-banner-sim'}>
                     Simulated · cached {cacheDate(model.preview.sync.cached[coil.id])}
                 </span>
@@ -286,8 +282,7 @@ function CoilStrip(props: {model: ScreenModel, coil: CoilInfo, knobs: boolean}) 
                 meterElement={<CoilLevelMeter coil={coil.id}/>}
                 real={`real ${realVolume.toFixed(0)} %`}
                 realLimited={masterVolume < 100 || !audible}
-                hint={'Volume of this coil. Double-click resets to 100 %. The LEDs show the primary current over the ' +
-                    'last third of a second; while the coil plays on the PC, the audio level of the preview.'}
+                hint={'Volume of this coil; the LEDs show its primary current.'}
                 onChange={(v) => {
                     setVolume(v);
                     actions.setVolume({coil: coil.id}, {volumePercent: v});
@@ -308,12 +303,8 @@ function CoilStrip(props: {model: ScreenModel, coil: CoilInfo, knobs: boolean}) 
                     label={playsOnPC ? 'Duty cycle of the preview' : 'Measured duty cycle'}/>}
                 real={`real ${formatDuty(dutyInfo.real, dutyInfo.known)}`}
                 realLimited={model.masterDuty < 1}
-                hint={(dutyInfo.known ?
-                    `Duty cycle of this coil in Music mode, up to its limit of ${dutyInfo.max} % (max_tr_duty). ` :
-                    'Duty cycle of this coil in Music mode, in % of its limit (max_tr_duty, not read yet). ') +
-                    'The master duty scales it. Double-click resets to 0. The LEDs show the duty cycle the UD3 ' +
-                    'measures (Dutycycle gauge), on the same scale as the fader; while the coil plays on the PC, ' +
-                    'the duty cycle of the preview\'s pulses.'}
+                hint={dutyInfo.known ? `Duty cycle of this coil in Music mode, up to its limit of ${dutyInfo.max} %.` :
+                    'Duty cycle of this coil in Music mode, in % of its limit.'}
                 onChange={(v) => {
                     setDuty(v);
                     actions.setCoilDuty(coil.id, dutyInfo.max > 0 ? v / dutyInfo.max : 0);
@@ -331,8 +322,7 @@ function CoilStrip(props: {model: ScreenModel, coil: CoilInfo, knobs: boolean}) 
                 meter={firing && maxOntime > 0 ? realOntime / maxOntime : 0}
                 real={`real ${realOntime.toFixed(0)} µs`}
                 realLimited={model.masterOntime < ontime}
-                hint={`Ontime of this coil, up to its limit of ${maxOntime} µs. The master ontime limits it further. ` +
-                    'Double-click resets to 0.'}
+                hint={`Ontime of this coil, up to its limit of ${maxOntime} µs.`}
                 onChange={(v) => {
                     setOntime(v);
                     actions.setCoilOntime(coil.id, v);
@@ -395,7 +385,7 @@ function MasterStrip(props: {model: ScreenModel, knobs: boolean}) {
                 format={(v) => `${v.toFixed(0)} %`}
                 real={model.mixer.master.muted ? 'muted' : 'all coils'}
                 realLimited={model.mixer.master.muted}
-                hint={'Master volume: scales the volume of every coil. Double-click resets to 100 %.'}
+                hint={'Master volume: scales the volume of every coil.'}
                 onChange={(v) => {
                     setVolume(v);
                     actions.setVolume({}, {volumePercent: v});
@@ -410,8 +400,7 @@ function MasterStrip(props: {model: ScreenModel, knobs: boolean}) {
                 defaultValue={0}
                 format={(v) => `${v.toFixed(0)} %`}
                 real={'scales all coils'}
-                hint={'Master duty: scales the duty cycle of every coil (100 % = each coil\'s own fader). ' +
-                    'Double-click resets to 0.'}
+                hint={'Master duty: scales the duty cycle of every coil.'}
                 onChange={(v) => model.setMasterDuty(v / 100)}
             /> : <Control
                 allowReset={model.allowReset}
@@ -423,8 +412,7 @@ function MasterStrip(props: {model: ScreenModel, knobs: boolean}) {
                 disabled={model.maxOntime === 0}
                 format={(v) => `${v.toFixed(0)} µs`}
                 real={'all coils'}
-                hint={'Master ontime: no coil fires longer than this, whatever its own fader says. ' +
-                    'Double-click resets to 0.'}
+                hint={'Master ontime: no coil fires longer than this.'}
                 onChange={model.setMasterOntime}
             />}
         </div>

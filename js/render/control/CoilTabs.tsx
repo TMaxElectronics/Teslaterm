@@ -23,8 +23,7 @@ function CoilTab(props: {model: ScreenModel, coil: CoilInfo, active: boolean}) {
             <span className={'tt-color-bar'} style={{background: coilColor(coil.index)}}/>
             {coilName(coil)}
             {unsentSettings > 0 && !model.showMode && <Hint hint={`${unsentSettings} setting` +
-                `${unsentSettings === 1 ? ' was' : 's were'} changed in this coil's Settings tab but not sent to the ` +
-                'UD3 yet'}>
+                `${unsentSettings === 1 ? '' : 's'} changed in the Settings tab, not sent yet`}>
                 <span className={'tt-dirty-dot tt-tab-unsent'}/>
             </Hint>}
             <Hint hint={connected ? 'Connected' : 'Not connected'}>
@@ -33,7 +32,7 @@ function CoilTab(props: {model: ScreenModel, coil: CoilInfo, active: boolean}) {
                 </span>
             </Hint>
         </button>
-        <Hint hint={`${status.label}: ${status.reason}. Click for details.`}>
+        <Hint hint={`${status.label}: ${status.reason}; click for details.`}>
             <button
                 type={'button'}
                 ref={badgeRef}

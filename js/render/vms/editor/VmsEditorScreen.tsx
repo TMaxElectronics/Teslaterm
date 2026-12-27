@@ -78,7 +78,7 @@ function IssueChip(props: {issues: Issue[], onPick: (issue: Issue) => any}) {
     const label = errors > 0 ? `${errors} error${errors > 1 ? 's' : ''}` :
         warnings > 0 ? `${warnings} warning${warnings > 1 ? 's' : ''}` : 'Valid';
     return <>
-        <Hint hint={'Checks of this program. Click for the list.'} placement={'bottom'}>
+        <Hint hint={'Checks of this program; click for the list.'} placement={'bottom'}>
             <button
                 type={'button'}
                 ref={ref}

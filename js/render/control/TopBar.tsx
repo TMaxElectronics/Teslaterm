@@ -21,9 +21,9 @@ const ARM_ALL_MS = 1500;
 
 const PALETTES: Array<{id: ColorPalette, label: string, hint: string}> = [
     {hint: 'The usual colours', id: 'standard', label: 'Standard colours'},
-    {hint: 'For protanopia and deuteranopia (red-green colour blindness): ready is blue, live and faults orange-red, ' +
-        'warnings yellow', id: 'red-green', label: 'Red-green safe'},
-    {hint: 'For tritanopia (blue-yellow colour blindness): ready is teal, live and faults red, warnings magenta',
+    {hint: 'For red-green colour blindness: ready is blue, live and faults orange-red.', id: 'red-green',
+        label: 'Red-green safe'},
+    {hint: 'For blue-yellow colour blindness: ready is teal, live and faults red.',
         id: 'blue-yellow', label: 'Blue-yellow safe'},
 ];
 
@@ -156,8 +156,8 @@ export function TopBar(props: TopBarProps) {
     return <div className={'tt-topbar'}>
         <ShortcutEditor show={shortcutsOpen} onHide={() => setShortcutsOpen(false)}/>
         <UpdateSettingsDialog show={updatesOpen} onHide={() => setUpdatesOpen(false)}/>
-        <Hint placement={'bottom'} hint={'Emergency stop: sets the kill bit on every coil, disarms them and stops playback and TR. ' +
-            'Shortcut: Esc'}>
+        <Hint placement={'bottom'} hint={'Emergency stop: kill bit on every coil, all disarmed, playback and TR ' +
+            'stopped (Esc).'}>
             <button type={'button'} className={'tt-estop'} onClick={props.onEmergencyStop}>
                 <Icon name={'sign-stop'}/>E-stop<span className={'tt-kbd'}>Esc</span>
             </button>
@@ -214,16 +214,14 @@ export function TopBar(props: TopBarProps) {
             <HoldButton
                 holdMs={SHOW_OFF_MS}
                 className={'tt-bar-btn tt-show-on'}
-                hint={'Show mode is on: settings, files, editing and closing Teslaterm are locked; volume, duty, the ' +
-                    'mix, the player and TR work. Hold to switch it off.'}
+                hint={'Show mode is on: settings, files and editing are locked; hold to switch it off.'}
                 placement={'bottom'}
                 label={'Show mode on'}
                 onTooShort={() => model.flash('Hold the button to leave show mode')}
                 onComplete={() => model.setShowMode(false)}
             ><Icon name={'lock-fill'}/>Show</HoldButton> :
-            <Hint placement={'bottom'} hint={'Show mode: locks settings, files, editing and closing Teslaterm, so ' +
-                'nothing risky can happen by accident during a show. Volume, duty, the mix, the player and TR keep ' +
-                'working.'}>
+            <Hint placement={'bottom'} hint={'Show mode: locks settings, files and editing so nothing risky happens ' +
+                'during a show.'}>
                 <button type={'button'} className={'tt-bar-btn'} onClick={() => model.setShowMode(true)}>
                     <Icon name={'unlock'}/>Show
                 </button>
@@ -287,17 +285,14 @@ export function TopBar(props: TopBarProps) {
             <Dropdown.Item
                 as={'button'}
                 onClick={() => setUpdatesOpen(true)}
-                title={'Firmware and hardware versions of the connected UD3s and their Fibernets (network ' +
-                    'interfaces), the online check for new releases (on / off), and the versions and devices ' +
-                    'you chose to ignore'}
+                title={'Versions of the connected UD3s and Fibernets, and the check for new releases.'}
             >
                 <Icon name={'arrow-up-circle'}/> Updates and versions…
             </Dropdown.Item>
             <Dropdown.Item
                 as={'button'}
                 onClick={props.saveFlightLog}
-                title={'Save the recent telemetry and events of every coil to a file (one per coil). ' +
-                    'Teslaterm asks where to save each file'}
+                title={'Save the recent telemetry and events of every coil to a file per coil.'}
             >
                 <span className={'tt-rec-dot'}/> Save black box recording…
             </Dropdown.Item>
@@ -312,7 +307,7 @@ export function TopBar(props: TopBarProps) {
         </TTDropdown>
         {anyArmedNow || charged.length > 0 ?
             <Hint placement={'bottom'} hint={anyArmedNow ? 'At least one coil is armed (bus charged)' :
-                `Bus above ${SELV_LIMIT_V} V on ${charged.join(', ')}: not safe to touch, even though nothing is armed`}>
+                `Bus above ${SELV_LIMIT_V} V on ${charged.join(', ')}: not safe to touch`}>
                 <div className={'tt-safety tt-safety-live'}><Icon name={'lightning-charge-fill'}/>Energised</div>
             </Hint> :
             <Hint placement={'bottom'} hint={`No coil is armed and every bus is below ${SELV_LIMIT_V} V`}>

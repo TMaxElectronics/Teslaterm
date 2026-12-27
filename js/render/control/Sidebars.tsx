@@ -29,7 +29,7 @@ function Sidebar(props: SidebarProps) {
         // Only the rail stays at the edge; clicking it brings the panel back
         return <div className={`tt-sidebar tt-sidebar-${props.side}`}>
             <div className={'tt-sidebar-inner'}>
-                <Hint hint={`${props.title} is in its own window. Click to bring it back here.`} placement={
+                <Hint hint={`${props.title} is in its own window; click to bring it back here.`} placement={
                     props.side === 'left' ? 'right' : 'left'}>
                     <button type={'button'} className={'tt-sidebar-rail tt-sidebar-rail-btn'}
                         onClick={() => setUndocked(false)}>
@@ -173,8 +173,7 @@ function ClearButtons(props: {clearInfo: () => any, clearAll: () => any}) {
         <Hint hint={'Remove all info entries, keep warnings and errors'}>
             <button type={'button'} className={'tt-chip-btn'} onClick={props.clearInfo}>Clear info</button>
         </Hint>
-        <Hint hint={'Remove every entry, also warnings and errors (the coils keep their state: a set kill bit stays ' +
-            'set)'}>
+        <Hint hint={'Remove every entry, also warnings and errors (a set kill bit stays set).'}>
             <button type={'button'} className={'tt-chip-btn'} onClick={props.clearAll}>Clear all</button>
         </Hint>
     </span>;

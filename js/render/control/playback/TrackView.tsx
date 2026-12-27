@@ -551,7 +551,7 @@ export function BarRuler(props: {timeline: SongTimeline, view: TrackViewWindow, 
     }, [timeline, view.startMs, view.lengthMs, theme]);
     const canSeek = !!props.media.canSeek;
     const what = timeline.timeBased ? 'Time in the song' : 'Bars of the song';
-    return <Hint hint={canSeek ? what + '. Click to jump there.' : what} className={'tt-block'}>
+    return <Hint hint={canSeek ? what + '; click to jump there.' : what} className={'tt-block'}>
         <canvas
             ref={ref}
             className={'tt-ruler' + (canSeek ? ' tt-ruler-seek' : '')}
@@ -696,7 +696,7 @@ export function ZoomBar(props: {
         <span className={'tt-zoom-label'}>{timeline.timeBased ?
             `${formatSeconds(view.startMs / 1000)}–${formatSeconds((view.startMs + view.lengthMs) / 1000)}` :
             firstBar === lastBar ? `Bar ${firstBar}` : `Bars ${firstBar}–${lastBar}`}</span>
-        <Hint hint={'Whole song: the outlined part is shown above. Click or drag to move it.'} className={'tt-overview-wrap'}>
+        <Hint hint={'Whole song: the outlined part is shown above.'} className={'tt-overview-wrap'}>
             <div
                 className={'tt-overview'}
                 onPointerDown={(ev) => {

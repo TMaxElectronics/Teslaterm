@@ -264,8 +264,8 @@ export function BurstControls(props: {model: ScreenModel}) {
             defaultValue={DEFAULT_BURST_MS}
             disabled={!burst}
             format={(v) => v.toFixed(0)}
-            hint={burst ? 'How long each burst lasts. Double-click resets to 500 ms.' :
-                'How long each burst lasts. Switch on burst mode to use it.'}
+            hint={burst ? 'How long each burst lasts.' :
+                'How long each burst lasts (with burst mode on).'}
             onChange={(v) => {
                 const length = Math.max(1, v);
                 setBurstLength(length);

@@ -347,11 +347,10 @@ export function FaderKnob(props: FaderProps) {
     const handlers = useTurn(props);
     const p = percent(props);
     const color = props.color || 'var(--tt-accent)';
-    const turnHint = 'Drag up or right to turn it up, down or left to turn it down (hold Shift for fine steps), or use ' +
-        'the mouse wheel. A click alone changes nothing.';
+    const turnHint = 'Turn it by dragging up or down, or with the mouse wheel.';
     return <div className={'tt-fknob' + (props.disabled ? ' tt-disabled' : '')}>
         <div className={'tt-fader-label'}>{props.label}</div>
-        <Hint hint={props.hint ? <>{props.hint} {turnHint}</> : turnHint} placement={'top'}>
+        <Hint hint={props.hint || turnHint} placement={'top'}>
             <div className={'tt-fknob-body'}>
                 <div
                     className={'tt-fknob-dial'}
