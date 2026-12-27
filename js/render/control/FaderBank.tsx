@@ -119,15 +119,13 @@ export function PreviewToggle(props: {model: ScreenModel, coil: CoilInfo, big?: 
     const on = model.inPreview(coil.id);
     const hint = (() => {
         if (on) {
-            return 'Preview on: this coil plays on the PC (simulated with its own settings) and does not fire. ' +
-                'Click to fire on the coil again.';
+            return 'Preview on: this coil plays on the PC and does not fire; click to fire on the coil again.';
         } else if (!model.preview.available) {
             return 'Preview on the PC: not available, the preview engine is not built yet ("npm run build-preview")';
         } else if (!isConnected(coil)) {
             return 'Preview on the PC: needs a connection to the coil (it copies its settings)';
         }
-        return 'Preview: play this coil on the PC instead of firing it. Uses the coil\'s own settings and the VMS ' +
-            'map last sent from this PC. SID songs play through the simulated signal generator (no VMS).';
+        return 'Preview: play this coil on the PC with its own settings instead of firing it.';
     })();
     return <SquareToggle
         label={'Preview on the PC'}
@@ -464,12 +462,10 @@ function FaderHeightHandle(props: {height: number, knobs: boolean, setHeight: (h
     const drag = useRef<{y: number, height: number}>(undefined);
     const clamp = (h: number) => Math.round(Math.min(FADER_HEIGHT_MAX, Math.max(FADER_HEIGHT_MIN, h)));
     const title = props.height === KNOBS ?
-        'Drag up to get the faders back. Double-click: automatic (faders when there is room for them).' :
+        'Drag up to get the faders back.' :
         props.knobs ?
-            'Knobs are shown because the window is too small for faders. Drag up to choose a fader height. ' +
-            'Double-click: automatic.' :
-            'Drag to change the height of the faders; all the way down turns them into knobs, which need less room. ' +
-            'Double-click: automatic.';
+            'Knobs are shown because the window is too small for faders; drag up for faders.' :
+            'Drag to change the height of the faders (all the way down gives knobs).';
     return <div
         className={'tt-fader-height-handle'}
         role={'separator'}

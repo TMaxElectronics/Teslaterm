@@ -171,7 +171,7 @@ function SettingRow(props: {option: SettingOption, store: SettingsStore, value: 
     const hint = <>
         {info ? info.hint : 'Teslaterm has no explanation for this setting yet; the text below is the UD3\'s own.'}
         <br/>
-        {option.local ? 'Kept by Teslaterm for this coil, not a setting of this UD3.' :
+        {option.local ? '(Teslaterm\'s own setting for this coil)' :
             <>UD3 setting <b>{option.name}</b>: “{option.help}”</>}
         {asSwitch && <><br/>Off = 0, On = 1</>}
         {range && !asSwitch && <><br/>Allowed: {range}</>}

@@ -131,7 +131,7 @@ function TuneField(props: FieldProps) {
     };
     // Always a hint element, only suppressed when there is nothing to say: without one the input would be built anew
     // (and lose the focus) the moment a problem appears
-    return <Hint hint={problem ? <><b>{problem}.</b> Not sent. {props.hint}</> : props.hint ?? props.label}
+    return <Hint hint={problem ? <><b>{problem}</b> (not sent)</> : props.hint ?? props.label}
         suppress={!problem && !props.hint}
         className={'tt-tune-field' + (props.onAxis ? ' tt-tune-field-axis' : '') + (problem ? ' tt-tune-field-bad' : '') +
             (props.disabled ? ' tt-tune-field-off' : '') + (props.className ? ' ' + props.className : '')}>

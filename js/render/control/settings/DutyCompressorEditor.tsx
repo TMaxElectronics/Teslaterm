@@ -185,13 +185,12 @@ export function DutyCompressorEditor(props: EditorProps) {
     const switchHint = (() => {
         if (hasSwitch) {
             if (on) {
-                return 'Switching it off keeps all values in the UD3, the attack too (UD3 setting "comp_on")';
+                return 'Switches the compressor off; all values stay in the UD3.';
             }
-            return attack > 0 ? 'Switches the compressor on again with the values below (UD3 setting "comp_on")' :
+            return attack > 0 ? 'Switches the compressor on again with the values below.' :
                 `The attack is 0, which also means off: switching on sets the attack to ${switchOnAttack}`;
         }
-        return on ? 'This UD3 has no on/off setting for the compressor: off is an attack of 0. Teslaterm remembers ' +
-            'the attack on this computer, so switching it on again brings it back; the other values are kept' :
+        return on ? 'Switches the compressor off (attack 0); Teslaterm remembers the attack for later.' :
             `Switching it on brings back the attack it had before (${rememberedAttack(props.coilKey) ??
                 `default ${DEFAULT_ATTACK}`}); the other values were kept`;
     })();

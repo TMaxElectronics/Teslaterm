@@ -398,11 +398,11 @@ export function MainScreen(props: MainScreenProps) {
                     color: 'var(--tt-live)',
                     label: fibernet.ud3State === 'bootloader' ? 'Bootloader' : 'UD3 silent',
                     reason: (fibernet.ud3State === 'bootloader' ?
-                        'The Fibernet answers, but the UD3 behind it runs only its bootloader (no firmware). ' :
+                        'The Fibernet answers, but the UD3 behind it runs only its bootloader' :
                         fibernet.ud3State === 'lost' ?
-                            'The Fibernet answers, but the UD3 behind it stopped answering. ' :
-                            'The Fibernet answers, but the UD3 behind it has not answered it. ') +
-                        'Teslaterm keeps waiting for the UD3. ' + status.reason,
+                            'The Fibernet answers, but the UD3 behind it stopped answering' :
+                            'The Fibernet answers, but the UD3 behind it has not answered yet') +
+                        ' (Teslaterm keeps waiting)',
                     shape: 'x',
                 };
             }

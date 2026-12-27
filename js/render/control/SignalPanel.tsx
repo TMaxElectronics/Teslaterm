@@ -61,65 +61,53 @@ const NAMES: {[id: number]: string} = {
     28: 'Average power',
 };
 
-const UVLO_TEXT = 'Gate driver undervoltage (from the UVLO pin or the ADC threshold, see uvlo_analog). Make sure ' +
-    'the supply has the right voltage (24 V) and the gate drive voltage setting is correct. A weak supply that sags ' +
-    'under load can also cause it.';
-const TEMP_TEXT = (n: number) => `Temperature ${n} went over its limit (temp${n}_max). Check the cooling and fans, and ` +
-    'the sensor and its wiring if the reading looks wrong.';
+const UVLO_TEXT = 'Gate driver undervoltage: check the 24 V supply and the gate drive voltage setting';
+const TEMP_TEXT = (n: number) => `Temperature ${n} went over its limit: check the cooling and the sensor`;
 
 // What a signal means and what to check when it is in fault (shown on hover)
 const EXPLANATIONS: {[id: number]: string} = {
     0: UVLO_TEXT,
-    1: 'The UD3\'s crystal clock failed (it then runs on its internal oscillator, so all timing is off). That points ' +
-        'to a hardware problem on the board.',
-    2: 'The UD3\'s combined fault line: it blocks firing while any of the faults below is set. Look at those for the ' +
-        'cause.',
+    1: 'The UD3\'s crystal clock failed, so all timing is off (a hardware problem)',
+    2: 'The combined fault line: firing is blocked while any fault below is set',
     3: UVLO_TEXT,
     4: TEMP_TEXT(1),
     5: TEMP_TEXT(2),
-    6: 'The mains breaker limiter stopped the coil (kill bit set, bus off) so that your breaker or fuse stays in: ' +
-        'the line current was still too high with the coil turned down as far as it goes (Min primary current), ' +
-        'or the breaker was close to tripping. The alarm list says which. Lower the volume or the duty, or check ' +
-        'the settings under "Mains breaker limiter", then reset the kill bit to clear it.',
-    7: 'The bus is waiting to charge. If it stays like this, check the mains connection, the precharge resistors and ' +
-        'the contactors.',
-    8: 'The connection to the PC was lost (the watchdog timed out). Reset the kill bit to clear it.',
-    9: 'The EEPROM checksum was wrong at the last boot, so the settings may be corrupted. Check all settings and save ' +
-        'them to the EEPROM again to clear this.',
-    10: 'The bus voltage dropped too low while running. Check the wiring, and the breakers for trips.',
-    11: 'Too many feedback errors: the UD3 saw no signal on the CT input in time for too many pulses (more than ' +
-        'max_fb_errors per second). Check the feedback wiring and the tuning; a wrong start_freq can cause this too.',
-    12: 'The kill bit (interlock) is set, so the coil can\'t fire. Reset the kill bit to clear it.',
-    13: 'Link control, set by the PC over the MIN connection. Teslaterm doesn\'t use it, so it is normally off.',
-    14: 'Pulses where the UD3 saw no signal on the CT input in time. More than max_fb_errors of them per second ' +
-        'cause a feedback fault.',
-    15: 'Main bus contactor.',
-    16: 'Charge contactor (bridges the precharge resistors once the bus is charged).',
-    17: 'Relay output 3.',
-    18: 'Relay output 4.',
-    19: 'Fan output (switched by temp1_setpoint).',
-    21: 'Temperature sensor 1 (its limit is temp1_max).',
-    22: 'Temperature sensor 2 (its limit is temp2_max).',
-    26: 'Gate driver supply voltage.',
-    27: 'Primary current measured by the UD3.',
+    6: 'The mains breaker limiter stopped the coil so that your breaker stays in (the alarm list says why)',
+    7: 'The bus is waiting to charge: if it stays, check the mains, the precharge resistors and the contactors',
+    8: 'The connection to the PC was lost (watchdog); reset the kill bit to clear it',
+    9: 'The EEPROM checksum was wrong at boot: check all settings and save them again',
+    10: 'The bus voltage dropped too low while running: check the wiring and the breakers',
+    11: 'Too many pulses without a feedback signal: check the feedback wiring and the tuning',
+    12: 'The kill bit is set, so the coil can\'t fire; reset it to clear it',
+    13: 'Link control over the MIN connection (not used by Teslaterm, normally off)',
+    14: 'Pulses without a feedback signal in time; too many of them cause a feedback fault',
+    15: 'Main bus contactor',
+    16: 'Charge contactor (bridges the precharge resistors once the bus is charged)',
+    17: 'Relay output 3',
+    18: 'Relay output 4',
+    19: 'Fan output',
+    21: 'Temperature sensor 1',
+    22: 'Temperature sensor 2',
+    26: 'Gate driver supply voltage',
+    27: 'Primary current measured by the UD3',
 };
 
 // What the bus state means (hover on the Bus card)
 const BUS_EXPLANATIONS: {[value: number]: string} = {
-    0: 'The bus is switched off.',
+    0: 'The bus is switched off',
     1: EXPLANATIONS[7],
-    2: 'The bus is charged and ready.',
+    2: 'The bus is charged and ready',
     3: TEMP_TEXT(1),
     4: TEMP_TEXT(2),
-    5: 'Temperature 3 went over its limit. Check the cooling and the sensor.',
-    6: 'The bus voltage went over its limit. Check the mains voltage and the voltage measurement settings.',
+    5: 'Temperature 3 went over its limit: check the cooling and the sensor',
+    6: 'The bus voltage went over its limit: check the mains voltage and the voltage measurement settings',
     7: EXPLANATIONS[10],
 };
 
 /** Hover text: the state, then what it means */
 function hintFor(meta: SignalMetadata, state: string) {
     const explanation = EXPLANATIONS[meta.id];
-    return `${signalName(meta)}: ${state}` + (explanation ? `. ${explanation}` : '');
+    return `${signalName(meta)}: ${state}` + (explanation ? ` – ${explanation}.` : '');
 }
 
 function signalName(meta: SignalMetadata) {
@@ -253,13 +241,13 @@ export function SignalPanel(props: {coil: number, active: boolean}) {
                     name={'Bus'}
                     value={bus[0]}
                     health={bus[1]}
-                    hint={`Bus: ${bus[0]}. ` + (BUS_EXPLANATIONS[busValue] ?? 'State of the UD3\'s bus.')}
+                    hint={`Bus: ${bus[0]} – ` + (BUS_EXPLANATIONS[busValue] ?? 'State of the UD3\'s bus') + '.'}
                 />}
                 {errors !== undefined && <SignalCard
                     name={'Feedback errors'}
                     value={String(errors)}
                     health={errors > 0 ? 'warn' : 'ok'}
-                    hint={EXPLANATIONS[ID_FEEDBACK_ERRORS]}
+                    hint={EXPLANATIONS[ID_FEEDBACK_ERRORS] + '.'}
                 />}
             </div>
             {fine.length > 0 && <div className={'tt-sig-chips'}>
@@ -293,7 +281,9 @@ export function SignalPanel(props: {coil: number, active: boolean}) {
                         unit={meta.unit === 'C' ? '°C' : meta.unit}
                         health={health}
                         bar={v !== undefined && max > min ? (v - min) / (max - min) : undefined}
-                        hint={(EXPLANATIONS[meta.id] ? EXPLANATIONS[meta.id] + ' ' : '') +
+                        hint={EXPLANATIONS[meta.id] ?
+                            `${EXPLANATIONS[meta.id]} ` +
+                                `(range ${formatNumber(min)} … ${formatNumber(max)} ${meta.unit})` :
                             `Range ${formatNumber(min)} … ${formatNumber(max)} ${meta.unit}`}
                     />;
                 })}

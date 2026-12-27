@@ -850,7 +850,7 @@ function CoilRouting(props: {model: ScreenModel, track: TrackInfo, what?: string
             const on = routedCoils.includes(coil);
             const status = model.status(coil).ready ? '' : ` (${model.status(coil).label})`;
             return <Hint key={coil.id} hint={(on ? `${props.what ?? 'Plays'} on ${coilName(coil)}; click to stop that.` :
-                `Not on ${coilName(coil)}. Click to ${props.what ? 'switch it on there' : 'play it there'}.`) + status}>
+                `Not on ${coilName(coil)}; click to ${props.what ? 'switch it on there' : 'play it there'}.`) + status}>
                 <button
                     type={'button'}
                     className={'tt-coil-chip tt-coil-toggle' + (on ? '' : ' tt-coil-toggle-off')}

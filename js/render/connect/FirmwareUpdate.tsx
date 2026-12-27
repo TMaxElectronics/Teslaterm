@@ -323,9 +323,8 @@ function RunningCoil(props: {coil: FirmwareCoilState, index: number, dischargedV
 // ---- Newest release from GitHub ----
 
 const BOARD_HELP: {[target in FirmwareTarget]: string} = {
-    QFN: 'QFN board: the processor is a small square chip without legs (its contacts are underneath), marked ' +
-        'CY8C5888LTI',
-    TQFP: 'TQFP board: the processor is a larger square chip with fine legs on all four sides, marked CY8C5868AXI',
+    QFN: 'QFN board: a small square processor without legs, marked CY8C5888LTI',
+    TQFP: 'TQFP board: a larger square processor with legs on all four sides, marked CY8C5868AXI',
 };
 
 interface ReleasePanelProps {

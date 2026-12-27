@@ -635,7 +635,7 @@ export function Inspector(props: InspectorProps) {
                 </select>
                 {block.modulation.type !== ModulationType.sine && <ValueField
                     label={block.modulation.type === ModulationType.step ? 'Jumps to' : 'Target'}
-                    help={'The block is done when the value reaches this. ' + info.help}
+                    help={'The block is done when the value reaches this.'}
                     value={block.targetFactor}
                     info={info}
                     slider={sliderForUnit(info)}

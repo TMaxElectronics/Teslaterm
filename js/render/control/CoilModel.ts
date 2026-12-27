@@ -192,7 +192,7 @@ export function getCoilStatus(
         case ConnectionStatus.BOOTLOADING:
             return make('Updating', 'Firmware update in progress', 'sync', 'var(--tt-sim)');
         case ConnectionStatus.IDLE:
-            return make('No link', 'Not connected. Open the coil tab to reconnect.', 'x', 'var(--tt-live)');
+            return make('No link', 'Not connected; open the coil tab to reconnect', 'x', 'var(--tt-live)');
     }
     const hot = isHot(coil);
     const armed = coil.ud.busActive;
@@ -201,9 +201,9 @@ export function getCoilStatus(
             'var(--tt-warn)');
     } else if (coil.ud.killBitSet) {
         // The UD3's status bit is set for any fault for now (firmware to-do: separate kill bit and fault bits)
-        return make(armed ? 'Armed · killed' : 'Killed', 'Kill bit set: the coil will not fire. ' +
-            (killReasons.length > 0 ? `Faults: ${killReasons.join(', ')}. ` : '') +
-            '"Reset kill" clears it; the Signals tab shows all fault bits.', 'x', 'var(--tt-live)');
+        return make(armed ? 'Armed · killed' : 'Killed', 'Kill bit set: the coil will not fire' +
+            (killReasons.length > 0 ? ` (faults: ${killReasons.join(', ')})` : '') + '; "Reset kill" clears it', 'x',
+            'var(--tt-live)');
     } else if (ui.keptOff) {
         return make('Kept off', 'Excluded from arming (Keep off is switched on)', 'lock', 'var(--tt-off)');
     } else if (armed && hot) {

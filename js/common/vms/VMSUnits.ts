@@ -42,20 +42,13 @@ export const MAX_ABSOLUTE_HZ = 20000;
 export const MAX_BURST_LENGTH = 2147;
 
 const TARGETS: {[value: number]: UnitInfo} = {
-    [KnownValue.onTime]: percent('Ontime', 'Pulse length of the note. 100 % = what the ontime slider gives. The UD3 ' +
-        'keeps the duty cycle the same at every pitch, so higher notes get shorter pulses, never longer than the ' +
-        'coil\'s max ontime.'),
-    [KnownValue.volume]: percent('Volume', 'Loudness: sets the current of each pulse, between the coil\'s min and max ' +
-        'current. 100 % = the note\'s full volume (range volume × MIDI volume × velocity × pan). 0 % stops the ' +
-        'pulses. Notes start at 0 %.'),
+    [KnownValue.onTime]: percent('Ontime', 'Pulse length of the note (100 % = what the ontime slider gives).'),
+    [KnownValue.volume]: percent('Volume', 'Loudness: the current of each pulse (100 % = the note\'s full volume).'),
     // UD3 firmware with vms_noise_depth sets the depth; older firmware: nearly on/off (C7 full from 1 %, A4 from 3 %,
     // A2 from 13 %), SessionVMS says so for such coils
-    [KnownValue.noise]: percent('Noise', 'Random jitter of the pulse timing: a rough, hissing sound. 100 % = the ' +
-        'pulses wander by up to a quarter of the note\'s period (17 ms at most), 50 % = half of that, 0 % = none. ' +
-        'Noise makes the pulses longer (up to 1.5×) and turns HyperVoice off. Older UD3 firmware: a few % already ' +
-        'give the full effect.'),
+    [KnownValue.noise]: percent('Noise', 'Random jitter of the pulse timing, for a rough, hissing sound.'),
     [KnownValue.HyperVoice_Volume]: percent('HyperVoice volume', 'Volume of the extra HyperVoice pulses, in % of ' +
-        'the note volume. Needs a HyperVoice count of 1 or more.'),
+        'the note volume.'),
     [KnownValue.frequency]: {
         decimals: 3,
         fromDisplay: (d) => d,
@@ -74,10 +67,8 @@ const TARGETS: {[value: number]: UnitInfo} = {
         unit: 'Hz',
     },
     [KnownValue.portamento]: {
-        ...percent('Portamento (glide)', 'Where the pitch is between the previous note and this one: 100 % = the ' +
-            'previous note\'s pitch, 0 % = this note\'s pitch. A block that falls from 100 % to 0 % glides into the ' +
-            'note (e.g. Linear with a period of 5 ms and the step "from Glide speed", which follows MIDI CC 5). ' +
-            'Only works in note ranges with "Glide" ticked. Without such a block the UD3 glides by itself.'),
+        ...percent('Portamento (glide)', 'Where the pitch is between the previous note (100 %) ' +
+            'and this one (0 %).'),
         // Glide steps can be small (CC 5 = 127 with a max glide time of 2000 ms: -0.25 % per 5 ms)
         decimals: 3,
     },

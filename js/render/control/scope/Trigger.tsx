@@ -129,13 +129,10 @@ export type RunState = 'run' | 'stop' | 'wait' | 'triggered';
 
 const RUN_TEXT: {[state in RunState]: string} = {run: 'RUN', stop: 'STOP', triggered: 'T’D', wait: 'WAIT'};
 const RUN_HINT: {[state in RunState]: string} = {
-    run: 'Running: the scope records and the picture rolls with the newest values. Click to stop: nothing more is ' +
-        'recorded, so you can look through what is there in peace.',
-    stop: 'Stopped: nothing is recorded, the memory stays exactly as it is. Scroll and zoom to look around. Click to ' +
-        'run again: recording goes on right after the old values (a dashed line marks where the scope was stopped; ' +
-        'what happened in between is not recorded).',
+    run: 'Running: the scope records; click to stop and look through what is there.',
+    stop: 'Stopped: nothing is recorded; click to record again.',
     triggered: 'Triggered: recording until the trigger point is in the middle of the screen, then the scope stops.',
-    wait: 'Waiting for the trigger: the scope stops when the channel crosses the level. Click to stop now.',
+    wait: 'Waiting for the trigger: the scope stops when the channel crosses the level.',
 };
 
 /** RUN / STOP status box; clicking it runs or stops the scope */
