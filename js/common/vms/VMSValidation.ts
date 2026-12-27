@@ -318,8 +318,6 @@ function checkStuckNotes(map: BlockMap, label: string, mapIndex: number): Issue[
     return issues;
 }
 
-// Firmware units of one pulse of the burst length (target values are ×1,000,000; the UD3 drops the decimals)
-const ONE_PULSE = 1e6;
 // A sustain Jump on the burst length that repeats faster than this hardly leaves a pause between the bursts
 const BURST_REPEAT_MIN_MS = 50;
 // A sustain block notices the key release only when it runs (VMS.c VMS_calculateValue): above this period that is
@@ -404,14 +402,14 @@ function checkBurst(map: BlockMap, label: string, mapIndex: number, roles: Map<B
             const low = value.rangeStart * factor;
             const high = (frequency ? value.rangeStart + (value.rangeEnd - value.rangeStart) / 2 : value.rangeEnd) *
                 factor;
-            if (Math.min(low, high) < ONE_PULSE) {
+            // The UD3 counts a length between 0 and 1 as 1 pulse: only 0 (or less) means continuous
+            if (Math.min(low, high) <= 0) {
                 issues.push({
                     ...where,
                     level: 'warning',
                     message: `Block #${block.uid} takes the burst length from ${sourceName(value.value)}, and at ` +
-                        `${low <= high ? ends[0] : ends[1]} that gives less than 1 pulse. The UD3 reads that as 0, ` +
-                        'which means no burst: the note plays continuously there. Let the range start at 1 pulse ' +
-                        'or more.',
+                        `${low <= high ? ends[0] : ends[1]} that gives 0 pulses, which means no burst: the note ` +
+                        'plays continuously there. Let the range start at 1 pulse or more.',
                 });
             }
         }

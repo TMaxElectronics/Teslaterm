@@ -31,6 +31,9 @@ const percent = (name: string, help: string): UnitInfo => ({
 // period >> 10), so a model value of 1 is about 360°
 const PHASE_SCALE = 1e6 / 977 / 1024 * 360;
 
+/** Longest burst the UD3 takes (2147 × 1,000,000 is the largest 32-bit value) */
+export const MAX_BURST_LENGTH = 2147;
+
 const TARGETS: {[value: number]: UnitInfo} = {
     [KnownValue.onTime]: percent('Ontime', 'Pulse length of the note. 100 % = what the ontime slider gives. The UD3 ' +
         'keeps the duty cycle the same at every pitch, so higher notes get shorter pulses, never longer than the ' +
@@ -80,17 +83,17 @@ const TARGETS: {[value: number]: UnitInfo} = {
     },
     [KnownValue.burstLength]: {
         decimals: 0,
-        // The UD3 drops the decimals (length / 1,000,000)
-        fromDisplay: (d) => Math.max(0, Math.round(d)),
+        // The UD3 drops the decimals (length / 1,000,000), but a length between 0 and 1 counts as 1; at most 2147
+        fromDisplay: (d) => Math.max(0, Math.min(MAX_BURST_LENGTH, Math.round(d))),
         help: 'Plays only this many pulses, then the note stays quiet (it is still held, its other blocks keep ' +
             'running). Setting it again starts a new burst, also in the middle of one: a Delay of 500 ms and a Jump ' +
-            'on the burst length in a loop give a burst every 500 ms (template "5 pulses every beat"). 0 = no ' +
-            'burst, the note plays continuously (as without this ' +
-            'block). Set it before the volume, like noise. For a single click use a note range with a fixed ' +
+            'on the burst length in a loop give a burst every 500 ms (template "5 pulses every beat"). 1 to 2147 ' +
+            'pulses; 0 = no burst, the note plays continuously (as without this block). Set it before the volume, ' +
+            'like noise. For a single click use a note range with a fixed ' +
             'frequency: the pulse length follows the pitch, so the click would be stronger on low notes. Needs a ' +
             'current UD3 firmware; older ones play the note continuously.',
         name: 'Burst length',
-        toDisplay: (m) => Math.floor(m + 1e-9),
+        toDisplay: (m) => m > 0 && m < 1 ? 1 : Math.min(MAX_BURST_LENGTH, Math.floor(m + 1e-9)),
         unit: 'pulses',
     },
     [KnownValue.HyperVoice_Phase]: {
