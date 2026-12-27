@@ -43,6 +43,9 @@ export interface StuckVoice {
     onTime?: number;
     // MIDI note of the voice
     note?: number;
+    // Burst length of the voice at the cut (1e6 = 1 pulse; 0 = continuous), if the engine reports it. Above 0 the note
+    // ends after its pulses: not stuck
+    burst?: number;
 }
 
 /**

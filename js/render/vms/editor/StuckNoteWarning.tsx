@@ -18,6 +18,8 @@ interface Shown {
  * more; the firmware's safety net cuts it (VMS_silenceVoice), older firmware leaves it sounding: a stuck note. In
  * addition to the program checks (VMSValidation), which can't see every case (e.g. a volume from a variable).
  *
+ * A note that ends with a finite burst is not stuck (it stops after its pulses).
+ *
  * Once per program until the presets are edited or the preview restarts (new engine). Needs an engine that reports
  * these voices (PreviewState.stuck); with older engines it never shows.
  */
@@ -37,8 +39,11 @@ export function StuckNoteWarning(props: {engine?: PreviewEngine, programs: Progr
             return;
         }
         const unsubscribe = props.engine.subscribe((state) => {
-            // Volume 0 or ontime 0: the note was silent anyway, nothing to warn about
-            const voice = state.stuck?.find((v) => v.volume > 0 && (v.onTime === undefined || v.onTime > 0));
+            // Volume 0 or ontime 0: the note was silent anyway, nothing to warn about. A finite burst (pending or
+            // played) ends the note by itself after its pulses (engines that report it; newer ones don't report such
+            // voices at all)
+            const voice = state.stuck?.find((v) => v.volume > 0 && (v.onTime === undefined || v.onTime > 0) &&
+                !(v.burst > 0));
             const {programIndex, programs} = current.current;
             if (!voice || warned.current.has(programIndex)) {
                 return;

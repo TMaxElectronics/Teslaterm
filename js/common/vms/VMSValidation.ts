@@ -105,8 +105,11 @@ export function rangeCollisions(program: Program): Array<[number, number]> {
  *   starts next blocks). A sine never reaches its target, so it runs until the key is released.
  * - Releasing the key ends every running (normal) block and starts its off block. A block without an off block sets
  *   the voice to 0 for a moment, but the release blocks of the other running blocks keep going.
- * - The note ends when the volume (or the ontime) is 0. If no block is left running while the volume is up, nothing
- *   ever changes it again: the note is stuck until its voice is reused.
+ * - The note ends when the volume (or the ontime) is 0, or with a finite burst (burst length above 0, also one that
+ *   can't reach 0 from a variable): the voice plays the rest of the pulses and stops (user 2026-12-27: a burst is a
+ *   valid end). A sustain block that keeps writing the burst length starts a new burst every period: no end. If no
+ *   block is left running while the note still sounds, nothing ever changes it again: the note is stuck until its
+ *   voice is reused.
  * Values are tracked as "zero / not zero" from the targets of the blocks that finished, which is enough for envelopes.
  */
 
@@ -116,6 +119,8 @@ interface SimState {
     running: string[];
     volumeZero: boolean;
     ontimeZero: boolean;
+    // The last burst length written is above 0 (VMSW_startNote clears it: continuous)
+    burstFinite: boolean;
     // The block that finished last (for the messages)
     last?: BlockId;
 }
@@ -127,12 +132,28 @@ function isZero(factor: ConstantOrValue) {
     return factor.type === 'constant' ? factor.value === 0 : factor.rangeStart <= 0;
 }
 
-function stateKey(state: SimState) {
-    return state.running.join(',') + (state.volumeZero ? 'V' : 'v') + (state.ontimeZero ? 'O' : 'o');
+/** A burst length that is above 0 for sure: a constant, or a variable whose range stays above 0 */
+function isFiniteBurst(factor: ConstantOrValue) {
+    return factor.type === 'constant' ? factor.value > 0 : factor.rangeStart > 0 && factor.rangeEnd > 0;
 }
 
-function silent(state: SimState) {
-    return state.volumeZero || state.ontimeZero;
+function stateKey(state: SimState) {
+    return state.running.join(',') + (state.volumeZero ? 'V' : 'v') + (state.ontimeZero ? 'O' : 'o') +
+        (state.burstFinite ? 'B' : 'b');
+}
+
+/**
+ * The note ends from here: silent, or a finite burst that no running block starts again (a sustain block on the burst
+ * length writes it every period, and every write starts a new burst)
+ */
+function silent(state: SimState, map?: BlockMap) {
+    if (state.volumeZero || state.ontimeZero) {
+        return true;
+    }
+    return state.burstFinite && !state.running.some((e) => {
+        const block = map && findIn(map, Number(e.replace('!', '')));
+        return block && changesValue(block) && block.target === KnownValue.burstLength;
+    });
 }
 
 interface Simulation {
@@ -168,6 +189,8 @@ function applyTarget(state: SimState, block: Block): SimState {
         result.volumeZero = isZero(block.targetFactor);
     } else if (block.target === KnownValue.onTime) {
         result.ontimeZero = isZero(block.targetFactor);
+    } else if (block.target === KnownValue.burstLength) {
+        result.burstFinite = isFiniteBurst(block.targetFactor);
     }
     return result;
 }
@@ -193,7 +216,7 @@ function simulate(map: BlockMap, start: SimState, budget: {left: number}): Simul
         const moving = [...new Set(state.running.filter((e) => !e.endsWith('!')))];
         if (moving.length === 0) {
             // Nothing changes any more. Without running blocks, the note ends only if it is silent already.
-            if (state.running.length === 0 && !silent(state)) {
+            if (state.running.length === 0 && !silent(state, map)) {
                 return {incomplete, states, stuck: state};
             }
             continue;
@@ -244,7 +267,7 @@ function checkStuckNotes(map: BlockMap, label: string, mapIndex: number): Issue[
     const budget = {left: MAX_STATES};
     // VMSW_startNote: volume starts at 0, ontime at 100 %
     const held = simulate(map, {
-        ontimeZero: false, running: addEntries(map, [], [map.startBlock]), volumeZero: true,
+        burstFinite: false, ontimeZero: false, running: addEntries(map, [], [map.startBlock]), volumeZero: true,
     }, budget);
     if (held.stuck) {
         const last = held.stuck.last;
@@ -254,7 +277,8 @@ function checkStuckNotes(map: BlockMap, label: string, mapIndex: number): Issue[
             mapIndex,
             message: `${label}: while the key is held, all blocks can finish${last !== undefined ? ` (the last one is ` +
                 `#${last})` : ''} with the volume still up. Nothing ends the note then: it gets stuck. Make the last ` +
-                'block a sustain block, or bring the volume to 0 at the end.',
+                'block a sustain block, bring the volume to 0 at the end, or end with a burst (burst length of 1 or ' +
+                'more: the note stops after its pulses).',
         });
     }
     const allStates = [...held.states];
@@ -280,7 +304,7 @@ function checkStuckNotes(map: BlockMap, label: string, mapIndex: number): Issue[
         allStates.push(...release.states);
         held.incomplete ||= release.incomplete;
         const settledLoud = release.states.find((s) =>
-            s.running.length > 0 && s.running.every((e) => e.endsWith('!')) && !silent(s));
+            s.running.length > 0 && s.running.every((e) => e.endsWith('!')) && !silent(s, map));
         const stuck = release.stuck || settledLoud;
         if (stuck) {
             issues.push({
@@ -290,7 +314,7 @@ function checkStuckNotes(map: BlockMap, label: string, mapIndex: number): Issue[
                 message: `${label}: if the key is released while ${list(ids)} ${ids.length > 1 ? 'run' : 'runs'}, ` +
                     `the release blocks (starting with ${list(offBlocks)}) ${stuck === settledLoud ?
                         'keep running' : 'end'} with the volume still up. The note gets stuck. Let the release end ` +
-                    'with the volume at 0.',
+                    'with the volume at 0 (or with a burst of 1 pulse or more).',
             });
             break;
         }
