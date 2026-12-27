@@ -14,8 +14,8 @@ import {ScopeSettings} from "./ScopeSettings";
 import {CursorOverlay, CursorState, MeasurementPanel, useMeasurementSettings} from "./Measurements";
 import {MemoryOverview} from "./MemoryOverview";
 import {
-    ChannelScale, DEFAULT_VIEW, isDefaultView, nextScaleStep, rescaleChannel, samplesPerPixel, ScopeView,
-    withClampedView, xToSample,
+    ChannelScale, DEFAULT_VIEW, isDefaultView, nextScaleStep, rescaleChannel, samplesPerPixel, ScopeView, ScreenBox,
+    withClampedView, xToSample, zoomChannelToBox, zoomTimeToBox,
 } from "./ScopeView";
 import {ScopeStore, ShownSources, useScopeStore, useStoredRef, useStoredState} from "./ScopeStore";
 import {OscilloscopeTrace} from "./Trace";
@@ -133,7 +133,7 @@ function MainOscilloscope(props: {
     const [cursors, setCursors] = useStoredState<CursorState>(store, 'cursors', {});
     const measureSettings = useMeasurementSettings();
     const [view, setRawView] = useStoredState<ScopeView>(store, 'view', DEFAULT_VIEW);
-    // STOP pressed: the picture is held (the memory keeps recording)
+    // STOP pressed: nothing is recorded, the memory stays as it is (the store drops the samples that come in)
     const [stopped, setStopped] = useStoredState(store, 'stopped', false);
     // Selected channel (click a trace, a zero tag or a measurement card): drawn on top, highlighted
     const [selected, setSelected] = useStoredState<string | undefined>(store, 'selected', undefined);
@@ -182,8 +182,9 @@ function MainOscilloscope(props: {
     const held = stopped || trigger.state.phase === 'triggered';
     const runState: RunState = held ? 'stop' : trigger.state.phase === 'armed' ? 'wait' :
         trigger.state.phase === 'capturing' ? 'triggered' : 'run';
-    // A held picture, or one scrolled back: the picture (and the cursors) stay on the samples they show instead of
-    // rolling
+    // Stopped (STOP, or a single shot that has triggered): the store records nothing until the scope runs again
+    useEffect(() => store.setCapturing(!held), [held, store]);
+    // A picture scrolled back: the picture (and the cursors) stay on the samples they show instead of rolling
     const lastTicks = useStoredRef(store, 'view-ticks', props.totalTicks);
     useEffect(() => {
         const added = props.totalTicks - lastTicks.current;
@@ -195,11 +196,14 @@ function MainOscilloscope(props: {
     }, [props.totalTicks]);
     const runOrStop = () => {
         if (runState === 'stop') {
-            // Run: back to the newest values
+            // Run: recording goes on after what is in the memory, back to the newest values
+            store.setCapturing(true);
             setStopped(false);
             trigger.off();
             setRawView((old) => ({...old, panSamples: 0}));
         } else {
+            // At once, not only after the next drawing: no sample more gets in
+            store.setCapturing(false);
             setStopped(true);
             if (trigger.state.phase !== 'off') {
                 trigger.off();
@@ -207,11 +211,27 @@ function MainOscilloscope(props: {
         }
     };
     const single = (settings: TriggerSettings) => {
+        store.setCapturing(true);
         setStopped(false);
         setRawView((old) => ({...old, panSamples: 0}));
         // The trigger point ends up in the middle of the screen
         trigger.arm(settings, size.width * samplesPerPixel(view, size.width) / 2);
     };
+    // Ctrl+drag in the picture: what was inside the box fills the picture, in time and for every shown channel
+    const zoomToBox = (box: ScreenBox, width: number, height: number) => {
+        setRawView((old) => zoomTimeToBox(old, box, width, history));
+        setScales((old) => {
+            const next = {...old};
+            for (const trace of realTraces.filter((t) => !hidden.has(t.config.name))) {
+                const scale = zoomChannelToBox(trace.config, box, height);
+                if (scale.perDiv > 0 && Number.isFinite(scale.perDiv) && Number.isFinite(scale.offset)) {
+                    next[scaleKey(trace.config)] = scale;
+                }
+            }
+            return next;
+        });
+    };
+    const gaps = store.gaps;
     // Oldest and newest sample on the screen, in samples from the newest sample
     const screen: [number, number] = [view.panSamples, Math.max(view.panSamples, xToSample(0, size.width, view))];
     const shown = realTraces.filter((t) => !hidden.has(t.config.name));
@@ -241,7 +261,9 @@ function MainOscilloscope(props: {
             <RunStopButton state={runState} onClick={runOrStop}/>
             <Hint hint={'Horizontal: time per division, from the telemetry rate of the UD3. A bigger window shows more ' +
                 'divisions at the same time per division. ' +
-                'Zoom with the mouse wheel in the picture, scroll by dragging it.'}>
+                'Zoom in time with the mouse wheel in the picture or over the memory strip below, or by dragging a ' +
+                'bracket in the strip; scroll by dragging the picture. Ctrl + drag in the picture draws a box to zoom ' +
+                'into.'}>
                 <span className={'tt-scope-box'}>
                     <span className={'tt-scope-box-tag'}>H</span>
                     <span className={'tt-scope-box-value'}>{formatTimebase(samplesPerDiv, tickRate)}</span>
@@ -250,8 +272,10 @@ function MainOscilloscope(props: {
             </Hint>
             <div className={'tt-scope-toolbar-meta'}/>
             <Hint hint={'Back to the default scale: the newest samples at the right edge, one sample per pixel, each ' +
-                'channel over its full range (or double-click the picture). Zoom in time with the mouse wheel in the ' +
-                'picture, each channel with the buttons in its box below (or Ctrl+wheel for the selected channel).'}>
+                'channel over its full range (or double-click the picture). This is also the way back after zooming ' +
+                'into a box. Zoom in time with the mouse wheel in the picture, each channel with the buttons in its ' +
+                'box below (or Ctrl + mouse wheel in the picture for the selected channel). Ctrl + drag in the picture ' +
+                'draws a box: the picture zooms in so the box fills it.'}>
                 <button
                     type={'button'}
                     className={'tt-scope-box tt-scope-box-btn-wide' + (isDefaultView(view) && realTraces.every((t) => t.config.isDefaultScale) ? '' : ' tt-scope-box-on')}
@@ -268,6 +292,7 @@ function MainOscilloscope(props: {
             history={history}
             setView={setView}
             markerFromRight={markerFromRight}
+            gaps={gaps}
         />
         <div className={'tt-scope-middle-row'}>
             <div className={'tt-scope-canvas-panel'}>
@@ -278,6 +303,7 @@ function MainOscilloscope(props: {
                     cursors={cursors}
                     view={view}
                     selected={selected}
+                    gaps={gaps}
                     onSize={(width, height) => {
                         if (width !== size.width || height !== size.height) {
                             setSize({height, width});
@@ -296,6 +322,8 @@ function MainOscilloscope(props: {
                     selected={selected}
                     onSelect={setSelected}
                     setScale={setScale}
+                    onBoxZoom={zoomToBox}
+                    gaps={gaps}
                 />
             </div>
             <MeasurementPanel

@@ -16,6 +16,10 @@ import {OscilloscopeTrace, TraceConfig} from "./Trace";
  * as many as wanted, each gets its own channel) and the old scope channels the UD3 configures itself. Every registered
  * value is recorded, shown or not: a value added after an event comes with its past.
  *
+ * While the scope is stopped (setCapturing(false): STOP, or a single shot that has triggered) nothing is recorded: the
+ * samples that come in are dropped and the memory stays exactly as it was. When it runs again the new samples follow
+ * the old ones directly; `gaps` remembers where, so the picture can show the break.
+ *
  * All of it is saved with the black box (snapshot); the black box viewer shows it in a store made from that snapshot
  * (fromSnapshot), which records nothing new.
  */
@@ -67,6 +71,10 @@ export class ScopeStore {
     private legacyConfigs: Array<ScopeTraceConfig | undefined> = new Array(NUM_TRACES).fill(undefined);
     private telemetryTicks = 0;
     private legacyTicks = 0;
+    // false: the scope is stopped, samples that come in are dropped
+    private recording = true;
+    // Where recording went on after a stop: the tick (counted like totalTicks) of the first sample after each stop
+    private resumedAt: number[] = [];
     // State of the scope screen (view, cursors, run/stop, trigger ...), kept here so it survives a remount too
     public readonly ui = new Map<string, any>();
     // Changes with every change, for useSyncExternalStore
@@ -101,6 +109,33 @@ export class ScopeStore {
     /** Samples received so far (for the timebase readout and the trigger) */
     public get totalTicks() {
         return this.usesTelemetry ? this.telemetryTicks : this.legacyTicks;
+    }
+
+    /** false while the scope is stopped: nothing is recorded, the memory stays as it is */
+    public get capturing() {
+        return this.recording;
+    }
+
+    /** Stops or continues recording. New samples follow the old ones directly; the break is remembered in `gaps`. */
+    public setCapturing(capturing: boolean) {
+        if (capturing === this.recording) {
+            return;
+        }
+        this.recording = capturing;
+        const tick = this.totalTicks;
+        if (capturing && tick > 0 && this.resumedAt[this.resumedAt.length - 1] !== tick) {
+            this.resumedAt = [...this.resumedAt, tick];
+        }
+        this.changed();
+    }
+
+    /**
+     * Breaks in the recording (the scope was stopped there), in samples from the newest sample: the sample at that
+     * position is the last one before the stop, the next newer one the first after it
+     */
+    public get gaps(): number[] {
+        const total = this.totalTicks;
+        return this.resumedAt.filter((tick) => tick < total).map((tick) => total - tick);
     }
 
     public get sources(): NumericTelemetryMetadata[] | undefined {
@@ -227,7 +262,7 @@ export class ScopeStore {
         if (metadataChanged) {
             this.configureTelemetryChannels();
         }
-        if (Object.keys(state.values).length > 0) {
+        if (this.recording && Object.keys(state.values).length > 0) {
             for (const meta of state.metadata) {
                 const memory = this.memoryOf(meta);
                 const value = state.values[meta.id];
@@ -253,6 +288,9 @@ export class ScopeStore {
     }
 
     private onValues(values: ScopeValues) {
+        if (!this.recording) {
+            return;
+        }
         for (const tickData of values.values) {
             for (let i = 0; i < NUM_TRACES; ++i) {
                 const trace = this.legacyTraces[i];

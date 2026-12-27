@@ -139,6 +139,53 @@ export function panBy(view: ScopeView, dx: number, width: number, history: numbe
     return clampView({...view, panSamples: view.panSamples + dx * samplesPerPixel(view, width)}, width, history);
 }
 
+/** A rectangle on the screen, in pixels from its top left corner */
+export interface ScreenBox {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+}
+
+// A zoom box smaller than this (either way) is a slip of the hand, not a choice: nothing is zoomed
+export const MIN_ZOOM_BOX_PX = 6;
+
+export function isZoomBoxBigEnough(box: ScreenBox) {
+    return box.right - box.left >= MIN_ZOOM_BOX_PX && box.bottom - box.top >= MIN_ZOOM_BOX_PX;
+}
+
+/**
+ * The view that shows the time from `oldest` to `newest` (samples from the newest sample) over the whole screen. Where
+ * that is zoomed in or out further than allowed, the nearest allowed timebase is used and `keep` says what stays where
+ * it was asked for: the newest edge, the oldest edge or the middle.
+ */
+export function viewOfSpan(
+    newest: number, oldest: number, width: number, history: number, keep: 'newest' | 'oldest' | 'centre' = 'centre',
+): ScopeView {
+    const w = Math.max(1, width);
+    const maxSpp = Math.max(1, history / w, samplesPerPixel(DEFAULT_VIEW, w));
+    const spp = Math.max(MIN_SAMPLES_PER_PIXEL, Math.min(maxSpp, (oldest - newest) / w));
+    const panSamples = keep === 'newest' ? newest : keep === 'oldest' ? oldest - w * spp :
+        (newest + oldest) / 2 - w * spp / 2;
+    return clampView({panSamples, samplesPerDiv: samplesPerDivFor(spp, w)}, width, history);
+}
+
+/**
+ * Time zoom to a box drawn on the screen: the time between its left and right edge fills the screen. Zoomed in as far
+ * as allowed at most; then the middle of the box is in the middle of the screen.
+ */
+export function zoomTimeToBox(view: ScopeView, box: ScreenBox, width: number, history: number): ScopeView {
+    return viewOfSpan(xToSample(box.right, width, view), xToSample(box.left, width, view), width, history);
+}
+
+/** Scale and offset of a channel so that what was between the box's top and bottom edge fills the screen's height */
+export function zoomChannelToBox(config: TraceConfig, box: ScreenBox, height: number): ChannelScale {
+    return {
+        offset: yToValue(config, box.bottom, height),
+        perDiv: config.perDiv * (box.bottom - box.top) / Math.max(1, height),
+    };
+}
+
 export function withClampedView(view: ScopeView, width: number, history: number) {
     return clampView(view, width, history);
 }

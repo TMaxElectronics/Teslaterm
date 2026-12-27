@@ -5,9 +5,10 @@ import {channelLabel, OscilloscopeTrace} from "./Trace";
 
 /*
  * Run / stop and the single-shot trigger, as on a bench scope. The scope shows the UD3's telemetry: one sample per
- * telemetry tick, rolling from right to left. STOP holds the picture (the memory keeps recording, so nothing is lost
- * while it is held). SINGLE waits until the chosen channel crosses the level, keeps running until the trigger point is
- * in the middle of the screen and then stops.
+ * telemetry tick, rolling from right to left. STOP stops recording: no sample gets into the memory until
+ * RUN, so what was recorded stays as it is and can be looked through (ScopeStore.setCapturing). SINGLE waits until the
+ * chosen channel crosses the level, keeps running until the trigger point is in the middle of the screen and then
+ * stops the same way.
  */
 
 export type TriggerEdge = 'rise' | 'fall';
@@ -32,6 +33,11 @@ export function useTickRate(totalTicks: number) {
     const now = Date.now();
     const list = history.current;
     if (list.length === 0 || list[list.length - 1][1] !== totalTicks) {
+        if (list.length > 0 && now - list[list.length - 1][0] > 1500) {
+            // No samples for a while (the scope was stopped, or the link was down): that time says nothing about the
+            // rate, start measuring again
+            list.length = 0;
+        }
         list.push([now, totalTicks]);
     }
     while (list.length > 2 && now - list[0][0] > 4000) {
@@ -123,12 +129,13 @@ export type RunState = 'run' | 'stop' | 'wait' | 'triggered';
 
 const RUN_TEXT: {[state in RunState]: string} = {run: 'RUN', stop: 'STOP', triggered: 'T’D', wait: 'WAIT'};
 const RUN_HINT: {[state in RunState]: string} = {
-    run: 'Running: the picture rolls with the newest values. Click to stop (hold) the picture; the memory keeps ' +
-        'recording.',
-    stop: 'Stopped: the picture is held while the memory keeps recording; scroll and zoom to look around. Click to run ' +
-        'again (back to the newest values).',
-    triggered: 'Triggered: recording until the trigger point is in the middle of the screen, then the picture stops.',
-    wait: 'Waiting for the trigger: the picture stops when the channel crosses the level. Click to stop.',
+    run: 'Running: the scope records and the picture rolls with the newest values. Click to stop: nothing more is ' +
+        'recorded, so you can look through what is there in peace.',
+    stop: 'Stopped: nothing is recorded, the memory stays exactly as it is. Scroll and zoom to look around. Click to ' +
+        'run again: recording goes on right after the old values (a dashed line marks where the scope was stopped; ' +
+        'what happened in between is not recorded).',
+    triggered: 'Triggered: recording until the trigger point is in the middle of the screen, then the scope stops.',
+    wait: 'Waiting for the trigger: the scope stops when the channel crosses the level. Click to stop now.',
 };
 
 /** RUN / STOP status box; clicking it runs or stops the scope */

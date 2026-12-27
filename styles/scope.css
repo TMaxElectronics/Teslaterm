@@ -354,6 +354,18 @@
 .tt-scope-stat-unit { margin-left: auto; color: var(--tt-scope-muted); font-family: var(--tt-font-mono); font-size: 11px; }
 
 /* Values of all channels at the mouse position (CursorOverlay) */
+/* Ctrl+drag in the picture: the box that will fill the picture */
+.tt-scope-zoom-box {
+    position: absolute;
+    box-sizing: border-box;
+    border: 1px dashed var(--tt-scope-text);
+    background: var(--tt-accent-soft);
+    pointer-events: none;
+}
+
+/* Too small to zoom to yet */
+.tt-scope-zoom-box-small { border-color: var(--tt-scope-muted); background: none; }
+
 .tt-scope-hover-line {
     position: absolute;
     top: 0;

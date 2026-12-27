@@ -3,7 +3,8 @@ import {Dropdown, Form} from "react-bootstrap";
 import {TTDropdown} from "../../TTDropdown";
 import {Hint, Icon} from "../../TTWidgets";
 import {
-    moveChannel, panBy, rescaleChannel, sampleToX, ScopeView, valueToY, xToSample, yToValue, zoomTime, ChannelScale,
+    isZoomBoxBigEnough, moveChannel, panBy, rescaleChannel, sampleToX, ScopeView, ScreenBox, valueToY, xToSample,
+    yToValue, zoomTime, ChannelScale,
 } from "./ScopeView";
 import {BLOCK} from "./ScopeMemory";
 import {Measured, measuredFrom, OscilloscopeTrace} from "./Trace";
@@ -145,6 +146,21 @@ export function useMeasurementSettings() {
 export type MeasurementSettings = ReturnType<typeof useMeasurementSettings>;
 
 type CursorHandle = 'x0' | 'x1' | 'y0' | 'y1';
+type DragMode = CursorHandle | 'pan' | 'zero' | 'box';
+
+/** The box between two corners, cut to the picture */
+function boxBetween(
+    corners: {x0: number, y0: number, x1: number, y1: number}, width: number, height: number,
+): ScreenBox {
+    const clampX = (x: number) => Math.max(0, Math.min(width, x));
+    const clampY = (y: number) => Math.max(0, Math.min(height, y));
+    return {
+        bottom: clampY(Math.max(corners.y0, corners.y1)),
+        left: clampX(Math.min(corners.x0, corners.x1)),
+        right: clampX(Math.max(corners.x0, corners.x1)),
+        top: clampY(Math.min(corners.y0, corners.y1)),
+    };
+}
 
 /**
  * Where the hover readout goes: next to the mouse, on the side of the window with more room. It is placed in the
@@ -164,6 +180,9 @@ export function hoverPopupStyle(clientX: number, clientY: number, view: Window):
  * Transparent layer over the scope canvas: drags the cursors, scrolls (drag) and zooms (wheel) the picture, and shows
  * the values of all channels at the mouse position. The cursor lines themselves are drawn on the canvas (Traces), so
  * they line up with the traces exactly.
+ *
+ * Ctrl+drag draws a box; on release the picture is zoomed so that the box fills it (onBoxZoom). The box needs Ctrl
+ * only when the drag starts. Escape (or losing the mouse) drops it, as does a box of only a few pixels.
  */
 export function CursorOverlay(props: {
     cursors: CursorState, setCursors: (c: CursorState) => void, traces: OscilloscopeTrace[],
@@ -174,15 +193,22 @@ export function CursorOverlay(props: {
     // dragging a zero tag and Ctrl+wheel change the scale and offset of a channel (setScale).
     selected?: string, onSelect: (name: string) => void,
     setScale: (name: string, scale: ChannelScale) => void,
+    // Ctrl+drag: zoom so that this box (in pixels of the picture, which is width x height) fills the picture
+    onBoxZoom: (box: ScreenBox, width: number, height: number) => void,
+    // Where the scope was stopped and started again (ScopeStore.gaps): times older than that are not exact
+    gaps?: number[],
 }) {
     const ref = useRef<HTMLDivElement>(null);
-    // 'pan': drag the picture (in time; up/down moves the selected channel); 'zero': drag a channel's zero tag
-    const [dragging, setDragging] = useState<CursorHandle | 'pan' | 'zero'>();
+    // 'pan': drag the picture (in time; up/down moves the selected channel); 'zero': drag a channel's zero tag;
+    // 'box': Ctrl+drag, the zoom box
+    const [dragging, setDragging] = useState<DragMode>();
     const lastPan = useRef<{x: number, y: number}>();
     // The press: where it started (without moving it is a click, which selects a channel), what it drags and, for a
     // zero tag, which channel. A ref, so the release sees it even right after the press.
-    const press = useRef<{x: number, y: number, mode: CursorHandle | 'pan' | 'zero', channel?: string}>();
-    const [hover, setHover] = useState<'ew-resize' | 'ns-resize' | 'pointer'>();
+    const press = useRef<{x: number, y: number, mode: DragMode, channel?: string, pointerId: number}>();
+    // The zoom box being drawn, in pixels of the picture: where the drag started and where the mouse is
+    const [box, setBox] = useState<{x0: number, y0: number, x1: number, y1: number}>();
+    const [hover, setHover] = useState<'ew-resize' | 'ns-resize' | 'pointer' | 'zoom-in'>();
     const [mouse, setMouse] = useState<{
         x: number, y: number, width: number, height: number, clientX: number, clientY: number,
     }>();
@@ -219,6 +245,29 @@ export function CursorOverlay(props: {
         element.addEventListener('wheel', onWheel, {passive: false});
         return () => element.removeEventListener('wheel', onWheel);
     }, []);
+    // Escape while drawing the zoom box: drop it. On the picture's own window (the scope may be popped out).
+    useEffect(() => {
+        if (dragging !== 'box') {
+            return undefined;
+        }
+        const element = ref.current;
+        const target = element.ownerDocument;
+        const onKey = (ev: KeyboardEvent) => {
+            if (ev.key !== 'Escape') {
+                return;
+            }
+            const pointerId = press.current?.pointerId;
+            press.current = undefined;
+            setBox(undefined);
+            setDragging(undefined);
+            if (pointerId !== undefined && element.hasPointerCapture(pointerId)) {
+                element.releasePointerCapture(pointerId);
+            }
+            ev.preventDefault();
+        };
+        target.addEventListener('keydown', onKey);
+        return () => target.removeEventListener('keydown', onKey);
+    }, [dragging]);
     const grab = (x: number, y: number, width: number, height: number) => {
         let best: {which: CursorHandle, distance: number} | undefined;
         const consider = (which: CursorHandle, distance: number) => {
@@ -290,7 +339,7 @@ export function CursorOverlay(props: {
     };
     // Values of all channels at the mouse position
     let readout: React.ReactNode;
-    if (mouse && dragging !== 'pan' && props.traces.length > 0) {
+    if (mouse && dragging !== 'pan' && dragging !== 'box' && props.traces.length > 0) {
         const fromRight = Math.max(0, Math.round(xToSample(mouse.x, mouse.width, view)));
         const x = sampleToX(fromRight, mouse.width, view);
         const seconds = props.ticksPerSecond ? -fromRight / props.ticksPerSecond : undefined;
@@ -309,6 +358,9 @@ export function CursorOverlay(props: {
                     <div className={'tt-scope-hover-time'}>
                         {seconds === undefined ? `${fromRight} samples ago` : `t = ${formatSeconds(seconds)}`}
                     </div>
+                    {props.gaps?.some((gap) => gap <= fromRight) && <div className={'tt-scope-hover-time'}>
+                        from before the scope was stopped: longer ago than this (the time it was stopped is not counted)
+                    </div>}
                     {rows.map(({trace, value, exact}) => <div className={'tt-scope-hover-row'} key={trace.config.name}>
                         <span className={'tt-scope-stat-swatch'} style={{background: trace.config.wavecolor}}/>
                         <span className={'tt-scope-hover-name'}>{trace.config.name}</span>
@@ -326,26 +378,32 @@ export function CursorOverlay(props: {
     return <div
         ref={ref}
         className={'tt-scope-cursor-layer'}
-        style={{cursor: dragging === 'pan' ? 'grabbing' : dragging === 'zero' ? 'ns-resize' :
+        style={{cursor: dragging === 'box' ? 'zoom-in' : dragging === 'pan' ? 'grabbing' :
+            dragging === 'zero' ? 'ns-resize' :
             dragging ? (dragging.startsWith('x') ? 'ew-resize' : 'ns-resize') : hover || 'crosshair'}}
-        title={'Click a trace or a zero tag (left edge; an arrow at the top or bottom when that channel\'s zero is ' +
-            'off the screen): select that channel · Drag a zero tag: move that channel · ' +
-            'Wheel: zoom in time · Ctrl+wheel: zoom the selected channel · Drag: scroll in time (up/down: move the ' +
-            'selected channel) · Shift+wheel: scroll · Double-click: back to the default scale'}
+        title={'Mouse wheel: zoom in time (stretch or squeeze the picture sideways) · ' +
+            'Ctrl + mouse wheel: zoom the selected channel up and down · ' +
+            'Ctrl + drag: draw a box, the picture zooms in so the box fills it (Esc cancels) · ' +
+            'Drag: scroll in time (up/down: move the selected channel) · Shift + mouse wheel: scroll in time · ' +
+            'Double-click: back to the default scale · ' +
+            'Click a trace or a zero tag (left edge; an arrow at the top or bottom when that channel\'s zero is ' +
+            'off the screen): select that channel · Drag a zero tag: move that channel'}
         onPointerDown={(ev) => {
             if (ev.button !== 0) {
                 return;
             }
             const p = position(ev);
-            const which = grab(p.x, p.y, p.width, p.height);
+            // With Ctrl: always the zoom box, also on a cursor or a zero tag
+            const which = ev.ctrlKey ? undefined : grab(p.x, p.y, p.width, p.height);
             // On a zero tag: drag the one on top (the selected channel when it is there)
-            const tags = which || p.x > ZERO_TAG_WIDTH ? [] : props.traces.filter((t) =>
+            const tags = ev.ctrlKey || which || p.x > ZERO_TAG_WIDTH ? [] : props.traces.filter((t) =>
                 Math.abs(zeroTagY(t.config, p.height) - p.y) <= 7).map((t) => t.config.name);
             const tag = tags.includes(props.selected) ? props.selected : tags[tags.length - 1];
-            const mode = which || (tag ? 'zero' : 'pan');
+            const mode: DragMode = ev.ctrlKey ? 'box' : which || (tag ? 'zero' : 'pan');
             setDragging(mode);
+            setBox(mode === 'box' ? {x0: p.x, x1: p.x, y0: p.y, y1: p.y} : undefined);
             lastPan.current = {x: ev.clientX, y: ev.clientY};
-            press.current = {channel: tag, mode, x: ev.clientX, y: ev.clientY};
+            press.current = {channel: tag, mode, pointerId: ev.pointerId, x: ev.clientX, y: ev.clientY};
             try {
                 ref.current.setPointerCapture(ev.pointerId);
             } catch (_) {
@@ -357,7 +415,9 @@ export function CursorOverlay(props: {
             const p = position(ev);
             setMouse(p);
             const mode = press.current?.mode;
-            if (mode === 'pan' || mode === 'zero') {
+            if (mode === 'box') {
+                setBox((old) => old && {...old, x1: p.x, y1: p.y});
+            } else if (mode === 'pan' || mode === 'zero') {
                 const dx = ev.clientX - lastPan.current.x;
                 const dy = ev.clientY - lastPan.current.y;
                 lastPan.current = {x: ev.clientX, y: ev.clientY};
@@ -374,7 +434,7 @@ export function CursorOverlay(props: {
                 move(mode, p.x, p.y, p.width, p.height);
             } else {
                 const which = grab(p.x, p.y, p.width, p.height);
-                setHover(which ? (which.startsWith('x') ? 'ew-resize' : 'ns-resize') :
+                setHover(ev.ctrlKey ? 'zoom-in' : which ? (which.startsWith('x') ? 'ew-resize' : 'ns-resize') :
                     p.x <= ZERO_TAG_WIDTH && pick(p.x, p.y, p.width, p.height) ? 'ns-resize' :
                     pick(p.x, p.y, p.width, p.height) ? 'pointer' : undefined);
             }
@@ -382,6 +442,15 @@ export function CursorOverlay(props: {
         onPointerUp={(ev) => {
             const down = press.current;
             press.current = undefined;
+            if (down?.mode === 'box' && box) {
+                const p = position(ev);
+                const drawn = boxBetween({...box, x1: p.x, y1: p.y}, p.width, p.height);
+                // A few pixels only: a slip of the hand, nothing is zoomed
+                if (isZoomBoxBigEnough(drawn)) {
+                    props.onBoxZoom(drawn, p.width, p.height);
+                }
+            }
+            setBox(undefined);
             if (down && (down.mode === 'pan' || down.mode === 'zero') &&
                 Math.hypot(ev.clientX - down.x, ev.clientY - down.y) < 4) {
                 const p = position(ev);
@@ -397,6 +466,7 @@ export function CursorOverlay(props: {
         }}
         onLostPointerCapture={() => {
             press.current = undefined;
+            setBox(undefined);
             setDragging(undefined);
         }}
         onPointerLeave={() => {
@@ -405,7 +475,19 @@ export function CursorOverlay(props: {
             }
         }}
         onDoubleClick={props.resetView}
-    >{readout}</div>;
+    >
+        {readout}
+        {box && mouse && <ZoomBox box={boxBetween(box, mouse.width, mouse.height)}/>}
+    </div>;
+}
+
+/** The zoom box while it is drawn; dimmed while it is too small to zoom to */
+function ZoomBox(props: {box: ScreenBox}) {
+    const {box} = props;
+    return <div
+        className={'tt-scope-zoom-box' + (isZoomBoxBigEnough(box) ? '' : ' tt-scope-zoom-box-small')}
+        style={{height: box.bottom - box.top, left: box.left, top: box.top, width: box.right - box.left}}
+    />;
 }
 
 function RangeButton(props: {value: MeasureRange, settings: MeasurementSettings, label: string, hint: string,

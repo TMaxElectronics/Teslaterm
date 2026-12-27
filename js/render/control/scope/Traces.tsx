@@ -24,6 +24,9 @@ export interface TraceProps {
     onSize?: (width: number, height: number) => void;
     // Name of the selected channel: drawn on top, its zero tag outlined
     selected?: string;
+    // Where the scope was stopped and started again (ScopeStore.gaps), in samples from the newest sample: the sample
+    // there is the last one before the stop. The traces are not joined across it.
+    gaps?: number[];
 }
 
 /** The scope's font for numbers and tags on its canvases (also used by the Tune view) */
@@ -297,6 +300,52 @@ function drawChannelTags(ctx: CanvasRenderingContext2D, height: number, props: T
     }
 }
 
+// Points of a trace that are stroked as one path
+const LINE_CHUNK = 64;
+
+/**
+ * A trace's line, stroked in pieces of LINE_CHUNK points. One path for the whole trace is very slow to draw when the
+ * trace is a dense zigzag (a noisy value zoomed out: the lowest and highest value of every pixel column), and gets
+ * slower much faster than the number of points grows: four such traces across a 1000 pixel wide picture, drawn ten
+ * times a second, kept one processor core busy in Chromium's graphics process. In pieces the same line takes a small
+ * fraction of that. Each piece starts on the last point of the one before, and the line's caps and joins are round,
+ * so with an opaque colour the picture is the same as the single path's.
+ */
+export class ChunkedLine {
+    private points = 0;
+    private lastX = 0;
+    private lastY = 0;
+
+    constructor(private readonly ctx: CanvasRenderingContext2D) {
+        ctx.beginPath();
+    }
+
+    public point(x: number, y: number) {
+        if (this.points === 0) {
+            this.ctx.moveTo(x, y);
+        } else {
+            this.ctx.lineTo(x, y);
+        }
+        this.lastX = x;
+        this.lastY = y;
+        if (++this.points >= LINE_CHUNK) {
+            this.ctx.stroke();
+            this.ctx.beginPath();
+            this.ctx.moveTo(x, y);
+            this.points = 1;
+        }
+    }
+
+    /** The next point is not joined to the one before */
+    public breakLine() {
+        this.points = 0;
+    }
+
+    public finish() {
+        this.ctx.stroke();
+    }
+}
+
 export type Interval = [number, number];
 
 export function interpolate(position: number, interval: Interval) {
@@ -390,7 +439,7 @@ export function drawGrid(
 }
 
 function drawTrace(trace: OscilloscopeTrace, ctx: CanvasRenderingContext2D, width: number, height: number,
-    view: ScopeView) {
+    view: ScopeView, gaps: number[] = []) {
     const history = trace.history;
     if (history === 0) {
         return;
@@ -410,19 +459,12 @@ function drawTrace(trace: OscilloscopeTrace, ctx: CanvasRenderingContext2D, widt
     const spp = samplesPerPixel(view, width);
     ctx.lineWidth = spp > 1 ? 1.25 : 1.75;
 
-    ctx.beginPath();
-    let started = false;
-    const point = (x: number, value: number) => {
-        if (started) {
-            ctx.lineTo(x, y(value));
-        } else {
-            ctx.moveTo(x, y(value));
-            started = true;
-        }
-    };
+    const line = new ChunkedLine(ctx);
+    const point = (x: number, value: number) => line.point(x, y(value));
     // Columns: the lowest and highest sample of each pixel column, so short peaks still show (zoomed out, or where
     // only blocks are kept)
     const columns = (xFrom: number, xTo: number) => {
+        let lastNewer: number | undefined;
         for (let x = Math.ceil(xFrom); x >= Math.floor(xTo); --x) {
             const newer = Math.max(0, Math.round(xToSample(x, width, view)));
             const older = Math.max(newer, Math.round(xToSample(x - 1, width, view)) - 1);
@@ -433,6 +475,11 @@ function drawTrace(trace: OscilloscopeTrace, ctx: CanvasRenderingContext2D, widt
             if (!span) {
                 continue;
             }
+            // The scope was stopped between this column and the one before: no line across
+            if (lastNewer !== undefined && gaps.some((gap) => gap > lastNewer && gap <= newer)) {
+                line.breakLine();
+            }
+            lastNewer = newer;
             point(x, span.max);
             if (span.min !== span.max) {
                 point(x, span.min);
@@ -444,6 +491,10 @@ function drawTrace(trace: OscilloscopeTrace, ctx: CanvasRenderingContext2D, widt
         const first = Math.max(0, Math.floor(view.panSamples) - 1);
         const last = Math.min(oldestFromRight, exactFromRight, Math.ceil(xToSample(0, width, view)) + 1);
         for (let fromRight = first; fromRight <= last; ++fromRight) {
+            if (gaps.includes(fromRight)) {
+                // The last sample before a stop: no line to the first one after it
+                line.breakLine();
+            }
             point(sampleToX(fromRight, width, view), trace.valueFromRight(fromRight));
         }
         if (exactFromRight < oldestFromRight) {
@@ -452,7 +503,7 @@ function drawTrace(trace: OscilloscopeTrace, ctx: CanvasRenderingContext2D, widt
     } else {
         columns(width, 0);
     }
-    ctx.stroke();
+    line.finish();
 
     if (spp < 1 / 4) {
         // Far zoomed in: dots on the samples themselves
@@ -501,14 +552,42 @@ function drawResolutionEdge(ctx: CanvasRenderingContext2D, width: number, height
     ctx.restore();
 }
 
+/** Where the scope was stopped and started again: a faint dashed line between the samples before and after */
+function drawGaps(ctx: CanvasRenderingContext2D, width: number, height: number, props: TraceProps) {
+    const view = props.view || DEFAULT_VIEW;
+    ctx.save();
+    ctx.strokeStyle = cssColor('--tt-scope-stop', '#ff4d4d');
+    ctx.fillStyle = cssColor('--tt-scope-muted', '#a3a3a3');
+    ctx.font = monoFont(10);
+    ctx.textAlign = 'right';
+    ctx.setLineDash([3, 5]);
+    for (const gap of props.gaps ?? []) {
+        const x = sampleToX(gap - 0.5, width, view);
+        if (x <= 0 || x >= width) {
+            continue;
+        }
+        ctx.globalAlpha = 0.7;
+        ctx.beginPath();
+        ctx.moveTo(Math.round(x) + 0.5, 0);
+        ctx.lineTo(Math.round(x) + 0.5, height);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        if (x > 60) {
+            ctx.fillText('stopped', x - 4, height - 18);
+        }
+    }
+    ctx.restore();
+}
+
 export function Traces(props: TraceProps) {
     return <CanvasComponent
         render={(ctx, width, height) => {
             const view = props.view || DEFAULT_VIEW;
             drawGraticule(ctx, width, height);
             drawResolutionEdge(ctx, width, height, props);
+            drawGaps(ctx, width, height, props);
             for (const trace of inDrawingOrder(props.traces, props.selected)) {
-                drawTrace(trace, ctx, width, height, view);
+                drawTrace(trace, ctx, width, height, view, props.gaps);
             }
             drawChannelTags(ctx, height, props);
             drawTriggerMarks(ctx, width, height, props);
