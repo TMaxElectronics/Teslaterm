@@ -9,7 +9,7 @@ import {
     forEachCoilAsync,
     getCoilCommands, getMixer,
     getUD3Connection,
-    hasUD3Connection, isMulticoil,
+    hasUD3Connection, isMulticoil, noCoilToPlayOn, reportNoCoil,
 } from "../connection/connection";
 import {getUD3State} from "../connection/telemetry/UD3State";
 import {sleep} from "../../common/helper";
@@ -382,6 +382,15 @@ export class PlayerState {
             ipcs.misc.openGenericToast(
                 "Media", "Please select a media file using drag&drop", ToastSeverity.info, "media",
             );
+            return;
+        }
+        if (this.state !== PlayerActivity.playing && noCoilToPlayOn()) {
+            // Before anything starts: a paused song keeps its position
+            reportNoCoil(false);
+            if (this.state === PlayerActivity.idle) {
+                // A script waiting for the end of the song goes on
+                scripting.onMediaStopped();
+            }
             return;
         }
         if (this.state === PlayerActivity.paused && this.controls) {

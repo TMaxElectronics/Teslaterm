@@ -6,13 +6,13 @@ import {resumeTelemetryStream, startTelemetryStream, stopTelemetryStream} from "
 import {getOfflineSimulatedCoils} from "../preview/PreviewState";
 import {CoilID} from "../../common/constants";
 import {FlightEventType} from "../../common/FlightRecorderTypes";
-import {ConnectionStatus, ToastSeverity} from "../../common/IPCConstantsToRenderer";
+import {ConnectionStatus, IPC_CONSTANTS_TO_RENDERER, ToastSeverity} from "../../common/IPCConstantsToRenderer";
 import {PlayerActivity} from "../../common/MediaTypes";
 import {ConnectRequest, toUD3Options} from "../../common/ConnectionConfig";
 import {AdvancedOptions} from "../../common/Options";
 import {MultiConnectionOptions, SingleConnectionOptions} from "../../common/SingleConnectionOptions";
 import {sleep} from "../../common/helper";
-import {ipcs} from "../ipc/IPCProvider";
+import {ipcs, processIPC} from "../ipc/IPCProvider";
 import * as media from "../media/media_player";
 import {media_state, resetMediaPlayer} from "../media/media_player";
 import {MixerState} from "../media/mixer/MixerState";
@@ -86,6 +86,7 @@ export function clearCoils() {
     }
     nextCoilID = 0;
     connectLocked = false;
+    noCoilReported = false;
     resetAllAlarms();
     clearMidiFile();
     clearSidFile();
@@ -205,25 +206,47 @@ export function getConnectedCoils(): CoilID[] {
         .map(([id]) => id);
 }
 
-function allCoilsPermanentlyDisconnected() {
+/**
+ * No coil is connected, being connected or reconnected to (a coil that was lost is reconnected to until it is back or
+ * the user disconnects it), and none is simulated on the PC while offline: a song would play for nobody
+ */
+export function noCoilToPlayOn(): boolean {
     for (const connection of connectionState.values()) {
         if (connection.getConnectionStatus() !== ConnectionStatus.IDLE) {
             return false;
         }
     }
-    return true;
+    return getOfflineSimulatedCoils().length === 0;
+}
+
+// The alarm list says once that no coil is connected, until that changes
+let noCoilReported = false;
+const NO_COIL_NOTE_MS = 2500;
+
+/** Says why a song stopped or doesn't start: an alarm the first time, then only a short note at the bottom */
+export function reportNoCoil(wasPlaying: boolean) {
+    if (noCoilReported) {
+        processIPC.send(IPC_CONSTANTS_TO_RENDERER.noteFlash, {
+            ms: NO_COIL_NOTE_MS, text: 'Can\'t play: no coil is connected',
+        });
+        return;
+    }
+    noCoilReported = true;
+    ipcs.misc.openGenericToast(
+        'No coil is connected',
+        wasPlaying ? 'Playback stopped, connect a coil to play again.' : 'Connect a coil to play songs.',
+        ToastSeverity.warning,
+    );
 }
 
 export function updateFast() {
     for (const [coil, coilState] of connectionState.entries()) {
         setConnectionState(coil, coilState.tickFast());
     }
-    // Simulated coils play on the PC while offline: playback goes on for them
-    if (allCoilsPermanentlyDisconnected() && media.media_state.state === PlayerActivity.playing &&
-        getOfflineSimulatedCoils().length === 0) {
-        ipcs.misc.openGenericToast(
-            'Stopping playback', 'All coil connected permanently lost, stopping playback', ToastSeverity.error,
-        );
+    if (!noCoilToPlayOn()) {
+        noCoilReported = false;
+    } else if (media.media_state.state === PlayerActivity.playing) {
+        reportNoCoil(true);
         media.media_state.stopPlaying();
     }
 }
