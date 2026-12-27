@@ -15,6 +15,8 @@
  *   delayed acknowledgement of the PC, FTP.c/FreeRTOSIPConfig.h there). Newer firmware is much faster, which shows
  *   after the first few percent: the bar takes a step forward then, once per Teslaterm run (the speeds a Fibernet
  *   managed are remembered until Teslaterm is closed).
+ * - Checksum by Fibernet (XCRC, newer firmware, replaces reading back): Fibernet reads the file from its SD card and
+ *   answers once. Not measured on hardware; 150 KB/s is an assumption, replaced by what the Fibernet managed.
  * - Fibernet writing the UD3: 3.5 s to get into the UD3's bootloader, then about 42 ms per flash row. From three
  *   updates in the user's black box recordings (2026-12-26/27): 22 to 29 s from closing the UD3's connection to the
  *   end of the flash, for an image of about 520 rows.
@@ -24,6 +26,7 @@
 
 export const UPLOAD_BYTES_PER_S = 60_000;
 export const READ_BACK_BYTES_PER_S = 10_000;
+export const CRC_BYTES_PER_S = 150_000;
 export const FLASH_ENTER_MS = 3_500;
 export const FLASH_ROW_MS = 42;
 export const FIBERNET_INSTALL_MS = 30_000;
@@ -46,7 +49,7 @@ export interface ProgressStep {
 // then Fibernet) and every later one start with the real speeds instead of the assumptions
 const measuredSpeeds = new Map<string, number>();
 
-export function rememberSpeed(host: string, what: 'upload' | 'check', bytes: number, ms: number) {
+export function rememberSpeed(host: string, what: 'upload' | 'crc' | 'check', bytes: number, ms: number) {
     if (bytes > 20_000 && ms > 200) {
         measuredSpeeds.set(`${what} ${host}`, bytes / ms * 1000);
     }
@@ -58,6 +61,12 @@ export function uploadMs(bytes: number, host?: string) {
 
 export function readBackMs(bytes: number, host?: string) {
     return 500 + bytes / (measuredSpeeds.get(`check ${host}`) ?? READ_BACK_BYTES_PER_S) * 1000;
+}
+
+/** The check of a stored file: Fibernet's own checksum (byChecksum), or reading the file back */
+export function checkMs(bytes: number, host: string | undefined, byChecksum: boolean) {
+    return byChecksum ? 500 + bytes / (measuredSpeeds.get(`crc ${host}`) ?? CRC_BYTES_PER_S) * 1000 :
+        readBackMs(bytes, host);
 }
 
 export function flashMs(rows: number) {

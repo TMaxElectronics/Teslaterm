@@ -43,7 +43,7 @@ import {
     UD3_IMAGE_NAME,
 } from "../bootloader/FibernetFTP";
 import {
-    FIBERNET_INSTALL_MS, FLASH_ROW_MS, flashMs, readBackMs, rememberSpeed, UD3_RESTART_MS, UpdateProgress, uploadMs,
+    checkMs, FIBERNET_INSTALL_MS, FLASH_ROW_MS, flashMs, rememberSpeed, UD3_RESTART_MS, UpdateProgress, uploadMs,
 } from "./UpdateProgress";
 import {
     beginUtilitySession,
@@ -865,7 +865,7 @@ class FirmwareUpdater {
         this.showBar(job);
     }
 
-    /** Upload and read-back of a file: both move the bar, and the read-back says how far it is */
+    /** Upload and check of a file: both move the bar, and a read-back (older Fibernet firmware) says how far it is */
     private async storeWithBar(job: CoilJob, ftp: FibernetFTP, name: string, data: Uint8Array, uploadText: string) {
         let stage: StoreProgress['stage'] | undefined;
         let stageStart = Date.now();
@@ -878,6 +878,8 @@ class FirmwareUpdater {
                 stageStart = Date.now();
                 if (stage === 'upload') {
                     this.barStep(job, 'upload', uploadText);
+                } else if (stage === 'crc') {
+                    this.barStep(job, 'check', 'Fibernet is checking the stored file…');
                 } else {
                     this.barStep(job, 'check', () => {
                         const fraction = job.bar?.stepFraction();
@@ -909,7 +911,7 @@ class FirmwareUpdater {
         const ftp = await this.openFTP(job);
         this.startBar(job, new UpdateProgress([
             {expectedMs: uploadMs(image.length, host), id: 'upload'},
-            {expectedMs: readBackMs(image.length, host), id: 'check'},
+            {expectedMs: checkMs(image.length, host, await ftp.hasChecksum()), id: 'check'},
             {expectedMs: flashMs(rows), id: 'flash'},
             {expectedMs: UD3_RESTART_MS, id: 'restart'},
         ]));
@@ -1034,7 +1036,7 @@ class FirmwareUpdater {
             }
             this.startBar(job, new UpdateProgress([
                 {expectedMs: uploadMs(image.length, ftp.host), id: 'upload'},
-                {expectedMs: readBackMs(image.length, ftp.host), id: 'check'},
+                {expectedMs: checkMs(image.length, ftp.host, await ftp.hasChecksum()), id: 'check'},
                 {expectedMs: FIBERNET_INSTALL_MS, id: 'install'},
             ]));
             await this.storeWithBar(job, ftp, FIBERNET_IMAGE_NAME, image, 'Uploading the Fibernet firmware…');

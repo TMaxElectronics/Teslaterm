@@ -1,4 +1,5 @@
 import net from "net";
+import zlib from "zlib";
 import {sleep} from "../../../common/helper";
 import {interfaceForAddress} from "../udp_helper";
 import {parseCyacd} from "./bootloader";
@@ -17,6 +18,9 @@ import {parseCyacd} from "./bootloader";
  * - Downloads from older firmware run at about 10 KB/s (it sends one TCP segment per acknowledgement, which the PC
  *   delays); newer firmware is much faster.
  * - QUIT is unknown (504): just close.
+ * - XCRC <file> (newer firmware) answers "250 <CRC-32, 8 hex digits> <size>" without a data connection: the stored
+ *   file is checked with it instead of reading it back. Older firmware doesn't know the command ("502 Command not
+ *   implemented", before that "504 dude get on my level ..."): the file is read back then, as before.
  * - The data socket of the last transfer has to be closed by us before Fibernet answers the next command.
  */
 
@@ -38,6 +42,20 @@ const DOWNLOAD_EXTRA_MS = 45_000;
 const CYACD_MAX_LINE = 597;
 // The Fibernet SD bootloader reads hex lines into a 64 byte buffer (PIC32_SD_BL.X, f_gets without a real limit)
 const HEX_MAX_LINE = 61;
+// XCRC: Fibernet reads the whole file from its SD card before it answers. Not measured on a board yet.
+const CRC_TIMEOUT_BASE_MS = 20_000;
+const CRC_TIMEOUT_MS_PER_KB = 50;
+
+/** CRC-32 as zlib and Fibernet's XCRC calculate it ("123456789" gives 0xCBF43926) */
+export function fileCrc32(data: Uint8Array): number {
+    return zlib.crc32(data) >>> 0;
+}
+
+/** What Fibernet says about a stored file (XCRC) */
+export interface StoredChecksum {
+    crc: number;
+    size: number;
+}
 
 export type FTPLog = (level: 'info' | 'ok' | 'warn', text: string) => void;
 
@@ -65,9 +83,13 @@ export interface FlashProgress {
     total: number;
 }
 
-/** Where storing a file on the SD card is: the upload, then reading it back to compare. fraction undefined: unknown */
+/**
+ * Where storing a file on the SD card is: the upload, then the check. "crc": Fibernet calculates a checksum of the
+ * stored file (short, no progress); "check": older firmware, the file is read back to compare. fraction undefined:
+ * unknown
+ */
 export interface StoreProgress {
-    stage: 'upload' | 'check';
+    stage: 'upload' | 'crc' | 'check';
     fraction: number | undefined;
 }
 
@@ -82,6 +104,8 @@ export class FibernetFTP {
     private replies: FTPReply[] = [];
     private waiter: (() => void) | undefined;
     private closedError: Error | undefined;
+    // Whether this Fibernet's firmware knows XCRC: asked once per connection
+    private crcKnown: boolean | undefined;
 
     private constructor(private readonly socket: net.Socket, public readonly host: string) {
         socket.setEncoding('latin1');
@@ -179,6 +203,45 @@ export class FibernetFTP {
             }
             lastCount = sizes.size;
         }
+        return undefined;
+    }
+
+    /**
+     * Whether Fibernet can calculate the checksum of a stored file itself (XCRC). Asked once per connection, without
+     * a file name: firmware that knows the command answers "504 Missing file name", older firmware answers as for
+     * any unknown command.
+     */
+    public async hasChecksum(): Promise<boolean> {
+        if (this.crcKnown === undefined) {
+            try {
+                const reply = await this.command('XCRC');
+                this.crcKnown = reply.code === 504 && /missing file name/i.test(reply.text);
+            } catch {
+                // No answer: whatever is done next on this connection reports that
+                return false;
+            }
+        }
+        return this.crcKnown;
+    }
+
+    /**
+     * CRC-32 and size of a stored file, calculated by Fibernet (XCRC). undefined: this firmware doesn't know the
+     * command after all. Throws what Fibernet answered if it knows the command but couldn't do it (file not found,
+     * read error, out of memory). expectedBytes: for the time limit, Fibernet reads the whole file first.
+     */
+    public async checksumOf(name: string, expectedBytes: number = 0): Promise<StoredChecksum | undefined> {
+        const command = 'XCRC ' + name;
+        const timeout = CRC_TIMEOUT_BASE_MS + expectedBytes / 1024 * CRC_TIMEOUT_MS_PER_KB;
+        const reply = await this.command(command, timeout);
+        const match = reply.code === 250 ? /^([0-9A-Fa-f]{8}) (\d+)$/.exec(reply.text.trim()) : undefined;
+        if (match) {
+            return {crc: parseInt(match[1], 16), size: Number(match[2])};
+        }
+        if (reply.code === 451 || reply.code === 550) {
+            throw new FTPReplyError(command, reply);
+        }
+        // Anything else is not an answer of XCRC
+        this.crcKnown = false;
         return undefined;
     }
 
@@ -516,8 +579,9 @@ export function prepareHexForFibernet(bytes: number[]): {data: Uint8Array, recor
 // ---- Steps of an update ----
 
 /**
- * Uploads a file and checks that Fibernet stored all of it (size by LIST, and as much of it as Fibernet sends back
- * compared). Tries up to three times. If it still isn't right, the file is deleted again.
+ * Uploads a file and checks that Fibernet stored it right: by the checksum and size Fibernet calculates of the stored
+ * file (XCRC), or with firmware that can't do that by the size (LIST) and as much of the file as Fibernet sends back.
+ * Tries up to three times. If it still isn't right, the file is deleted again.
  */
 export async function storeVerified(
     ftp: FibernetFTP, name: string, data: Uint8Array, log: FTPLog, onProgress?: (progress: StoreProgress) => void,
@@ -557,6 +621,34 @@ async function storeVerifiedTries(
             const start = Date.now();
             onProgress?.({fraction: undefined, stage: 'upload'});
             await ftp.upload(name, data);
+            if (await ftp.hasChecksum()) {
+                const uploadSeconds = (Date.now() - start) / 1000;
+                onProgress?.({fraction: undefined, stage: 'crc'});
+                let stored: StoredChecksum | undefined;
+                try {
+                    stored = await ftp.checksumOf(name, data.length);
+                } catch (e) {
+                    // Fibernet knows the command and failed (read error, out of memory, file missing): a real failure
+                    throw e instanceof FTPReplyError ?
+                        new Error(`Fibernet could not check the stored file ("${e.reply.code} ${e.reply.text}")`) : e;
+                }
+                if (stored) {
+                    if (stored.size !== data.length) {
+                        lastProblem = `Fibernet stored ${stored.size} of ${data.length} bytes`;
+                    } else if (stored.crc !== fileCrc32(data)) {
+                        lastProblem = 'The file on the SD card differs from the one sent (checksum mismatch)';
+                    } else {
+                        const checkSeconds = (Date.now() - start) / 1000 - uploadSeconds;
+                        log('ok', `${name} stored on the Fibernet SD card (${data.length} bytes in ` +
+                            `${uploadSeconds.toFixed(1)} s, checksum by Fibernet matches, ${checkSeconds.toFixed(1)} s)`);
+                        onProgress?.({fraction: 1, stage: 'crc'});
+                        return;
+                    }
+                    log('warn', lastProblem + (attempt < 3 ? ', uploading again' : ''));
+                    continue;
+                }
+                // Not known after all: read back as with older firmware
+            }
             const size = await ftp.sizeOf(name);
             if (size !== data.length) {
                 lastProblem = size === undefined ?
