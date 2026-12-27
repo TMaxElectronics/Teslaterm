@@ -1220,6 +1220,8 @@
 }
 
 .tt-disabled { opacity: 0.45; }
+/* A disabled fader shows no accent (e.g. "real" held back by the master while its coil has no link) */
+.tt-disabled .tt-fader-real.tt-limited { color: inherit; }
 .tt-disabled .tt-hfader-track,
 .tt-disabled .tt-vfader-track { cursor: not-allowed; }
 
@@ -1618,7 +1620,7 @@
 .tt-led-red.tt-led-on { background: var(--tt-live); box-shadow: 0 0 3px color-mix(in srgb, var(--tt-live) 60%, transparent); }
 /* Coil without link (CoilDataZone): the last level stays, in grey */
 .tt-led-meter.tt-stale .tt-led { background: var(--tt-sunken); }
-.tt-led-meter.tt-stale .tt-led.tt-led-on { background: var(--tt-off); box-shadow: none; }
+.tt-led-meter.tt-stale .tt-led.tt-led-on { background: color-mix(in srgb, var(--tt-muted) 55%, var(--tt-raised)); box-shadow: none; }
 
 .tt-fader-value {
     font-size: 13px;
@@ -1940,6 +1942,7 @@
 /* Coil without link (CoilDataZone): the last value stays, in grey; the arc is grey too (Controls.tsx) */
 .tt-arc-gauge.tt-stale { border-color: var(--tt-border) !important; }
 .tt-arc-gauge.tt-stale .tt-arc-value-text { color: var(--tt-muted); }
+.tt-arc-gauge.tt-stale .tt-arc-value { stroke: color-mix(in srgb, var(--tt-muted) 55%, var(--tt-raised)); }
 
 /* ── Narrow windows ─────────────────────────────────────────────────────── */
 @media (max-width: 900px) {
@@ -3044,7 +3047,7 @@ button.tt-sidebar-rail-btn:hover { color: var(--tt-text); }
 .tt-sig-chip.tt-sig-neutral { color: var(--tt-muted); }
 /* Coil without link: the last values stay, greyed */
 .tt-sig-card.tt-sig-stale .tt-sig-value { color: var(--tt-muted); }
-.tt-sig-card.tt-sig-stale .tt-sig-bar > span { background: var(--tt-off); }
+.tt-sig-card.tt-sig-stale .tt-sig-bar > span { background: color-mix(in srgb, var(--tt-muted) 55%, var(--tt-raised)); }
 
 /* Duty compressor (visual editor in the Settings tab) */
 .tt-comp-switch { display: inline-flex; align-items: center; gap: 6px; text-transform: none; }

@@ -30,14 +30,15 @@ function SquareToggle(props: {
     </Hint>;
 }
 
-function telemetryLine(coil: CoilInfo) {
+// Bus voltage and temperature; without link (stale) the last ones, without the warning colour
+function telemetryLine(coil: CoilInfo, stale: boolean) {
     const bus = busVoltage(coil);
     const temp = temperature(coil);
     return <div className={'tt-strip-telemetry'}>
         <Hint hint={'Bus voltage'}><span>{bus ? `${bus.value.toFixed(0)} V` : '– V'}</span></Hint>
         {' · '}
         <Hint hint={'Temperature'}>
-            <span className={isHot(coil) ? 'tt-text-warn' : ''}>{temp ? `${temp.value.toFixed(0)} °C` : '– °C'}</span>
+            <span className={isHot(coil) && !stale ? 'tt-text-warn' : ''}>{temp ? `${temp.value.toFixed(0)} °C` : '– °C'}</span>
         </Hint>
     </div>;
 }
@@ -266,7 +267,7 @@ function CoilStrip(props: {model: ScreenModel, coil: CoilInfo, knobs: boolean}) 
             </button>
         </Hint>
         <StatusPill status={status}/>
-        {telemetryLine(withLastMeters(coil, lost))}
+        {telemetryLine(withLastMeters(coil, lost), lost)}
         {!knobs && <div className={'tt-strip-buttons'}>{muteButtons}</div>}
         <div className={'tt-strip-faders'}>
             <Control

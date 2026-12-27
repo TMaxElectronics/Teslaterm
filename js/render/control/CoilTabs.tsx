@@ -2,7 +2,8 @@ import React, {useRef, useState} from "react";
 import {Overlay, Popover} from "react-bootstrap";
 import {Hint, Icon} from "../TTWidgets";
 import {actions} from "./Actions";
-import {CoilInfo, coilColor, coilName, isConnected, statusIcon, temperature} from "./CoilModel";
+import {coilLinkLost} from "./CoilLink";
+import {CoilInfo, coilColor, coilName, isConnected, statusIcon, temperature, withLastMeters} from "./CoilModel";
 import {MediaState} from "../../common/IPCConstantsToRenderer";
 import {MediaFileType} from "../../common/MediaTypes";
 import {isPaused, isPlaying, ScreenModel, TabKey} from "./ScreenModel";
@@ -14,7 +15,9 @@ function CoilTab(props: {model: ScreenModel, coil: CoilInfo, active: boolean}) {
     const badgeRef = useRef<HTMLButtonElement>(null);
     const status = model.status(coil);
     const connected = isConnected(coil);
-    const temp = temperature(coil);
+    // Without link: the last temperature, greyed
+    const lost = coilLinkLost(model, coil);
+    const temp = temperature(withLastMeters(coil, lost));
     const unsentSettings = useUnsentSettings(coil.id);
     return <div className={'tt-tab' + (props.active ? ' tt-tab-active' : '') +
         (model.preview.sync.simulated.includes(coil.id) ? ' tt-tab-simulated' :
@@ -53,9 +56,9 @@ function CoilTab(props: {model: ScreenModel, coil: CoilInfo, active: boolean}) {
                         <span className={'tt-dot'} style={{background: status.color}}/>
                         {status.label}: {status.reason}
                     </div>
-                    {temp && <div className={'tt-detail-row'}>
+                    {temp && <div className={'tt-detail-row' + (lost ? ' tt-text-muted' : '')}>
                         <span className={'tt-dot'} style={{background: 'var(--tt-muted)'}}/>
-                        Temperature {temp.value.toFixed(0)} °C (limit {temp.config.max} °C)
+                        Temperature {temp.value.toFixed(0)} °C (limit {temp.config.max} °C){lost && ', last value'}
                     </div>}
                     {connected && coil.ud.killBitSet && <button
                         type={'button'}
