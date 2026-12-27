@@ -20,6 +20,15 @@ export let mainWindow: BrowserWindow;
 // registered keys only arrive in that case.
 app.commandLine.appendSwitch('disable-features', 'HardwareMediaKeyHandling');
 
+// The user has agreed to closing the window (or doesn't have to be asked)
+let closeConfirmed = false;
+
+/** For an update of Teslaterm itself (main/updates/AppUpdate.ts): that was the question already */
+export function quitWithoutAsking() {
+    closeConfirmed = true;
+    app.quit();
+}
+
 function createWindow() {
     init();
     // Create the browser window.
@@ -59,7 +68,7 @@ function createWindow() {
     mainWindow.webContents.on('did-create-window', (window, {frameName}) => trackPopOut(window, frameName));
 
     // Unsaved VMS presets and song settings: ask before closing
-    let closeConfirmed = false;
+    closeConfirmed = false;
     mainWindow.on("close", (event) => {
         if (closeConfirmed) {
             return;
@@ -153,7 +162,7 @@ app.on('will-quit', (event: {preventDefault: () => void}) => {
     });
 });
 
-app.on('will-quit', saveUIConfigNow);
+app.on('will-quit', () => saveUIConfigNow());
 app.on('will-quit', releaseMediaKeys);
 
 // Simulated coils (connection "Simulated Coil"): their simulators end with Teslaterm

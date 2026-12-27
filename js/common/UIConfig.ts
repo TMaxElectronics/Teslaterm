@@ -63,6 +63,8 @@ export interface SyncedUIConfig {
     // switched on: while they are in use, other programs (music players, browsers) don't get them. true (from the
     // first version, a switch) means 'all'; read it with mediaKeyMode()
     mediaKeys?: boolean | MediaKeyMode;
+    // "Untested on macOS" was read
+    macUntestedSeen?: boolean;
 
     advancedOptions: AdvancedOptions;
     showmodeOptions: ShowModeOptions;

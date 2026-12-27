@@ -9,7 +9,8 @@ import {pickLatestRelease, ReleaseAsset, ReleaseInfo, RepoName} from "../../comm
  *
  * For tests, TT_UPDATE_API_BASE can point the requests to a server on this computer (http://127.0.0.1:<port> or
  * http://localhost:<port>, nothing else is accepted): release lists come from <base>/repos/..., and release files may
- * then come from that server too.
+ * then come from that server too. Teslaterm's own update (AppUpdate.ts) doesn't use it, except in a build made for
+ * testing.
  */
 
 const API_HOST = 'https://api.github.com';
@@ -30,7 +31,7 @@ const DOWNLOAD_HOSTS = [
 
 export class UpdateRequestError extends Error {
     // For the user ("GitHub didn't answer"), without internals
-    constructor(message: string, public readonly kind: 'offline' | 'limited' | 'other' = 'other') {
+    constructor(message: string, public readonly kind: 'offline' | 'limited' | 'cancelled' | 'other' = 'other') {
         super(message);
     }
 }
@@ -49,6 +50,11 @@ function testBase(): URL | undefined {
     }
 }
 
+/** Are requests sent to a test server on this computer? */
+export function usesTestServer() {
+    return testBase() !== undefined;
+}
+
 function isTestURL(url: URL) {
     const base = testBase();
     return !!base && url.protocol === 'http:' && url.host === base.host;
@@ -60,8 +66,20 @@ interface Response {
     body: Buffer;
 }
 
-function requestOnce(url: URL, accept: string, maxBytes: number): Promise<Response> {
+export interface DownloadOptions {
+    // Called with every piece that arrives
+    onProgress?: (receivedBytes: number) => void;
+    // Aborting it ends the download with an error of the kind "cancelled"
+    signal?: AbortSignal;
+}
+
+function requestOnce(url: URL, accept: string, maxBytes: number, options: DownloadOptions = {}): Promise<Response> {
     return new Promise<Response>((resolve, reject) => {
+        const cancelled = () => new UpdateRequestError('Cancelled', 'cancelled');
+        if (options.signal?.aborted) {
+            reject(cancelled());
+            return;
+        }
         const module = url.protocol === 'http:' ? http : https;
         const request = module.get(url, {
             headers: {'Accept': accept, 'User-Agent': USER_AGENT},
@@ -84,6 +102,7 @@ function requestOnce(url: URL, accept: string, maxBytes: number): Promise<Respon
                     reject(new UpdateRequestError(`The file is larger than allowed (more than ${maxBytes} bytes)`));
                 } else {
                     chunks.push(chunk);
+                    options.onProgress?.(size);
                 }
             });
             response.on('end', () => {
@@ -98,6 +117,11 @@ function requestOnce(url: URL, accept: string, maxBytes: number): Promise<Respon
             });
             response.on('error', () => reject(new UpdateRequestError('The download was cut off. Try again.')));
         });
+        options.signal?.addEventListener('abort', () => {
+            // First the reason, then the errors that ending the request causes
+            reject(cancelled());
+            request.destroy();
+        }, {once: true});
         request.on('timeout', () => {
             request.destroy();
             reject(new UpdateRequestError('GitHub did not answer in time', 'offline'));
@@ -167,18 +191,20 @@ function isDownloadHost(url: URL) {
  * Downloads a file of a release. Only from the release's address on github.com, following GitHub's redirect to its
  * own file storage and nowhere else; no more than maxBytes; the size has to be the one the release list states.
  */
-export async function downloadReleaseAsset(asset: ReleaseAsset, repo: RepoName, maxBytes: number): Promise<Buffer> {
+export async function downloadReleaseAsset(
+    asset: ReleaseAsset, repo: RepoName, maxBytes: number, options: DownloadOptions = {},
+): Promise<Buffer> {
     if (!isReleaseAssetURL(asset.url, repo)) {
         throw new UpdateRequestError('The release lists a file address that is not on github.com. Nothing was ' +
             'downloaded.');
     }
     if (asset.sizeBytes > maxBytes) {
-        throw new UpdateRequestError(`${asset.name} is larger than a firmware file can be (${asset.sizeBytes} bytes, ` +
+        throw new UpdateRequestError(`${asset.name} is larger than such a file can be (${asset.sizeBytes} bytes, ` +
             `the limit is ${maxBytes}). Nothing was downloaded.`);
     }
     let url = new URL(asset.url);
     for (let hop = 0; ; ++hop) {
-        const response = await requestOnce(url, 'application/octet-stream', maxBytes);
+        const response = await requestOnce(url, 'application/octet-stream', maxBytes, options);
         if (response.status >= 300 && response.status < 400 && response.headers.location) {
             if (hop >= MAX_REDIRECTS) {
                 throw new UpdateRequestError('Too many redirects while downloading. Nothing was used.');

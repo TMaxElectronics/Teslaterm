@@ -24,6 +24,7 @@ export function useUpdateState(): UpdateState | undefined {
 
 export const updateActions = {
     appLater: () => processIPC.send(channels.appLater, undefined),
+    cancelInstallApp: () => processIPC.send(channels.cancelInstallApp, undefined),
     checkNow: () => processIPC.send(channels.checkNow, undefined),
     dismissFibernet: (key: string) => processIPC.send(channels.dismissFibernet, key),
     dismissUD3: (key: string) => processIPC.send(channels.dismissUD3, key),
@@ -34,6 +35,7 @@ export const updateActions = {
     firmwareLater: () => processIPC.send(channels.firmwareLater, undefined),
     firmwareNoticeShown: () => processIPC.send(channels.firmwareNoticeShown, undefined),
     forget: (request: ForgetRequest) => processIPC.send(channels.forget, request),
+    installApp: () => processIPC.send(channels.installApp, undefined),
     openAppRelease: () => processIPC.send(channels.openAppRelease, undefined),
     setEnabled: (on: boolean) => processIPC.send(channels.setEnabled, on),
     simLater: () => processIPC.send(channels.simLater, undefined),

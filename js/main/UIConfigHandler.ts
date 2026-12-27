@@ -173,12 +173,21 @@ let configDirty: boolean = false;
 // unchanged file every song keeps file sync tools (cloud folders) busy
 let lastWritten: string | undefined;
 
-export function saveUIConfigNow() {
+/** wait: written when this returns (the process may be ended right after) */
+export function saveUIConfigNow(wait: boolean = false) {
     if (configDirty) {
         const content = JSON.stringify(getUIConfig(), undefined, 2);
         if (content !== lastWritten) {
             lastWritten = content;
-            fs.writeFile(FILENAME, content, () => {});
+            if (wait) {
+                try {
+                    fs.writeFileSync(FILENAME, content);
+                } catch (e) {
+                    console.warn('Saving the UI config', e);
+                }
+            } else {
+                fs.writeFile(FILENAME, content, () => {});
+            }
         }
         configDirty = false;
         // The song's settings only go into the MIDI file after asking (midi/MidiSettingsPrompt.ts)

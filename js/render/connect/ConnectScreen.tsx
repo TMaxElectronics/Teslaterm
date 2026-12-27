@@ -31,7 +31,8 @@ import {DeviceSuggestions} from "./TargetForm";
 import {FirmwareUpdate, isFirmwareUpdateRunning, useFirmwareState} from "./FirmwareUpdate";
 import {PopOutWindow} from "../PopOutWindow";
 import {Toasts} from "../control/Toasts";
-import {AppUpdateNotice, SimUpdateNotice} from "../updates/UpdateNotices";
+import {AppUpdateNotice, MacUntestedNotice, SimUpdateNotice} from "../updates/UpdateNotices";
+import {useUpdateState} from "../updates/UpdateStore";
 import {UpdateSettingsDialog} from "../updates/UpdateSettings";
 
 // Opening the coils takes longer than this: the dialog offers to go back
@@ -220,8 +221,10 @@ export function ConnectScreen(props: ConnectScreenProps) {
     const [updatesOpen, setUpdatesOpen] = useState(false);
     const firmwareRunning = isFirmwareUpdateRunning(useFirmwareState());
 
-    // The firmware updater uses the coils itself
-    const firmwareBlock = firmwareRunning ? 'A firmware update is running. Connect once it is finished.' :
+    // The firmware updater uses the coils itself, and nothing may be connected while Teslaterm replaces itself
+    const updatingApp = useUpdateState()?.appInstall.phase === 'busy';
+    const firmwareBlock = updatingApp ? 'Teslaterm is being updated.' :
+        firmwareRunning ? 'A firmware update is running. Connect once it is finished.' :
         firmwareOpen ? 'Close the firmware update window first' : undefined;
     const firstProblem = (() => {
         for (let i = 0; i < entries.length; ++i) {
@@ -443,6 +446,10 @@ export function ConnectScreen(props: ConnectScreenProps) {
         />
         <UpdateSettingsDialog show={updatesOpen} onHide={() => setUpdatesOpen(false)}/>
         <Toasts toasts={[]} closeToast={() => {}}>
+            <MacUntestedNotice
+                seen={!!config.macUntestedSeen}
+                onClose={() => saveConfig({macUntestedSeen: true})}
+            />
             <AppUpdateNotice/>
             <SimUpdateNotice/>
         </Toasts>

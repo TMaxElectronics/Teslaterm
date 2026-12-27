@@ -182,6 +182,9 @@ export const IPC_CONSTANTS_TO_MAIN = {
         skipApp: makeKey<undefined>('updates-skip-app'),
         appLater: makeKey<undefined>('updates-app-later'),
         openAppRelease: makeKey<undefined>('updates-open-app-release'),
+        // Downloads, checks and installs the newest Teslaterm release and starts it (only without an open session)
+        installApp: makeKey<undefined>('updates-install-app'),
+        cancelInstallApp: makeKey<undefined>('updates-cancel-install-app'),
         // Takes a remembered choice back (a skipped version, a UD3 set to "Not for this UD3")
         forget: makeKey<ForgetRequest>('updates-forget'),
         // Firmware update window: download the newest release's file for this board and use it as the chosen file

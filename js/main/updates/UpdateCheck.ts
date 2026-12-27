@@ -46,6 +46,14 @@ import {
 import {MainIPC} from "../ipc/IPCProvider";
 import {buildSimulator, getSimUpdate} from "../connection/simulator/SimBuild";
 import {getUIConfig, getUpdateMemory, setUpdateMemory} from "../UIConfigHandler";
+import {
+    canInstallApp,
+    cancelAppUpdate,
+    forgetAppUpdateError,
+    getAppInstallState,
+    initAppUpdate,
+    installAppUpdate,
+} from "./AppUpdate";
 import {downloadReleaseAsset, fetchLatestRelease, MAX_FIRMWARE_BYTES, UpdateRequestError} from "./GitHub";
 
 /*
@@ -54,7 +62,8 @@ import {downloadReleaseAsset, fetchLatestRelease, MAX_FIRMWARE_BYTES, UpdateRequ
  * - Once a day at most (and when the user presses "Check now") the newest release of the UD3 firmware and of
  *   Teslaterm is looked up on GitHub; the result is kept in tt-ui-config.json. Offline, nothing happens.
  * - Once the coils of a session are connected, the UD3s with something pending are collected into one notice
- *   (render/updates/UpdateNotices.tsx). Nothing here flashes, disconnects or installs anything.
+ *   (render/updates/UpdateNotices.tsx). Nothing here flashes, disconnects or installs anything by itself; updating
+ *   Teslaterm with "Update now" is in AppUpdate.ts.
  * - The firmware update window can download the newest release's file for a board; it is checked and then used like a
  *   file chosen by hand.
  *
@@ -155,11 +164,15 @@ function buildState(): UpdateState {
     const enabled = isEnabled();
     const appVersion = app.getVersion();
     const appLatest = memory.appLatest;
-    const appPending = enabled && !appLater && appLatest && isNewer(appLatest.version, appVersion) &&
+    // (an update that is running or failed is always shown)
+    const appPending = enabled && (!appLater || getAppInstallState().phase !== 'idle') && appLatest &&
+        isNewer(appLatest.version, appVersion) &&
         !(memory.skippedApp || []).includes(appLatest.version);
     // The simulator Teslaterm built from a release, and a newer release exists
     const simUpdate = enabled && !simLater ? getSimUpdate() : undefined;
     return {
+        appCanInstall: canInstallApp(appLatest),
+        appInstall: getAppInstallState(),
         appLatest,
         appNotice: appPending ? appLatest : undefined,
         appRepo: repoText(appRepo()),
@@ -778,6 +791,7 @@ export function registerUpdateIPC(ipc: MainIPC) {
     });
     ipc.on(channels.skipApp, () => {
         const memory = getUpdateMemory();
+        forgetAppUpdateError();
         if (memory.appLatest) {
             setUpdateMemory({skippedApp: [...new Set([...(memory.skippedApp || []), memory.appLatest.version])]});
         }
@@ -785,9 +799,13 @@ export function registerUpdateIPC(ipc: MainIPC) {
     });
     ipc.on(channels.appLater, () => {
         appLater = true;
+        forgetAppUpdateError();
         sendState();
     });
     ipc.on(channels.openAppRelease, openAppRelease);
+    initAppUpdate(() => sendState());
+    ipc.on(channels.installApp, () => guarded('Teslaterm update', installAppUpdate));
+    ipc.on(channels.cancelInstallApp, cancelAppUpdate);
     ipc.on(channels.forget, forget);
     ipc.on(channels.fibernetNoticeShown, fibernetNoticeShown);
     ipc.on(channels.skipFibernet, skipFibernet);

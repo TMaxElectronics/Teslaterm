@@ -24,6 +24,9 @@ export const FIBERNET_REPO: RepoName = {owner: 'TMaxElectronics', repo: 'UD3-Fib
 export const FIBERNET_ASSET = 'UD3-Fibernet.hex';
 export const RELEASE_MANIFEST = 'manifest.json';
 
+// The list of checksums of a Teslaterm release (sha256sum's format, written by release.yml)
+export const APP_CHECKSUMS = 'SHA256SUMS.txt';
+
 export const FEATURE_FW_VERSION = 'fw_version';
 export const FEATURE_FW_BUILD = 'fw_build';
 export const FEATURE_FW_COMMIT = 'fw_commit';
@@ -181,6 +184,17 @@ export interface FirmwareDownloadState {
     text?: string;
 }
 
+/** Teslaterm updating itself (main/updates/AppUpdate.ts) */
+export interface AppInstallState {
+    phase: 'idle' | 'busy' | 'error';
+    // What it is doing, or why it failed
+    text?: string;
+    // Of the download; undefined: not known
+    percent?: number;
+    // It can still be cancelled (while downloading)
+    canCancel?: boolean;
+}
+
 /** Everything the window shows about versions and updates */
 export interface UpdateState {
     enabled: boolean;
@@ -196,6 +210,9 @@ export interface UpdateState {
     appLatest?: ReleaseInfo;
     // A newer Teslaterm release that isn't skipped and wasn't closed with "Later" since Teslaterm started
     appNotice?: ReleaseInfo;
+    // This installation can update itself to appLatest; if not, the release's page is opened
+    appCanInstall: boolean;
+    appInstall: AppInstallState;
     // The coils of the session and what they report
     coils: CoilVersionState[];
     // UD3s with something pending; undefined until the session's coils are connected, and once it was answered

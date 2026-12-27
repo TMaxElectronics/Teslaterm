@@ -49,6 +49,7 @@ import {StandardView} from "./StandardView";
 import {addToast, getToasts, makeToastRemover, ToastManager} from "./ToastManager";
 import {Toasts} from "./Toasts";
 import {AppUpdateNotice, FirmwareUpdateNotice} from "../updates/UpdateNotices";
+import {updateActions} from "../updates/UpdateStore";
 import {FibernetCoilState, FibernetRecoveryTarget, needsRecovery} from "../../common/FibernetTypes";
 import {FibernetLostNotice, FibernetRecoveryDialog} from "../fibernet/FibernetNotices";
 import {showFibernetTab, useFibernetStates} from "../fibernet/FibernetStore";
@@ -661,7 +662,9 @@ export function MainScreen(props: MainScreenProps) {
     };
     // Update notice, "Close session and update firmware": asks, stops the output, disconnects every coil the usual
     // way, and once all are disconnected goes to the connect screen with the firmware update window open
-    const [firmwareAfterClose, setFirmwareAfterClose] = useState<{recover?: FibernetRecoveryTarget[], fibernet?: boolean}>();
+    const [firmwareAfterClose, setFirmwareAfterClose] = useState<{
+        recover?: FibernetRecoveryTarget[], fibernet?: boolean, app?: boolean,
+    }>();
     // fibernet: from the Fibernet firmware notice; the window then fetches the newest Fibernet release
     const closeSessionForFirmware = async (fibernet: boolean = false) => {
         const ok = await ask({
@@ -675,6 +678,22 @@ export function MainScreen(props: MainScreenProps) {
         stopOutput();
         if (await disconnect(coils.filter((c) => c.connection !== ConnectionStatus.IDLE).map((c) => c.id))) {
             setFirmwareAfterClose({fibernet});
+        }
+    };
+    // Notice about a newer Teslaterm, "Close session and update": the same way out; Teslaterm then updates itself on the
+    // connect screen (main/updates/AppUpdate.ts refuses while coils are open)
+    const closeSessionForAppUpdate = async () => {
+        const ok = await ask({
+            body: <>Playback and TR stop and all coils are disconnected, then Teslaterm updates and restarts.</>,
+            confirmLabel: 'Close session and update',
+            title: 'Close the session and update Teslaterm?',
+        });
+        if (!ok) {
+            return;
+        }
+        stopOutput();
+        if (await disconnect(coils.filter((c) => c.connection !== ConnectionStatus.IDLE).map((c) => c.id))) {
+            setFirmwareAfterClose({app: true});
         }
     };
     // Recovery popup, "Try firmware recovery": the popup was the question. The same way out as above, and the
@@ -693,6 +712,11 @@ export function MainScreen(props: MainScreenProps) {
     useEffect(() => {
         if (firmwareAfterClose && allIdle) {
             setFirmwareAfterClose(undefined);
+            if (firmwareAfterClose.app) {
+                props.returnToConnect();
+                updateActions.installApp();
+                return;
+            }
             props.returnToConnect(true, firmwareAfterClose.recover, firmwareAfterClose.fibernet);
         }
     }, [firmwareAfterClose, allIdle]);
@@ -830,7 +854,7 @@ export function MainScreen(props: MainScreenProps) {
             }).slice(-3)}
         >
             {/* Stay until answered; not during a show */}
-            <AppUpdateNotice hidden={showMode}/>
+            <AppUpdateNotice hidden={showMode} closeSessionAndUpdate={closeSessionForAppUpdate}/>
             <FirmwareUpdateNotice
                 hidden={showMode}
                 log={(text) => log('info', text)}

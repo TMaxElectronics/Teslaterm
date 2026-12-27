@@ -580,10 +580,9 @@ export function buildSimulator(kind: SourceKind): Promise<void> {
             refresh({
                 building: undefined,
                 // A source folder that can't be used is said by the state already
-                error: message === state.sourceProblem ? undefined :
-                    (state.built ? 'The simulator was not changed. ' : '') + message,
+                error: message === state.sourceProblem ? undefined : message,
             });
-            throw new Error('The simulator could not be built. ' + message);
+            throw new Error('Simulator: ' + message);
         },
     );
     return running;

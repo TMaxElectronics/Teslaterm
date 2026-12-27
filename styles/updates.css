@@ -38,6 +38,17 @@
     white-space: nowrap;
 }
 
+.tt-update-progress {
+    height: 8px;
+    margin-top: 8px;
+    border: 1px solid var(--tt-border);
+    background: var(--tt-surface-2);
+}
+
+.tt-update-progress .progress-bar {
+    background-color: var(--tt-accent);
+}
+
 /* Dialogs come first: a notice waits behind them instead of covering them */
 .toast-container:has(.tt-sticky-toast) {
     z-index: 1040;

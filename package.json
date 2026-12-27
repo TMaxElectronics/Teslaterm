@@ -82,7 +82,8 @@
       "perMachine": false,
       "shortcutName": "Teslaterm",
       "uninstallDisplayName": "Teslaterm ${version}",
-      "deleteAppDataOnUninstall": false
+      "deleteAppDataOnUninstall": false,
+      "include": "scripts/installer.nsh"
     },
     "appImage": {
       "artifactName": "teslaterm-linux-${arch}.${ext}"

@@ -1,4 +1,5 @@
 import React, {useEffect, useRef} from "react";
+import {ProgressBar} from "react-bootstrap";
 import {CoilID} from "../../common/constants";
 import {
     describeFibernetFirmware,
@@ -13,7 +14,7 @@ import {updateActions, useUpdateState} from "./UpdateStore";
 /*
  * The update notices, top right where the passing messages show up (children of <Toasts>). They stay until answered.
  * - Firmware: one notice once the session's coils are connected, listing the UD3s with something pending.
- * - Teslaterm: one notice per start if a newer release exists.
+ * - Teslaterm: one notice per start if a newer release exists. An installed Teslaterm can update itself from there.
  * Nothing is downloaded, flashed or disconnected by showing them.
  */
 
@@ -127,24 +128,54 @@ export function FirmwareUpdateNotice(props: FirmwareNoticeProps) {
     </StickyToast>;
 }
 
-/** "Teslaterm X.Y.Z is available". hidden: show mode */
-export function AppUpdateNotice(props: {hidden?: boolean}) {
+/**
+ * "Teslaterm X.Y.Z is available", with "Update now" where Teslaterm can update itself (main/updates/AppUpdate.ts), else
+ * with the way to the release's page. hidden: show mode. closeSessionAndUpdate: a session is open and has to be closed
+ * first (asks)
+ */
+export function AppUpdateNotice(props: {hidden?: boolean, closeSessionAndUpdate?: () => any}) {
     const state = useUpdateState();
     const release = props.hidden ? undefined : state?.appNotice;
     if (!release) {
         return null;
     }
+    const {percent, phase, text, canCancel} = state.appInstall;
+    if (phase === 'busy') {
+        return <StickyToast
+            title={'Updating Teslaterm'}
+            icon={'arrow-up-circle-fill'}
+            actions={canCancel ? [{label: 'Cancel', onClick: updateActions.cancelInstallApp}] : []}
+        >
+            <div role={'status'}>{text}{percent === undefined ? '' : ` ${percent} %`}</div>
+            <ProgressBar className={'tt-update-progress'} now={percent ?? 100} animated={percent === undefined}/>
+        </StickyToast>;
+    }
+    const failed = phase === 'error';
+    const openPage: StickyToastAction = {
+        hint: `Opens the release's page on github.com (${state.appRepo}) in your web browser.`,
+        icon: 'box-arrow-up-right',
+        label: 'Open release page',
+        onClick: updateActions.openAppRelease,
+        primary: failed || !state.appCanInstall,
+    };
+    const update: StickyToastAction = props.closeSessionAndUpdate ? {
+        hint: 'Disconnects all coils, then installs the update and restarts Teslaterm.',
+        icon: 'download',
+        label: 'Close session and update',
+        onClick: props.closeSessionAndUpdate,
+        primary: !failed,
+    } : {
+        hint: 'Downloads and installs the update and restarts Teslaterm.',
+        icon: 'download',
+        label: failed ? 'Try again' : 'Update now',
+        onClick: updateActions.installApp,
+        primary: !failed,
+    };
     return <StickyToast
-        title={`Teslaterm ${release.version} is available`}
-        icon={'arrow-up-circle-fill'}
+        title={failed ? 'The update did not work' : `Teslaterm ${release.version} is available`}
+        icon={failed ? 'exclamation-triangle' : 'arrow-up-circle-fill'}
         actions={[
-            {
-                hint: `Opens the release's page on github.com (${state.appRepo}) in your web browser.`,
-                icon: 'box-arrow-up-right',
-                label: 'Open release page',
-                onClick: updateActions.openAppRelease,
-                primary: true,
-            },
+            ...(!state.appCanInstall ? [openPage] : failed ? [openPage, update] : [update]),
             {hint: 'Closes this until Teslaterm is started again', label: 'Later', onClick: updateActions.appLater},
             {
                 hint: `No more notices for Teslaterm ${release.version}${WHERE_TO_UNDO}`,
@@ -153,7 +184,8 @@ export function AppUpdateNotice(props: {hidden?: boolean}) {
             },
         ]}
     >
-        You are using Teslaterm {state.appVersion}.
+        {failed ? <span className={'tt-update-error'} role={'alert'}>{text}</span> :
+            `You are using Teslaterm ${state.appVersion}.`}
     </StickyToast>;
 }
 
@@ -213,4 +245,23 @@ export function CoilVersionHint(props: {coil: CoilID, children: React.ReactNode}
     >
         {props.children}
     </Hint>;
+}
+
+// For tests: TT_TEST_MAC_NOTICE=1 shows the macOS notice on any system
+const IS_MAC = typeof process !== 'undefined' &&
+    (process.platform === 'darwin' || process.env.TT_TEST_MAC_NOTICE === '1');
+
+/** Once, at the first start on a Mac */
+export function MacUntestedNotice(props: {seen: boolean, onClose: () => any}) {
+    if (!IS_MAC || props.seen) {
+        return null;
+    }
+    return <StickyToast
+        title={'Untested on macOS'}
+        icon={'info-circle'}
+        quiet
+        actions={[{label: 'OK', onClick: props.onClose}]}
+    >
+        Teslaterm has not been tested on macOS yet, so some things may not work.
+    </StickyToast>;
 }
