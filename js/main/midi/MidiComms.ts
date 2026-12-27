@@ -147,7 +147,7 @@ export function setExternalVolume(channel: ChannelID, fraction: number) {
 export function sendVolume(coil: CoilID, voice: ChannelID, volumePercent: number) {
     const external = media_state.live ? externalVolumes.get(voice) ?? 1 : 1;
     return playMidiMessage(
-        buildControllerMessage(VOLUME_CC_KEY, volumePercent * external * 127 / 100, voice), coil,
+        buildControllerMessage(VOLUME_CC_KEY, Math.round(volumePercent * external * 127 / 100), voice), coil,
     );
 }
 
