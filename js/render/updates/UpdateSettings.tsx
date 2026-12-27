@@ -30,8 +30,7 @@ function releaseText(release: ReleaseInfo | undefined, none: string) {
 function FibernetLines(props: {fibernet: FibernetVersionState}) {
     const {fibernet} = props;
     const hardware = describeFibernetHardware(fibernet);
-    return <Hint hint={'Fibernet is the network interface between this computer and the UD3. It has its own firmware, ' +
-        'which is updated in the firmware update window like the UD3\'s.'}>
+    return <Hint hint={'Fibernet is the network interface between this computer and the UD3, with its own firmware.'}>
         <div className={'tt-update-fibernet'}>
             <div>
                 <Icon name={'hdd-network'}/> Network interface ({fibernet.address}):{' '}

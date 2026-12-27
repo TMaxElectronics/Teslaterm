@@ -109,19 +109,16 @@ export function FibernetRecoveryDialog(props: FibernetRecoveryProps) {
             </p>}
         </Modal.Body>
         <Modal.Footer>
-            <Hint hint={'Close this message. The coil stays in the session and keeps waiting for its UD3; you are ' +
-                'not asked again unless the UD3 connects and fails again.'}>
+            <Hint hint={'Close this message; the coil keeps waiting for its UD3.'}>
                 <Button variant={'outline-secondary'} onClick={close}>Not now</Button>
             </Hint>
-            {terminalCoil && <Hint hint={'Close this message and show the terminal of the Fibernet itself. It ' +
-                'works without the UD3.'}>
+            {terminalCoil && <Hint hint={'Close this message and show the Fibernet\'s own terminal.'}>
                 <Button variant={'outline-secondary'} onClick={() => {
                     close();
                     props.openTerminal(terminalCoil.coil.id);
                 }}><Icon name={'hdd-network'}/> Open Fibernet terminal</Button>
             </Hint>}
-            <Hint hint={'Disconnects all coils and opens the firmware update window. Nothing is written to a UD3 ' +
-                'until you start the update there.'}>
+            <Hint hint={'Disconnects all coils and opens the firmware update window.'}>
                 <Button variant={'primary'} autoFocus onClick={() => {
                     close();
                     props.recover(due.map(({state}) => state));
@@ -156,14 +153,14 @@ export function FibernetLostNotice(props: FibernetLostProps) {
     const actions: StickyToastAction[] = [];
     if (terminalCoil) {
         actions.push({
-            hint: 'Shows the terminal of the Fibernet itself. It works without the UD3.',
+            hint: 'Shows the Fibernet\'s own terminal, which works without the UD3.',
             icon: 'hdd-network',
             label: 'Open Fibernet terminal',
             onClick: () => props.openTerminal(terminalCoil.coil.id),
         });
     }
     actions.push({
-        hint: 'Hides this notice. It comes back if another UD3 goes silent.',
+        hint: 'Hides this notice until another UD3 goes silent.',
         label: 'Hide',
         onClick: () => setHidden(lostKey),
     });

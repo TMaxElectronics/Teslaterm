@@ -8,11 +8,8 @@ export function AlwaysOnTopButton() {
     if (!popOut) {
         return null;
     }
-    return <Hint hint={popOut.onTop ?
-        'Always on top is on: this window stays in front of all other windows, also those of other programs. ' +
-        'Click to turn it off.' :
-        'Always on top: keep this window in front of all other windows, also those of other programs. ' +
-        'Remembered for the next time this window is opened.'}>
+    return <Hint hint={popOut.onTop ? 'Always on top is on; click to turn it off.' :
+        'Always on top: keep this window in front of all other windows.'}>
         <button
             type={'button'}
             className={'tt-chip-btn' + (popOut.onTop ? ' tt-chip-btn-accent' : '')}

@@ -17,7 +17,7 @@ import {updateActions, useUpdateState} from "./UpdateStore";
  * Nothing is downloaded, flashed or disconnected by showing them.
  */
 
-const WHERE_TO_UNDO = 'You can take this back under "Updates and versions" in the top bar menu.';
+const WHERE_TO_UNDO = ' (undo under "Updates and versions" in the top bar menu).';
 
 function lineIcon(line: FirmwareNoticeLine) {
     return line.kind === 'update' ? 'arrow-up-circle-fill' : 'info-circle';
@@ -68,14 +68,12 @@ export function FirmwareUpdateNotice(props: FirmwareNoticeProps) {
     const device = fibernet ? 'Fibernet' : 'UD3';
     const dismiss = (key: string) => fibernet ? updateActions.dismissFibernet(key) : updateActions.dismissUD3(key);
     const notFor = (name: string) => fibernet ?
-        `Fibernet firmware releases are not mentioned for the Fibernet of ${name} again. ${WHERE_TO_UNDO}` :
-        `Firmware releases are not mentioned for ${name} again. ${WHERE_TO_UNDO}`;
+        `No more Fibernet release notices for the Fibernet of ${name}${WHERE_TO_UNDO}` :
+        `No more firmware release notices for ${name}${WHERE_TO_UNDO}`;
     const actions: StickyToastAction[] = [];
     if (!onlyCustom) {
         actions.push({
-            hint: 'Asks first. Then all coils are disconnected and the firmware update window opens with ' +
-                (fibernet ? `Fibernet release ${notice.version} downloaded and chosen. ` : `release ${notice.version}. `) +
-                `Nothing is written to a ${device} until you start the update there.`,
+            hint: `Disconnects all coils and opens the firmware update window with release ${notice.version}.`,
             icon: 'cpu',
             label: fibernet ? 'Close session and update Fibernet' : 'Close session and update firmware',
             onClick: props.closeSessionAndUpdate,
@@ -95,8 +93,7 @@ export function FirmwareUpdateNotice(props: FirmwareNoticeProps) {
         });
     }
     actions.push({
-        hint: `${fibernet ? 'Fibernet release' : 'Release'} ${notice.version} is not mentioned again, on any ${device}. ` +
-            `The next release is. ${WHERE_TO_UNDO}`,
+        hint: `No more notices for ${fibernet ? 'Fibernet release' : 'release'} ${notice.version}${WHERE_TO_UNDO}`,
         label: 'Ignore this version',
         onClick: fibernet ? updateActions.skipFibernet : updateActions.skipFirmware,
     });
@@ -117,7 +114,7 @@ export function FirmwareUpdateNotice(props: FirmwareNoticeProps) {
                 <span className={'tt-update-line-text'}>{line.text}</span>
                 {!single && <IconButton
                     icon={'bell-slash'}
-                    hint={`Not for this ${device}: ` + notFor(line.name)}
+                    hint={notFor(line.name)}
                     label={`Not for ${line.name}`}
                     onClick={() => dismiss(line.key)}
                 />}
@@ -142,8 +139,7 @@ export function AppUpdateNotice(props: {hidden?: boolean}) {
         icon={'arrow-up-circle-fill'}
         actions={[
             {
-                hint: `Opens the release's page on github.com (${state.appRepo}) in your web browser. Teslaterm ` +
-                    'does not download or install anything by itself.',
+                hint: `Opens the release's page on github.com (${state.appRepo}) in your web browser.`,
                 icon: 'box-arrow-up-right',
                 label: 'Open release page',
                 onClick: updateActions.openAppRelease,
@@ -151,7 +147,7 @@ export function AppUpdateNotice(props: {hidden?: boolean}) {
             },
             {hint: 'Closes this until Teslaterm is started again', label: 'Later', onClick: updateActions.appLater},
             {
-                hint: `Teslaterm ${release.version} is not mentioned again. The next release is. ${WHERE_TO_UNDO}`,
+                hint: `No more notices for Teslaterm ${release.version}${WHERE_TO_UNDO}`,
                 label: 'Skip this version',
                 onClick: updateActions.skipApp,
             },

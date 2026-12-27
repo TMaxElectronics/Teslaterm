@@ -20,9 +20,7 @@ import {
     useShortcuts,
 } from "./Shortcuts";
 
-const MEDIA_KEYS_HINT = 'What the Play/Pause, Stop, Next track and Previous track keys of your keyboard do in ' +
-    'Teslaterm. While Teslaterm uses them they also work when another window is in front, and other programs ' +
-    '(music players, browsers) don\'t get them. "Pause and stop only" can never start anything.';
+const MEDIA_KEYS_HINT = 'What the media keys of your keyboard (Play/Pause, Stop, Next, Previous) do in Teslaterm.';
 
 const MEDIA_KEY_MODES: Array<{mode: MediaKeyMode, label: string, note: string}> = [
     {
