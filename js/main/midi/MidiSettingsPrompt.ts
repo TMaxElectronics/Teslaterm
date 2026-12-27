@@ -25,8 +25,7 @@ async function ask(pending: PendingMidiSettings, allowCancel: boolean): Promise<
             cancelId: allowCancel ? 2 : 1,
             checkboxLabel: 'Always save this session (don\'t ask again until Teslaterm is closed)',
             defaultId: 0,
-            detail: 'Volumes, mutes, coil assignments, sound presets, pan, cue and stop point of this song. Without ' +
-                'saving, the file keeps its previous settings.',
+            detail: 'Saves volumes, mutes, coil assignments, sound presets, pan, cue and stop point into the file.',
             message: `Save the changed settings of "${pending.name}" into the MIDI file?`,
             title: 'Save song settings?',
         });

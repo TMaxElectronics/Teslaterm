@@ -190,9 +190,8 @@ function noteChangesOnce(kind: 'program' | 'glide', channel: number, changes: Ar
         `the ${thing} at the start (until the first change at ${songTime(changes[0].ms)})`;
     processIPC?.send(IPC_CONSTANTS_TO_RENDERER.noteFlash, {
         ms: PROGRAM_NOTE_MS,
-        text: `${name} changes its ${thing} ${changes.length} time${changes.length === 1 ? '' : 's'} during the ` +
-            `song (the ${kind === 'program' ? 'P' : 'G'}… marks on its lane). Only ${what} was replaced; the other ` +
-            'changes still happen as before.',
+        text: `${name} changes its ${thing} ${changes.length} time${changes.length === 1 ? '' : 's'} (the ` +
+            `${kind === 'program' ? 'P' : 'G'}… marks on its lane): only ${what} was replaced.`,
     });
 }
 

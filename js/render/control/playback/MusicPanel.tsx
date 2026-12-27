@@ -195,10 +195,9 @@ export function Playlist(props: {model: ScreenModel, openFiles: () => any, overl
     const clearAll = async () => {
         const ok = await ask({
             body: <>
-                <p>Remove all {songs.songs.length} songs from the playlist?</p>
-                {isPlaying(props.model.media) && <p>The song that is playing now stops.</p>}
-                <p className={'tt-note'}>The songs' settings (volumes, cue and stop points, …) are kept and come back
-                    when you add them again.</p>
+                <p>Remove all {songs.songs.length} songs from the playlist
+                    {isPlaying(props.model.media) ? ' and stop the one playing' : ''}?</p>
+                <p className={'tt-note'}>Their settings are kept for when you add them again.</p>
             </>,
             confirmLabel: 'Clear playlist',
             danger: true,
@@ -290,7 +289,7 @@ export function Playlist(props: {model: ScreenModel, openFiles: () => any, overl
         </div>
         <div ref={rows} className={'tt-playlist-rows' + (drag?.active ? ' tt-playlist-dragging' : '')}>
             {songs.songs.length === 0 && <div className={'tt-empty-note'}>
-                The playlist is empty.<br/>Use the open icon or the Open button.
+                The playlist is empty: open songs or drop them here.
             </div>}
             {songs.songs.map((name, i) => {
                 const current = i === songs.current;
@@ -718,9 +717,8 @@ function TrackRow(props: MusicPanelProps & {track: TrackInfo, isSid: boolean, vi
             panQuestionOpen = true;
             askPan({
                 body: <>
-                    <p>{track.name} changes its pan {panChanges} time{panChanges === 1 ? '' : 's'} in the file (the
-                        coloured bar under its notes: blue left, orange right).</p>
-                    <p>Turning the knob replaces all of them with one fixed pan for the whole song.</p>
+                    <p>The knob replaces the {panChanges} pan change{panChanges === 1 ? '' : 's'} of {track.name} with
+                        one fixed pan for the whole song.</p>
                 </>,
                 confirmLabel: 'Overwrite the pan changes',
                 title: 'Overwrite all existing pan data?',
@@ -1288,7 +1286,7 @@ export function MusicPanel(props: MusicPanelProps) {
             {vmsWarning && <div className={'tt-callout tt-callout-warn'}>
                 <div className={'tt-callout-title'}>VMS presets don't affect SID playback</div>
                 <div className={'tt-callout-text'}>
-                    The loaded song is a SID file. Changes to the VMS presets only change how MIDI songs sound.
+                    The loaded song is a SID file; presets only change how MIDI songs sound.
                 </div>
                 <div className={'tt-callout-buttons'}>
                     <button type={'button'} className={'btn btn-primary btn-sm'} onClick={props.openVMSEditor}>
@@ -1324,8 +1322,7 @@ export function MusicPanel(props: MusicPanelProps) {
                 <Icon name={'music-note-beamed'} className={'tt-load-icon'}/>
                 <div className={'tt-load-title'}>Load a song</div>
                 <div className={'tt-load-text'}>
-                    Open MIDI or SID files to add them to the playlist. You can also drop files anywhere on this
-                    window.
+                    Open MIDI or SID files, or drop them anywhere on this window.
                 </div>
                 <button type={'button'} className={'btn btn-primary'} onClick={openFiles}>Open file…</button>
             </div>}

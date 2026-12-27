@@ -109,10 +109,10 @@ function download(url: URL, file: string, onProgress: (percent: number) => void)
             });
             response.pipe(out);
             out.on('error', reject);
-            response.on('error', () => reject(new Error('The download was cut off. Try again.')));
+            response.on('error', () => reject(new Error('The download was cut off: try again.')));
             out.on('finish', () => {
                 if (!response.complete || (total > 0 && received !== total)) {
-                    reject(new Error('The download was cut off. Try again.'));
+                    reject(new Error('The download was cut off: try again.'));
                 } else {
                     resolve(hash.digest('hex'));
                 }
@@ -120,8 +120,7 @@ function download(url: URL, file: string, onProgress: (percent: number) => void)
         });
         request.on('timeout', () => request.destroy(new Error(`${DOWNLOAD_HOST} did not answer in time.`)));
         request.on('error', (e: NodeJS.ErrnoException) => reject(new Error(
-            `The compiler could not be downloaded: ${DOWNLOAD_HOST} can't be reached (${e.code || e.message}). ` +
-            'Building the simulator the first time needs an internet connection.')));
+            `The compiler could not be downloaded: ${DOWNLOAD_HOST} can't be reached (${e.code || e.message}).`)));
     });
 }
 
@@ -177,8 +176,7 @@ async function locate(progress: (text: string) => void): Promise<string> {
         const actual = await download(url, archive, (percent) =>
             progress(`Downloading the compiler (once)… ${percent} %`));
         if (actual !== entry.sha256) {
-            throw new Error('The downloaded compiler does not match its checksum (the file is damaged or was ' +
-                'replaced). It was not used.');
+            throw new Error('The downloaded compiler doesn\'t match its checksum, so it was not used.');
         }
         progress('Unpacking the compiler…');
         await fs.promises.rm(staging, {force: true, recursive: true});

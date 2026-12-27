@@ -76,8 +76,8 @@ class SimulatorProcess {
         let address = wslDistro === undefined ? '127.0.0.1' : undefined;
         this.ready = new Promise<SimulatorAddress>((resolve, reject) => {
             const timeout = setTimeout(() => {
-                reject(new Error('The simulator did not report its UDP port. It may be older than this Teslaterm ' +
-                    '(it needs the option --port): rebuild it.' + this.lastOutput()));
+                reject(new Error('The simulator didn\'t report its UDP port, so it may be too old: rebuild it.' +
+                    this.lastOutput()));
                 this.stop();
             }, START_TIMEOUT_MS);
             const onLine = (line: string) => {
@@ -93,8 +93,8 @@ class SimulatorProcess {
                     this.linuxPID = Number.parseInt(value, 10);
                 } else if (name === 'UD3SIM_MISSING') {
                     clearTimeout(timeout);
-                    reject(new Error(`The simulator program ${value} was not found. Choose another one in the ` +
-                        `coil's settings, or switch "Simulator" there to "Built by Teslaterm".`));
+                    reject(new Error(`The simulator program ${value} was not found: choose another one in the ` +
+                        `coil's settings, or "Built by Teslaterm".`));
                     this.missing = true;
                 } else if (name === 'UD3SIM_PORT' && address) {
                     clearTimeout(timeout);
@@ -107,18 +107,16 @@ class SimulatorProcess {
                 clearTimeout(timeout);
                 this.exited = true;
                 reject(err.code === 'ENOENT' && wslDistro !== undefined ?
-                    new Error('WSL was not found. On Windows the UD3 simulator runs in WSL (Windows Subsystem for ' +
-                        'Linux): install it (open a terminal, enter "wsl --install", restart the PC), then ' +
-                        'connect again.') :
+                    new Error('The simulator needs WSL on Windows: enter "wsl --install" in a terminal, restart ' +
+                        'the PC, then connect again.') :
                     new Error(`Could not start the simulator: ${err.message}`));
             });
             this.child.on('exit', (code) => {
                 clearTimeout(timeout);
                 this.exited = true;
                 reject(wslDistro !== undefined && !this.linuxPID && !this.missing ?
-                    new Error('On Windows the simulator runs in WSL (Windows Subsystem for Linux), and WSL did ' +
-                        'not start a Linux system. Install one: open a terminal, enter "wsl --install", restart ' +
-                        'the PC when it is done, then connect again.' + this.lastOutput()) :
+                    new Error('WSL didn\'t start a Linux system: enter "wsl --install" in a terminal, restart the ' +
+                        'PC, then connect again.' + this.lastOutput()) :
                     new Error(`The simulator stopped (exit code ${code}).` + this.lastOutput()));
             });
         });
@@ -262,13 +260,12 @@ export async function ensureSimulator(
             // (said again with every step: the first one can come before the coil's screen is there)
             const built = await ensureAutoSimulator((progress) => ipcs.coilMisc(coil).openToast(
                 'Simulated Coil',
-                'Getting the UD3 simulator ready (only needed the first time; the coil connects when it is ' +
-                `done). ${progress}`,
+                `Getting the UD3 simulator ready (only the first time): ${progress}`,
                 ToastSeverity.info, 'sim-build',
             ));
             if (built) {
                 ipcs.coilMisc(coil).openToast(
-                    'Simulated Coil', 'The UD3 simulator is built. Connecting…', ToastSeverity.info, 'sim-build',
+                    'Simulated Coil', 'The UD3 simulator is built, connecting…', ToastSeverity.info, 'sim-build',
                 );
             }
         }

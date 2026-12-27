@@ -244,8 +244,8 @@ export function warnPresetProblemOnce() {
     const first = getUIConfig().syncedConfig.midiPrograms[0];
     ipcs.misc.openGenericToast(
         'VMS presets',
-        `This song isn't prepared for the loaded VMS presets: ${problem}. Those parts play the default preset` +
-        (first ? ` "${first}"` : '') + '. Choose presets for its tracks to prepare it. (Shown once per song.)',
+        `This song isn't prepared for the loaded VMS presets (${problem}): those parts play the default preset` +
+        (first ? ` "${first}"` : '') + ' until you choose presets for its tracks.',
         ToastSeverity.warning,
     );
 }
@@ -476,8 +476,8 @@ function applyMixerStateFromMIDI(state: SavedMixerState, midi: MidiData) {
     if (matchedByName.length > 0) {
         ipcs.misc.openGenericToast(
             'Coil assignments',
-            `Matched by name only: ${matchedByName.join(', ')} (no unique coil ID from the firmware). Please check that ` +
-            'the tracks play on the right coils.',
+            `Matched by name only (no unique coil ID): ${matchedByName.join(', ')}; check that the tracks play on ` +
+            'the right coils.',
             ToastSeverity.warning,
             'coil-match-by-name',
         );

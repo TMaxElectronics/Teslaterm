@@ -198,6 +198,8 @@ export interface SettingInfo {
 
 const HALT_NOTE = ' (halts the coil briefly when sent).';
 const WATCHDOG_KILL = 'Stop with kill bit';
+// Watchdog 1 in firmware with watchdog_soft: an orderly disconnect sets the kill bit too
+export const WATCHDOG_KILL_HINT_SOFT = 'Link silence or disconnecting stops the coil with the kill bit until kill reset.';
 
 /** Plain names, units and hover hints of the settings Teslaterm knows. Settings a UD3 doesn't have aren't shown. */
 export const UD3_SETTING_LABELS: {[name: string]: SettingInfo} = {
@@ -552,7 +554,8 @@ export interface SettingContext {
 /**
  * Name, choices and hover hint of a setting for the coil at hand. The watchdog's value 0 means "no watchdog" in older
  * firmware; in firmware with watchdog_soft it pauses the output until the link is back, and only switches the watchdog
- * off in the stand-alone driver mode (autostart on and the external interrupter input on).
+ * off in the stand-alone driver mode (autostart on and the external interrupter input on). With watchdog_soft, 1 also
+ * sets the kill bit on an orderly disconnect.
  */
 export function settingInfo(name: string, context: SettingContext): SettingInfo | undefined {
     const info = UD3_SETTING_LABELS[name];
@@ -563,14 +566,15 @@ export function settingInfo(name: string, context: SettingContext): SettingInfo 
             standAlone ?
                 {hint: 'The watchdog is off: the coil keeps running without a host.', label: 'Off (stand-alone driver)'} :
                 {
-                    hint: 'Link silence for the timeout pauses the output; it goes on by itself when the link is back.',
+                    hint: 'Link silence pauses the output; it resumes when the link is back, and the external input ' +
+                        'stays on.',
                     label: 'Pause until the link is back',
                 };
         return {
             ...info,
             choices: [{label: WATCHDOG_KILL, value: 1}, {label: off.label, value: 0}],
-            hint: Number(context.value(name)) !== 0 ?
-                'Link silence for the timeout stops the coil with the kill bit; it stays off until kill reset.' : off.hint,
+            hint: Number(context.value(name)) === 0 ? off.hint : context.watchdogSoft ? WATCHDOG_KILL_HINT_SOFT :
+                'Link silence for the timeout stops the coil with the kill bit; it stays off until kill reset.',
         };
     } else if (name === 'watchdog_timeout') {
         return {

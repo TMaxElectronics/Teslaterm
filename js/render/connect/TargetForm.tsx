@@ -349,8 +349,8 @@ function SimBuildBox(props: {state: SimBuildState}) {
     } else if (state.built && info) {
         status = <><Icon name={'check-circle'}/> The simulator is ready: UD3 firmware {info.description}.</>;
     } else {
-        status = <>Not there yet: Teslaterm downloads and builds it when you connect (only the first time, it takes
-            about a minute and needs the internet).{where}</>;
+        status = <>Not there yet: Teslaterm builds it on the first connect (about a minute, needs the
+            internet).{where}</>;
     }
     const newer = !busy && info?.kind === 'release' && state.latestRelease &&
         isNewer(state.latestRelease, info.version);
@@ -434,18 +434,16 @@ function SimFields(props: TargetFormProps) {
     );
     const programNote = sim.program.trim() ?
         describeSimProgram(sim.program, IS_WINDOWS, sim.wslDistro) :
-        'Choose the simulator you built yourself: in the UD3 firmware source the file simulator/build/ud3sim (made ' +
-        'with "make" in the folder "simulator").' +
-        (IS_WINDOWS ? ' On Windows it is built and runs in WSL: the dialog opens in the Linux files.' : '');
+        'Choose simulator/build/ud3sim, built with "make" in the folder "simulator" of the UD3 source' +
+        (IS_WINDOWS ? ' (in WSL on Windows).' : '.');
     const cached = props.suggestions.cachedCoils;
     const sourceValue = sim.configSource === 'cached' ? 'cached:' + sim.cachedCoil : sim.configSource;
     const unknownCoil = sim.configSource === 'cached' && !cached.some((coil) => coil.name === sim.cachedCoil);
     const chooseFile = () => processIPC.send(IPC_CONSTANTS_TO_MAIN.connect.chooseSimConfigFile, id);
     const sourceNote = {
-        cached: 'The simulated coil starts with the settings this coil had when it was last connected. "Save to ' +
-            'EEPROM" on the simulated coil keeps changes until it stops; the kept settings stay as they are.',
-        default: 'Every start begins with the firmware\'s default settings. Like a new UD3 it reports an EEPROM ' +
-            'fault, since nothing is saved yet.',
+        cached: 'Starts with this coil\'s settings from its last connection; "Save to EEPROM" keeps changes until ' +
+            'the simulator stops.',
+        default: 'Starts with the firmware\'s default settings and, like a new UD3, reports an EEPROM fault.',
         file: sim.writeBack ?
             '"Save to EEPROM" on the simulated UD3 writes the settings into this file.' :
             'The file is only read: "Save to EEPROM" keeps changes until the simulator stops.',
@@ -586,8 +584,7 @@ export function TargetForm(props: TargetFormProps) {
     const browser = isSim ? undefined : isUDP ?
         <ConnectedDevices
             title={'UD3s found on the network'}
-            emptyText={'No UD3 found. Make sure it is powered and on the same network as one of the network cards ' +
-                'of this computer (all cards are searched).'}
+            emptyText={'No UD3 found: check that it is powered and on the same network as this computer.'}
             columnTitles={['Name', 'IP address', 'Found on']}
             rows={props.suggestions.udpDevices.map((dev) => ({
                 columns: [
@@ -609,7 +606,7 @@ export function TargetForm(props: TargetFormProps) {
         /> :
         <ConnectedDevices
             title={'Serial ports on this computer'}
-            emptyText={'No serial ports found. Check the USB cable and that the driver of the adapter is installed.'}
+            emptyText={'No serial ports found: check the USB cable and the adapter\'s driver.'}
             columnTitles={['Port', 'Manufacturer', 'Vendor ID', 'Product ID']}
             rows={props.suggestions.serialPorts.map((port) => ({
                 columns: [port.path, port.manufacturer || '', port.vendorID || '', port.productID || ''],

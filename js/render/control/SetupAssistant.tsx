@@ -7,6 +7,7 @@ import {processIPC} from "../ipc/IPCProvider";
 import {useIPCListener} from "../TTComponent";
 import {Hint, Icon} from "../TTWidgets";
 import {actions} from "./Actions";
+import {useCoilSettings} from "./settings/SettingsStore";
 import {
     SOFT_START_CYCLES,
     SOFT_START_LEVEL_SHARE,
@@ -34,7 +35,8 @@ interface Suggestion {
 interface Field {
     name: string;
     label: string;
-    explain: string;
+    // watchdogSoft: the UD3 firmware has the feature watchdog_soft
+    explain: string | ((watchdogSoft: boolean) => string);
     // get: the value of a setting as it stands in the assistant (undefined if the UD3 doesn't have it); option: this
     // field's setting. The suggestion is only offered (a button), never filled in by itself
     suggest?: (get: (name: string) => number | undefined, option: UD3ConfigOption) => Suggestion | undefined;
@@ -163,7 +165,9 @@ const STEPS: Step[] = [
                 label: 'Power supply scheme', name: 'ps_scheme'},
             {explain: 'Time in ms the charge relay waits before bridging the precharge resistors.',
                 label: 'Charge delay', name: 'charge_delay'},
-            {explain: '1: link silence for the timeout stops the coil with the kill bit (recommended).',
+            {explain: (watchdogSoft) => watchdogSoft ?
+                    '1: link silence or disconnecting stops the coil with the kill bit until kill reset (recommended).' :
+                    '1: link silence for the timeout stops the coil with the kill bit (recommended).',
                 label: 'Watchdog', name: 'watchdog'},
             {explain: 'How long the link may be silent before the watchdog acts, in ms.',
                 label: 'Watchdog timeout', name: 'watchdog_timeout'},
@@ -199,6 +203,7 @@ export function SetupAssistant(props: {
     const [edits, setEdits] = useState<{[name: string]: string}>({});
     const [step, setStep] = useState(0);
     const [done, setDone] = useState<string>();
+    const [{watchdogSoft}] = useCoilSettings(coil ?? 0);
     useEffect(() => {
         if (coil === undefined) {
             return;
@@ -292,7 +297,7 @@ export function SetupAssistant(props: {
                             </button>
                         </Hint>}
                         <div className={'tt-note'}>
-                            {field.explain}
+                            {typeof field.explain === 'function' ? field.explain(watchdogSoft) : field.explain}
                             {suggestion && ` Suggested: ${suggestion.shown} (${suggestion.why}).`}
                             {option.min !== undefined && option.max !== undefined &&
                                 ` (allowed: ${option.min} to ${option.max})`}
