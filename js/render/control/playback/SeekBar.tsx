@@ -22,9 +22,7 @@ export function SeekBar(props: {media: MediaState, className?: string}) {
         return Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
     };
     return <Hint
-        hint={canSeek ?
-            'Position in the song. Click or drag to jump there (also while stopped or paused). Arrow keys: ±2 s, ' +
-            'with Shift ±10 s.' :
+        hint={canSeek ? 'Position in the song; click or drag to jump there.' :
             'Position in the song (SID files can\'t jump to a position)'}
         className={'tt-progress-wrap ' + (props.className || '')}
     >

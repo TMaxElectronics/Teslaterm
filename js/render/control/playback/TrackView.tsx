@@ -267,9 +267,7 @@ export function PanBar(props: {timeline: SongTimeline, channel: number, view: Tr
         drawPanStrip(ctx, pans, view, width, height, resolveColor(element, 'var(--tt-text)'));
     }, [timeline, channel, view.startMs, view.lengthMs, theme]);
     const hint = <>
-        <b>Pan of this track over the song</b> (MIDI CC 10 from the file): blue = left, grey = centre, orange = right;
-        thin lines mark the changes. Each coil plays the pan against its stereo position (coil tab, Settings, "Stereo placement").
-        Right-click the track to record or draw the pan.
+        Pan of this track over the song: blue = left, grey = centre, orange = right.
         {hover && <><br/>Here: {hover}</>}
     </>;
     return <Hint hint={hint} className={'tt-panbar-anchor'} placement={'bottom'}>

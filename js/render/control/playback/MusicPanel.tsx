@@ -10,7 +10,6 @@ import {HoldButton, isKeyboardClick, useWheel} from "../Controls";
 import {twinHost} from "../../preview/TwinHost";
 import {MediaState} from "../../../common/IPCConstantsToRenderer";
 import {barAt, bpmAt, programChangeAt} from "../../../common/SongTimeline";
-import {stereoGain} from "../../../common/Stereo";
 import {
     MidiFileTools,
     PresetOffer,
@@ -193,8 +192,8 @@ export function Playlist(props: {model: ScreenModel, openFiles: () => any, overl
         {confirmDialog}
         <div className={'tt-panel-head'}>
             <span className={'tt-panel-title'}>Playlist</span>
-            <Hint hint={songs.shuffle ? 'Shuffle is on: the next song is picked at random (every song once before ' +
-                'any repeats). Click to play in list order.' : 'Shuffle: pick the next song at random'}>
+            <Hint hint={songs.shuffle ? 'Shuffle is on: songs play in random order; click to play in list order.' :
+                'Shuffle: pick the next song at random'}>
                 <button
                     type={'button'}
                     className={'tt-small-btn' + (songs.shuffle ? ' tt-small-btn-on' : '')}
@@ -208,8 +207,7 @@ export function Playlist(props: {model: ScreenModel, openFiles: () => any, overl
                     <Icon name={'folder2-open'}/>
                 </button>
             </Hint>
-            <Hint hint={'Save the playlist as a show bundle (.zip): all songs, their order and their settings ' +
-                '(volumes, mutes, sound presets, pan) in one file'}>
+            <Hint hint={'Save the playlist with all its songs and their settings as one show bundle (.zip).'}>
                 <button
                     type={'button'}
                     className={'tt-small-btn'}
@@ -227,8 +225,7 @@ export function Playlist(props: {model: ScreenModel, openFiles: () => any, overl
                     onClick={clearAll}
                 ><Icon name={'x-circle'}/></button>
             </Hint>
-            {layout?.canPin && <Hint hint={layout.pinned ?
-                'Unpin: hide the playlist to make room for the tracks. The List button on the left opens it again.' :
+            {layout?.canPin && <Hint hint={layout.pinned ? 'Hide the playlist to make room for the tracks.' :
                 'Pin the playlist next to the tracks'}>
                 <button
                     type={'button'}
@@ -305,7 +302,7 @@ export function Playlist(props: {model: ScreenModel, openFiles: () => any, overl
                         {songType(name)}
                     </span>
                     <SongName name={name} className={'tt-song-name'}
-                        hint={`${name} · Click: mark as next, double-click: load, drag: reorder`}/>
+                        hint={name}/>
                     {(current || next) && <span className={'tt-song-tag' + (current ? ' tt-song-tag-current' : '')}>
                         {current ? (playing ? 'PLAYING' : 'LOADED') : 'NEXT'}
                     </span>}
@@ -352,7 +349,7 @@ export function PlayPauseButton(props: {media: MediaState, className?: string}) 
     const {media} = props;
     const playing = isPlaying(media);
     if (playing && media.canPause) {
-        return <Hint hint={`Pause (${shortcutText('playPause')}): the coils stop, Play continues from here.`}>
+        return <Hint hint={`Pause (${shortcutText('playPause')}): Play continues from here.`}>
             <button
                 type={'button'}
                 className={'tt-transport-btn tt-transport-play ' + (props.className || '')}
@@ -381,12 +378,10 @@ function CueButton(props: {media: MediaState, position: number | undefined}) {
     const {media, position} = props;
     const cue = media.cueMs;
     const atCue = cue !== undefined && position !== undefined && Math.abs(position - cue) < 1;
-    const hint = (!media.canSeek ? 'Cue points need a song that can jump around in (MIDI and SID files)' :
+    const hint = (!media.canSeek ? 'Cue points need a MIDI or SID file' :
         atCue ? `Remove the cue point at ${formatTime(cue)}` :
-            cue !== undefined ? `Move the cue point (now at ${formatTime(cue)}) to the current position. Loading and ` +
-                'stopping the song go to the cue point, Stop twice to the real start.' :
-                'Set a cue point at the current position: loading and stopping the song go there, Stop twice to the ' +
-                'real start.') + ` (key ${shortcutText('cue')})`;
+            cue !== undefined ? `Move the cue point (now at ${formatTime(cue)}) here` :
+                'Set a cue point here: loading and stopping the song go there') + ` (${shortcutText('cue')})`;
     return <Hint hint={hint}>
         <button
             type={'button'}
@@ -409,11 +404,10 @@ function StopPointButton(props: {media: MediaState, position: number | undefined
     const atStop = stop !== undefined && position !== undefined && Math.abs(position - stop) < 1;
     const usable = media.type !== MediaFileType.none && position !== undefined && position > 0;
     const hint = (atStop ? `Remove the stop point at ${formatTime(stop)}` :
-        !usable ? (stop !== undefined ? `Stop point at ${formatTime(stop)}. Go to a position (or play to it) to ` +
-            'move it there.' : 'Stop point: play to (or jump to) where the song should end, then click here') :
-            stop !== undefined ? `Move the stop point (now at ${formatTime(stop)}) to the current position` :
-                'Set a stop point at the current position: playback ends there as if the song were over') +
-            ` (key ${shortcutText('stopPoint')})`;
+        !usable ? (stop !== undefined ? `Stop point at ${formatTime(stop)}` :
+            'Stop point: where the song should end') :
+            stop !== undefined ? `Move the stop point (now at ${formatTime(stop)}) here` :
+                'Set a stop point here: playback ends there') + ` (${shortcutText('stopPoint')})`;
     return <Hint hint={hint}>
         <button
             type={'button'}
@@ -436,8 +430,7 @@ function Transport(props: {model: ScreenModel}) {
     const bar = timeline && !timeline.timeBased && position !== undefined ? barAt(timeline, position) : undefined;
     const bpm = timeline && position !== undefined ? bpmAt(timeline, position) : undefined;
     return <div className={'tt-transport'}>
-        <Hint hint={media.canSeek ? `Back to the start of the song (${shortcutText('toStart')}). ${shortcutText('back5')} / ` +
-            `${shortcutText('forward5')}: 5 s back / forward.` :
+        <Hint hint={media.canSeek ? `Back to the start of the song (${shortcutText('toStart')})` :
             (playing ? 'Restart the song from the beginning' : 'Songs always start from the beginning')}>
             <button
                 type={'button'}
@@ -457,8 +450,7 @@ function Transport(props: {model: ScreenModel}) {
             ><Icon name={'skip-start-fill'}/></button>
         </Hint>
         <PlayPauseButton media={media}/>
-        <Hint hint={media.cueMs !== undefined ?
-            'Stop: back to the cue point, from anywhere. At the cue point: to the real start.' : 'Stop'}>
+        <Hint hint={media.cueMs !== undefined ? 'Stop and go back to the cue point.' : 'Stop'}>
             <button
                 type={'button'}
                 className={'tt-transport-btn'}
@@ -483,8 +475,8 @@ function Transport(props: {model: ScreenModel}) {
         {media.type === MediaFileType.midi && !props.model.showMode && <MidiFileTools/>}
         <div className={'tt-time-info'}>
             <div>
-                / {formatTime(media.durationMs)}{media.durationOpenEnded && <Hint hint={'The tune was still ' +
-                    'playing at the end of the preview scan (it probably loops): it may go on longer'}>
+                / {formatTime(media.durationMs)}{media.durationOpenEnded && <Hint hint={'The tune was still playing ' +
+                    'at the end of the scan, so it may go on longer.'}>
                     <span>+</span>
                 </Hint>}
                 {bar !== undefined && <span className={'tt-time-bar'}>
@@ -578,10 +570,8 @@ function ListenButton(props: {model: ScreenModel, track: TrackInfo, isSid: boole
         }
         return undefined;
     })();
-    const hint = on ?
-        'Listening on the PC. Click to stop.' :
-        problem || 'Listen on the PC: only the listened tracks play there, simulated with the settings of the coils ' +
-            'they are routed to, even if muted or not soloed. Doesn\'t change what the coils play.';
+    const hint = on ? 'Listening on the PC; click to stop.' : problem ||
+        'Listen to this track on the PC, as its coils would play it.';
     return <Hint hint={hint}>
         <button
             type={'button'}
@@ -658,7 +648,6 @@ function TrackRow(props: MusicPanelProps & {track: TrackInfo, isSid: boolean, vi
     const stopped = !isPlaying(model.media) && !isPaused(model.media);
     const activeChange = midiChannel !== undefined ?
         programChangeAt(model.timeline, midiChannel, positionNow(model.media) ?? 0) : undefined;
-    const programChanges = midiChannel !== undefined ? model.timeline?.programs?.[midiChannel]?.length ?? 0 : 0;
     // The file changes this track's pan during the song (bar under its notes); the knob replaces those changes
     const panChanges = midiChannel !== undefined ? (model.timeline?.pans?.[midiChannel]?.length ?? 1) - 1 : 0;
     const [panConfirm, askPan] = useConfirm();
@@ -688,9 +677,6 @@ function TrackRow(props: MusicPanelProps & {track: TrackInfo, isSid: boolean, vi
             });
         }
     };
-    // How loud each coil that plays this track plays it at the knob's pan (the UD3's stereo placement, Stereo.ts)
-    const panLevels = routedCoils.filter((c) => c.stereo !== undefined).map((c) => `${coilName(c)} ` +
-        (c.stereo ? `${Math.round(stereoGain(track.pan ?? 64, c.stereo) * 100)} %` : '100 % (no stereo settings)'));
     const shownProgram = activeChange ? activeChange.program : track.program;
     // A MIDI song: the program in effect at the play position (the file's program change there, also while playing,
     // else the program at the start; main/midi/MidiEdits.ts changeTrackProgram)
@@ -701,16 +687,9 @@ function TrackRow(props: MusicPanelProps & {track: TrackInfo, isSid: boolean, vi
             sendMidiEdit({channel: midiChannel, kind: 'trackProgram', program});
         }
     };
-    const programHint = live ? 'Sound preset (VMS program) for this channel: "Externally selected" plays the ' +
-        'program the MIDI input chooses, a preset replaces the input\'s program changes' :
-        programChanges === 0 ? 'Sound preset (VMS program) for this track' +
-            (shownProgram === undefined ? '. Default: the program the file chooses at its start; without one, the ' +
-                'coil keeps the program this channel had last.' : '') :
-        `Sound preset (VMS program). This track also changes its program ${programChanges} time` +
-        `${programChanges === 1 ? '' : 's'} in the file (marked P… on its lane): the list shows and changes the ` +
-        (activeChange ? `program change at ${formatTime(activeChange.ms)}, the one at the play position.` :
-            'program at the start, before the first change.') + ' Also while the song plays: the coils switch at ' +
-        'once, the other program changes stay as they are. Right-click the track to add or remove program changes.';
+    const programHint = live ? 'Sound preset (VMS program) for this channel' :
+        activeChange ? `Sound preset (VMS program) of the program change at ${formatTime(activeChange.ms)}` :
+            'Sound preset (VMS program) for this track';
     const openMenu = (ev: React.MouseEvent) => {
         if (midiChannel === undefined || model.showMode) {
             return;
@@ -788,23 +767,21 @@ function TrackRow(props: MusicPanelProps & {track: TrackInfo, isSid: boolean, vi
                 {!noise && !live && <span className={'tt-track-sub'}>
                     {props.isSid ? 'SID voice' : `Channel ${(track.id as number) + 1}`}
                 </span>}
-                {panArmed && <Hint hint={'Record pan is on: while the song plays, turning this track\'s Pan knob ' +
-                    '(or its X-Touch encoder) is recorded into the file, written when you stop. Click to switch it off.'}>
+                {panArmed && <Hint hint={'Record pan is on: turning the Pan knob while playing is recorded into the ' +
+                    'file.'}>
                     <button type={'button'} className={'tt-track-flag tt-track-flag-rec'}
                         onClick={() => sendMidiEdit({channel: midiChannel, kind: 'panRecord', on: false})}>
                         <Icon name={'record-fill'}/> Rec pan
                     </button>
                 </Hint>}
-                {drawPan && <Hint hint={'Drag over the tall lane to draw the pan (top left, centre line, bottom ' +
-                    'right; it snaps to steps). Only while the song is stopped. Click to finish drawing.'}>
+                {drawPan && <Hint hint={'Drawing the pan on the lane; click to finish.'}>
                     <button type={'button'} className={'tt-track-flag tt-track-flag-draw'}
                         onClick={() => setDrawPan(false)}>
                         <Icon name={'pencil'}/> Done drawing
                     </button>
                 </Hint>}
-                {panChanges > 0 && !drawPan && <Hint hint={`The file changes this track's pan ${panChanges} time` +
-                    `${panChanges === 1 ? '' : 's'} during the song: the bar under its notes shows it (blue left, ` +
-                    'grey centre, orange right). Turning the Pan knob replaces them with one fixed pan.'}>
+                {panChanges > 0 && !drawPan && <Hint hint={'The file changes this track\'s pan during the song; ' +
+                    'turning Pan replaces it with one fixed pan.'}>
                     <span className={'tt-track-flag'}>Pan changes</span>
                 </Hint>}
                 {midiChannel !== undefined && editState.sustainOff.includes(midiChannel) &&
@@ -841,9 +818,7 @@ function TrackRow(props: MusicPanelProps & {track: TrackInfo, isSid: boolean, vi
             max={63}
             label={'Pan'}
             format={(v) => v === 0 ? 'C' : (v < 0 ? 'L' : 'R') + Math.abs(v)}
-            hint={'Pan (MIDI CC 10, from the file). Each UD3 plays the pan against its stereo position' +
-                (panLevels.length ? `; at this pan: ${panLevels.join(', ')}` : '') +
-                '. Drag up or down, double-click centres it.'}
+            hint={'Pan of this track, from left to right (MIDI CC 10).'}
             onChange={(v) => setPan(v + 64)}
         />}
         {panConfirm}
@@ -852,8 +827,7 @@ function TrackRow(props: MusicPanelProps & {track: TrackInfo, isSid: boolean, vi
             defaultValue={100}
             label={'Track volume'}
             allowReset={model.allowReset}
-            hint={noise ? 'Noise volume. Double-click resets.' : 'Track volume (from the file). Drag up or down, ' +
-                'double-click resets to 100.'}
+            hint={noise ? 'Noise volume.' : 'Volume of this track.'}
             onChange={(v) => actions.setVolume({channel: track.id}, {volumePercent: v})}
         />
         </div>
@@ -901,8 +875,8 @@ function HypervoiceRow(props: {model: ScreenModel, track: TrackInfo}) {
     return <div className={'tt-track' + (off ? ' tt-track-silent' : '')}>
         <div className={'tt-track-main'}>
             <div className={'tt-track-buttons'}>
-                <Hint hint={off ? 'Hypervoice is off: each coil plays one SID voice at a time. Click to switch it on.' :
-                    'Mute Hypervoice: each coil then plays only one SID voice at a time'}>
+                <Hint hint={off ? 'Hypervoice is off: each coil plays one SID voice at a time; click to switch it on.' :
+                        'Mute Hypervoice: each coil then plays only one SID voice at a time'}>
                     <button
                         type={'button'}
                         className={'tt-mini' + (off ? ' tt-mini-warn' : '')}
@@ -1084,8 +1058,8 @@ function TrackList(props: MusicPanelProps) {
                 {sidInfo?.released && <span className={'tt-track-sub'}>{sidInfo.released}</span>}
             </span>
             <span className={'tt-spacer'}/>
-            {sidInfo && sidInfo.songs > 1 && <Hint hint={'A SID file can hold several tunes. Switching stops the ' +
-                'song; press Play to hear the chosen one.'}>
+            {sidInfo && sidInfo.songs > 1 && <Hint hint={'Which tune of the SID file to play (switching stops the ' +
+                'song).'}>
                 <label className={'tt-sid-subtune'}>
                     <span className={'tt-field-label'}>Tune</span>
                     <select

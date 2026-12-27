@@ -117,7 +117,7 @@ export function LiveInputBar() {
     }
     return <div className={'tt-live-bar'}>
         <Icon name={'keyboard'}/>
-        <Hint hint={'The MIDI keyboard or program on this computer whose notes play on the coils (only in Live mode)'}>
+        <Hint hint={'The MIDI keyboard or program on this computer whose notes play on the coils.'}>
             <span className={'tt-field-label'}>MIDI input</span>
         </Hint>
         <select

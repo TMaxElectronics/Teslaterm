@@ -136,7 +136,7 @@ export function TRPanel(props: TRPanelProps) {
                 max={sliders?.maxBPS || 1000}
                 defaultValue={20}
                 format={(v) => v.toFixed(0)}
-                hint={'How often the coil fires per second. Double-click resets to 20 Hz.'}
+                hint={'How often the coil fires per second.'}
                 onChange={(v) => {
                     setBps(v);
                     actions.setBPS(v);
@@ -161,8 +161,7 @@ export function TRPanel(props: TRPanelProps) {
                     title: `${coilName(c)}: limit ${c.sliders?.maxOntime ?? 0} µs`,
                     value: c.sliders?.maxOntime ?? 0,
                 }))}
-                hint={'No coil fires longer than this. The marks show the limit of each selected coil. ' +
-                    'Double-click resets to 0.'}
+                hint={'No coil fires longer than this; the marks show each coil\'s limit.'}
                 onChange={model.setMasterOntime}
             />
             <HFader
@@ -174,7 +173,7 @@ export function TRPanel(props: TRPanelProps) {
                 max={100}
                 defaultValue={100}
                 format={(v) => v.toFixed(0)}
-                hint={'Scales the volume (current) of every coil. Double-click resets to 100 %.'}
+                hint={'Scales the volume (current) of every coil.'}
                 onChange={(v) => {
                     setMasterVolume(v);
                     actions.setVolume({}, {volumePercent: v});
@@ -211,8 +210,8 @@ export function TRPanel(props: TRPanelProps) {
                             <Icon name={'stop-fill'}/> Stop TR <span className={'tt-kbd'}>Space</span>
                         </button>
                     </Hint> :
-                    <Hint hint={'Start TR on the selected coils. The master ontime is set to 0 µs first; then bring ' +
-                        `it up. (${shortcutText('playPause')})`} className={'tt-grow'}>
+                    <Hint hint={`Start TR on the selected coils, from 0 µs ontime (${shortcutText('playPause')})`}
+                        className={'tt-grow'}>
                         <button
                             type={'button'}
                             className={'btn btn-outline-primary tt-big-btn w-100'}
@@ -244,8 +243,7 @@ export function BurstControls(props: {model: ScreenModel}) {
         setBurstOff(result.burstOff);
     };
     return <>
-        <Hint hint={'Burst mode: the coil fires in bursts (Burst length) with pauses in between, instead ' +
-            'of continuously'}>
+        <Hint hint={'Burst mode: the coil fires in bursts with pauses in between.'}>
             <label className={'tt-check-label'}>
                 <input
                     type={'checkbox'}
@@ -285,8 +283,8 @@ export function BurstControls(props: {model: ScreenModel}) {
             defaultValue={DEFAULT_BURST_MS}
             disabled={!burst}
             format={(v) => v.toFixed(0)}
-            hint={burst ? 'How long the coil stays silent between bursts. Double-click resets to 500 ms.' :
-                'How long the coil stays silent between bursts. Switch on burst mode to use it.'}
+            hint={burst ? 'How long the coil stays silent between bursts.' :
+                        'How long the coil stays silent between bursts (needs burst mode).'}
             onChange={(v) => {
                 setBurstOff(v);
                 actions.setBurstOfftime(v);

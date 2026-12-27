@@ -208,8 +208,7 @@ export function TopBar(props: TopBarProps) {
             {modeButton('music', 'music-note-beamed', 'Music', 'Music mode: play MIDI and SID files')}
             {modeButton('tr', 'activity', 'TR', 'TR mode: the coils fire at a fixed frequency (transient mode)')}
             {(liveInputs || model.mode === 'live') && modeButton('live', 'keyboard', 'Live', 'Live mode: play from ' +
-                'a MIDI keyboard or program on this computer (or network MIDI), mixed per channel; songs don\'t play ' +
-                'meanwhile')}
+                'a MIDI keyboard or program on this computer.')}
         </div>
         {model.showMode ?
             <HoldButton
