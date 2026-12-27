@@ -202,7 +202,11 @@ export class TempoMap {
         }
         // Volume changes (CC 7) of tracks that fade (a channel of their own, changes after the first note)
         const volumes: {[channel: number]: Array<{ms: number, value: number}>} = {};
+        const sharedVolumes: number[] = [];
         for (const [channel, list] of channelVolumes(data)) {
+            if (list.shared && list.distinct > 1 && firstNotes.has(channel)) {
+                sharedVolumes.push(channel);
+            }
             if (!list.shared && list.changes.length > 0) {
                 volumes[channel] = [{ms: 0, value: list.start ?? 127},
                     ...list.changes.map((c) => ({ms: this.tickToMs(c.tick), value: c.value}))];
@@ -231,6 +235,7 @@ export class TempoMap {
             notes,
             pans,
             programs,
+            sharedVolumes,
             sustains,
             trackCounts,
             volumes,

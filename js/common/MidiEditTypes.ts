@@ -23,6 +23,8 @@ export type MidiEditRequest =
     {kind: 'removeAllGlides'} |
     // Several tracks of the file share this channel: all but the first move to free channels
     {kind: 'splitChannel', channel: number} |
+    // splitChannel for every channel that several tracks of the file share (one undo step)
+    {kind: 'splitAllChannels'} |
     // Removes a channel with all its events (a track of the file that only held it goes too)
     {kind: 'deleteTrack', channel: number} |
     // Removes the program changes after the start in all channels

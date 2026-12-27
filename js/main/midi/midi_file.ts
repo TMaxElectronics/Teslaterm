@@ -592,31 +592,6 @@ function warnAndCleanMultivalues<K, T>(map: Map<K, T[]>, message: (key: K, count
     return result;
 }
 
-// Songs whose channels with several volumes were already pointed out (once per song and session)
-const warnedVolumes = new Set<string>();
-
-/**
- * Channels with several different volumes (CC 7): file tracks that share the channel, or a volume that changes during
- * the song. The mixer has one volume per channel, which replaces them all (MidiRedirector.ts); it starts at 100 %.
- */
-function warnSeveralVolumes(volumesByChannel: Map<ChannelID, number[]>, shared: Set<ChannelID>) {
-    const withNotes = firstNoteTicks(currentMidiFile);
-    const channels = channelsOf(currentMidiFile)
-        .filter(({id}) => shared.has(id) && volumesByChannel.get(id)?.length > 1 && withNotes.has(id))
-        .map(({id, name}) => name ? `${id + 1} "${name}"` : `${id + 1}`);
-    if (channels.length === 0 || warnedVolumes.has(media_state.settingsKey)) {
-        return;
-    }
-    warnedVolumes.add(media_state.settingsKey);
-    ipcs.misc.openGenericToast(
-        'Track volumes',
-        `The file has several volumes (CC 7) for channel ${channels.join(', ')}: only the mixer's volume is used. ` +
-            'Right-click the track, "Move to free channels", to give its file tracks their own.',
-        ToastSeverity.warning,
-        'several-volumes',
-    );
-}
-
 function updateMixerState(mixer: SavedMixerState): LoadedMixerState {
     // TODO probably add a reset button
     try {
@@ -662,7 +637,7 @@ function updateMixerState(mixer: SavedMixerState): LoadedMixerState {
     // note (a fade) starts at 100 % instead, the file's volumes play scaled by it (MixerState.fileVolumeFactor)
     const fileVolumes = channelVolumes(currentMidiFile);
     const shared = new Set([...fileVolumes].filter(([, v]) => v.shared).map(([channel]) => channel));
-    warnSeveralVolumes(volumesByChannel, shared);
+    // Their different volumes are pointed out by the banner about shared channels (TrackTools.tsx SharedChannelsOffer)
     const volumeByChannel = new Map([...volumesByChannel].filter(([k, v]) => shared.has(k) && v.length === 1)
         .map(([k, v]) => [k, v[0]]));
     for (const [channel, volumes] of fileVolumes) {

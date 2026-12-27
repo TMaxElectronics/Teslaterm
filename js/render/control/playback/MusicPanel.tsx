@@ -13,6 +13,7 @@ import {barAt, bpmAt, programChangeAt} from "../../../common/SongTimeline";
 import {
     MidiFileTools,
     PresetOffer,
+    SharedChannelsOffer,
     sendMidiEdit,
     trackGlideMax,
     TrackMenuPosition,
@@ -1317,6 +1318,7 @@ export function MusicPanel(props: MusicPanelProps) {
                 {model.media.type === MediaFileType.midi &&
                     <PresetOffer model={model} programs={config?.midiPrograms || []}
                         drumPrograms={config?.midiDrumPrograms}/>}
+                {model.media.type === MediaFileType.midi && <SharedChannelsOffer model={model}/>}
                 <TrackList {...props}/>
             </> : <div className={'tt-load-card'}>
                 <Icon name={'music-note-beamed'} className={'tt-load-icon'}/>

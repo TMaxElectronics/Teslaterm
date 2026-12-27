@@ -31,6 +31,8 @@ export function isTrackStart(firstNotes: Map<number, number>, channel: number, t
 export interface ChannelVolumes {
     // Several tracks of the file use the channel: their volumes are ignored (one mixer track, one volume)
     shared: boolean;
+    // How many different CC 7 values the file has for the channel
+    distinct: number;
     // The volume at the start: the last CC 7 up to the first note; undefined if there is none there
     start?: number;
     // CC 7 after the first note that change the volume (a fade), in order: these play, scaled by the track's volume
@@ -58,7 +60,9 @@ export function channelVolumes(data: MidiData): Map<number, ChannelVolumes> {
     for (const [channel, list] of events) {
         // Same tick: the later file track, as played
         list.sort((a, b) => a.tick - b.tick);
-        const volumes: ChannelVolumes = {changes: [], shared: (tracksOf.get(channel)?.size ?? 0) > 1};
+        const volumes: ChannelVolumes = {
+            changes: [], distinct: new Set(list.map((e) => e.value)).size, shared: (tracksOf.get(channel)?.size ?? 0) > 1,
+        };
         for (const event of list) {
             const last = volumes.changes[volumes.changes.length - 1]?.value ?? volumes.start ?? 127;
             if (isTrackStart(firstNotes, channel, event.tick)) {

@@ -20,6 +20,8 @@ export interface SongTimeline {
     // Channels with a track of their own whose volume (CC 7) changes after the start (a fade): the volume at the start
     // (0 ms; 127 if the file sets none there), then every change, sorted. They play scaled by the track's volume
     volumes?: {[channel: number]: Array<{ms: number, value: number}>};
+    // Channels shared by several tracks of the file that have different volumes (CC 7): ignored, one mixer volume
+    sharedVolumes?: number[];
     // SID songs: no tempo, `bars` are whole seconds and the ruler shows times instead of bar numbers
     timeBased?: boolean;
     // MIDI songs: per channel, one entry per note (same order as `notes`): how long (ms) the note keeps sounding after

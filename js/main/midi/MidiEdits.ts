@@ -266,6 +266,29 @@ function writeRecordedPan() {
     }
 }
 
+/** MIDI channels that several tracks of the file use */
+function sharedChannels(data: typeof currentMidiFile) {
+    const tracksOf = new Map<number, number>();
+    for (const track of data.tracks) {
+        new Set(track.filter((e) => 'channel' in e).map((e) => (e as {channel: number}).channel))
+            .forEach((channel) => tracksOf.set(channel, (tracksOf.get(channel) ?? 0) + 1));
+    }
+    return [...tracksOf].filter(([, count]) => count > 1).map(([channel]) => channel).sort((a, b) => a - b);
+}
+
+/** Tracks moved off a shared channel start with its preset and glide time */
+function takeOverChannelSettings(channel: number, moves: Array<{to: number}>) {
+    const mixer = getMixer();
+    const program = mixer?.getProgramFor(channel);
+    if (mixer && program !== undefined) {
+        moves.forEach((m) => mixer.setProgramForChannel(m.to, program));
+    }
+    const glide = mixer?.getGlideFor(channel);
+    if (mixer && glide !== undefined) {
+        moves.forEach((m) => mixer.setGlideForChannel(m.to, glide));
+    }
+}
+
 /** Pan as the knob shows it: C, L1..L64, R1..R63 */
 function panText(pan: number) {
     return pan === 64 ? 'C' : pan < 64 ? `L${64 - pan}` : `R${pan - 64}`;
@@ -408,17 +431,28 @@ async function handle(request: MidiEditRequest) {
                 }
                 return moves.map((m) => `${m.name ?? `Track ${m.track + 1}`} -> channel ${m.to + 1}`).join(', ');
             });
-            // The moved tracks start with the shared channel's preset
-            const mixer = getMixer();
-            const program = mixer?.getProgramFor(request.channel);
-            if (mixer && program !== undefined) {
-                moves.forEach((m) => mixer.setProgramForChannel(m.to, program));
+            takeOverChannelSettings(request.channel, moves);
+            break;
+        }
+        case 'splitAllChannels': {
+            const movesByChannel = new Map<number, ReturnType<typeof splitChannel>>();
+            let staying = 0;
+            editData((data) => {
+                for (const channel of sharedChannels(data)) {
+                    const sharing = data.tracks.filter((t) => t.some((e) => 'channel' in e && e.channel === channel));
+                    const moves = splitChannel(data, channel);
+                    movesByChannel.set(channel, moves);
+                    staying += sharing.length - 1 - moves.length;
+                }
+                const moved = [...movesByChannel.values()].reduce((n, moves) => n + moves.length, 0);
+                // Tracks that stay shared: a warning (it pops up), the rest only goes to the log
+                return staying > 0 ? undefined : `${moved} track${moved === 1 ? '' : 's'} moved to free channels.`;
+            });
+            if (staying > 0) {
+                toast(`${staying} track${staying === 1 ? '' : 's'} still share${staying === 1 ? 's' : ''} a channel: ` +
+                    'no free channel left.', ToastSeverity.warning);
             }
-            // ... and its glide time
-            const glide = mixer?.getGlideFor(request.channel);
-            if (mixer && glide !== undefined) {
-                moves.forEach((m) => mixer.setGlideForChannel(m.to, glide));
-            }
+            movesByChannel.forEach((moves, channel) => takeOverChannelSettings(channel, moves));
             break;
         }
         case 'deleteTrack':

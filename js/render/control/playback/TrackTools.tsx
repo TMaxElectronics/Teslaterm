@@ -377,3 +377,47 @@ export function PresetOffer(props: {model: ScreenModel, programs: string[], drum
         </Hint>
     </div>;
 }
+
+// Songs whose banner about shared channels was answered (moved or left as it is): not shown again in this session
+const answeredSharedChannels = new Set<string>();
+
+/**
+ * Several tracks of the MIDI file use one channel: they share one row and one set of settings (and their different
+ * volumes are ignored). Offers to move them onto free channels ("Move to free channels" for every shared channel).
+ */
+export function SharedChannelsOffer(props: {model: ScreenModel}) {
+    const {model} = props;
+    const [, setAnswered] = useState(0);
+    const counts = model.timeline?.trackCounts ?? {};
+    const shared = Object.entries(counts).filter(([, n]) => n > 1).map(([channel, n]) => ({channel: Number(channel), n}));
+    const key = model.media.title;
+    if (shared.length === 0 || model.showMode || answeredSharedChannels.has(key)) {
+        return null;
+    }
+    const answer = (split: boolean) => {
+        answeredSharedChannels.add(key);
+        setAnswered((n) => n + 1);
+        if (split) {
+            sendMidiEdit({kind: 'splitAllChannels'});
+        }
+    };
+    const tracks = shared.reduce((sum, s) => sum + s.n, 0);
+    const channels = shared.map((s) => s.channel + 1).join(', ');
+    const volumes = (model.timeline?.sharedVolumes?.length ?? 0) > 0;
+    const stopped = !isPlaying(model.media) && !isPaused(model.media);
+    return <div className={'tt-log-prompt'}>
+        {tracks} tracks of this file share channel{shared.length === 1 ? '' : 's'} {channels}, so they share one set
+        of settings{volumes ? ' and their different volumes are ignored' : ''}.
+        <span className={'tt-spacer'}/>
+        <Hint hint={stopped ? 'Gives every track of the file a channel of its own (undo with Ctrl+Z).' :
+            'Stop the song first'}>
+            <button type={'button'} className={'btn btn-outline-primary btn-sm'} disabled={!stopped}
+                onClick={() => answer(true)}>
+                Move to free channels
+            </button>
+        </Hint>
+        <button type={'button'} className={'btn btn-outline-secondary btn-sm'} onClick={() => answer(false)}>
+            Leave as it is
+        </button>
+    </div>;
+}
