@@ -1,3 +1,5 @@
+// First: it settles the application's name and data folder, which the other modules use
+import {windowIcon} from "./AppName";
 import {app, BrowserWindow} from "electron";
 import * as path from "path";
 import {init} from "./init";
@@ -22,6 +24,7 @@ function createWindow() {
     init();
     // Create the browser window.
     mainWindow = new BrowserWindow({
+        ...windowIcon(),
         webPreferences: {
             // TODO the goal is for both of these to be removed at some point
             nodeIntegration: true,

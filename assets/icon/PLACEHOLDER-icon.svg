@@ -1,0 +1,19 @@
+<!-- PLACEHOLDER icon, drawn for the first test builds: to be replaced by the real one (see README.md in this folder) -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+    <rect x="32" y="32" width="960" height="960" rx="200" fill="#1c1c1c"/>
+    <!-- Spark -->
+    <path d="M560 300 L690 215 L668 165 L850 90 L742 190 L770 236 L600 330 Z" fill="#ffb066"/>
+    <!-- Toroid -->
+    <rect x="222" y="292" width="580" height="150" rx="75" fill="#ff7000"/>
+    <!-- Secondary winding -->
+    <g fill="#ff7000">
+        <rect x="392" y="472" width="240" height="34" rx="17"/>
+        <rect x="392" y="526" width="240" height="34" rx="17"/>
+        <rect x="392" y="580" width="240" height="34" rx="17"/>
+        <rect x="392" y="634" width="240" height="34" rx="17"/>
+        <rect x="392" y="688" width="240" height="34" rx="17"/>
+        <rect x="392" y="742" width="240" height="34" rx="17"/>
+    </g>
+    <!-- Primary and base -->
+    <rect x="292" y="800" width="440" height="60" rx="30" fill="#e6e6e6"/>
+</svg>

@@ -13,6 +13,7 @@
     "dist-mac": "npm run tsc && node ud3synth/build.js --if-needed && node scripts/electron-builder.js --mac dmg zip --x64 --arm64 --publish never"
   },
   "main": "js/main/main_electron.js",
+  "desktopName": "teslaterm.desktop",
   "dependencies": {
     "@fontsource/inter": "^5.3.0",
     "@fontsource/jetbrains-mono": "^5.3.0",
@@ -59,12 +60,15 @@
   },
   "build": {
     "appId": "teslaterm",
+    "productName": "Teslaterm",
+    "icon": "assets/icon/PLACEHOLDER-icon.png",
     "win": {
       "artifactName": "electron/${productName}-windows.${ext}"
     },
     "linux": {
       "artifactName": "electron/${productName}-linux.${ext}",
       "category": "Utility",
+      "executableName": "teslaterm",
       "synopsis": "Control software for UD3 Tesla coil drivers",
       "desktop": {
         "entry": {
@@ -109,6 +113,8 @@
       "!tt-ui-config.json",
       "!config.ini",
       "!scripts/**",
+      "!assets/icon/*.svg",
+      "!assets/icon/*.md",
       "!dist/**",
       "!tt-*.zip",
       "!**/*.tmp.*",
