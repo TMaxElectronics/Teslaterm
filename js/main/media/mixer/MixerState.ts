@@ -19,7 +19,7 @@ import {
     updateDefaultVolumes,
 } from "../../UIConfigHandler";
 import {clearPanRecording, recordPan} from "../../midi/PanRecorder";
-import {fileGlideChangeAt, fileProgramChangeAt} from "../../midi/midi_file";
+import {fileGlideChangeAt, fileProgramChangeAt, fileVolumeAt} from "../../midi/midi_file";
 import {isSID, media_state, setSongFinishedHandler} from "../media_player";
 import {NUM_SPECIFIC_FADERS, VolumeMap} from "../VolumeMap";
 import {makeMixer, PhysicalMixer} from "./PhysicalMixer";
@@ -43,6 +43,9 @@ export class MixerState {
     // The file's glide time at the start (CC 5 at tick 0) per channel: what the glide fader shows without a setting
     private readonly fileGlides = new Map<ChannelID, number>();
     private nameByVoice: Map<ChannelID, string> = new Map<ChannelID, string>();
+    // Tracks that fade (the file changes their volume after their first note): the file's volume (CC 7 value) the
+    // player last sent, or that is in effect where playback starts or jumps to; the track's volume scales it
+    private readonly fileVolumes = new Map<ChannelID, number>();
     private readonly volumes: VolumeMap = new VolumeMap();
     // See songSettingsApplied
     private songLoads = 0;
@@ -276,6 +279,11 @@ export class MixerState {
         }
         const sends: Array<Promise<any>> = [];
         for (const channel of this.volumes.getChannelMap()) {
+            const fileVolume = typeof channel === 'number' ?
+                fileVolumeAt(channel, atMs ?? media_state.positionMs ?? 0) : undefined;
+            if (fileVolume !== undefined) {
+                this.fileVolumes.set(channel, fileVolume);
+            }
             // The program in effect at the position (a program change of the file after the start, e.g. on resume);
             // one beyond the loaded presets plays the first one, as when the player sends it (MidiRedirector)
             const inEffect = this.getProgramInEffect(channel, atMs);
@@ -293,14 +301,36 @@ export class MixerState {
                 sends.push(sendGlide(channel, glide));
             }
             forEachCoil((coil) => {
-                sends.push(sendVolume(coil, channel, this.volumes.getCoilVoiceMultiplier(coil, channel) * 100));
+                sends.push(sendVolume(coil, channel, this.getVolumeMultiplier(coil, channel) * 100));
             });
         }
         await Promise.all(sends);
     }
 
     public getVolumeMultiplier(coil: CoilID, channel: ChannelID) {
-        return this.volumes.getCoilVoiceMultiplier(coil, channel);
+        return this.volumes.getCoilVoiceMultiplier(coil, channel) * this.fileVolumeFactor(channel);
+    }
+
+    /**
+     * A track that fades: the file's volume at the moment, 0..1 (1 for every other track: there the track's volume
+     * alone applies, the file's CC 7 at the start is its start value)
+     */
+    public fileVolumeFactor(channel: VolumeChannel): number {
+        if (typeof channel !== 'number' || media_state.live) {
+            return 1;
+        }
+        const value = this.fileVolumes.get(channel) ?? fileVolumeAt(channel, 0);
+        return value === undefined ? 1 : value / 127;
+    }
+
+    /** The player sent a volume (CC 7) of the file: a track that fades follows it. False for any other track */
+    public setFileVolume(channel: ChannelID, value: number): boolean {
+        if (typeof channel !== 'number' || media_state.live || fileVolumeAt(channel, 0) === undefined) {
+            return false;
+        }
+        this.fileVolumes.set(channel, value);
+        notifyPreviewVolumesChanged();
+        return true;
     }
 
     public getCoilVolumeMultiplier(coil: CoilID) {
@@ -321,7 +351,7 @@ export class MixerState {
     public getListenVolume(coil: CoilID, channel: ChannelID) {
         const track = this.volumes.getVolumeSetting({channel}).volumePercent;
         const onCoil = this.volumes.getVolumeSetting({coil, channel}).volumePercent;
-        return track / 100 * onCoil / 100;
+        return track / 100 * onCoil / 100 * this.fileVolumeFactor(channel);
     }
 
     public getCurrentLayer() {
@@ -413,6 +443,7 @@ export class MixerState {
 
     public resetBeforeSongLoad() {
         notifyPreviewSongChanged();
+        this.fileVolumes.clear();
         // "Record pan" belongs to the song that was loaded
         clearPanRecording();
         this.programByVoice.clear();
@@ -598,7 +629,7 @@ export class MixerState {
                 ]);
             }
         } else {
-            const volumeFraction = this.volumes.getCoilVoiceMultiplier(coil, channel);
+            const volumeFraction = this.getVolumeMultiplier(coil, channel);
             if (media_state.midiLike) {
                 await sendVolume(coil, channel, volumeFraction * 100);
             } else {

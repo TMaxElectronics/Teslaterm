@@ -78,7 +78,8 @@ export function trackLevel(channel: VolumeChannel) {
         return 0;
     }
     const sid = isSID(media_state.type);
-    return channelLevel(channel, sid, !sid && hasVelocityGain(channel));
+    // A track that fades: the file's volume at the moment is part of the song's level
+    return channelLevel(channel, sid, !sid && hasVelocityGain(channel)) * (getMixer()?.fileVolumeFactor(channel) ?? 1);
 }
 
 function sendToScreen() {

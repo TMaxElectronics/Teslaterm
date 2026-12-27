@@ -1,7 +1,7 @@
 import {MidiData} from "midi-file";
 import {NOTE_FIELDS, SongTimeline} from "../../common/SongTimeline";
 import {GLIDE_CC_KEY} from "../../common/Glide";
-import {firstNoteTicks, isTrackStart} from "./SongStart";
+import {channelVolumes, firstNoteTicks, isTrackStart} from "./SongStart";
 
 const DEFAULT_US_PER_QUARTER = 500_000;
 
@@ -200,6 +200,14 @@ export class TempoMap {
             track.forEach((e) => 'channel' in e && channels.add(e.channel));
             channels.forEach((c) => trackCounts[c] = (trackCounts[c] ?? 0) + 1);
         }
+        // Volume changes (CC 7) of tracks that fade (a channel of their own, changes after the first note)
+        const volumes: {[channel: number]: Array<{ms: number, value: number}>} = {};
+        for (const [channel, list] of channelVolumes(data)) {
+            if (!list.shared && list.changes.length > 0) {
+                volumes[channel] = [{ms: 0, value: list.start ?? 127},
+                    ...list.changes.map((c) => ({ms: this.tickToMs(c.tick), value: c.value}))];
+            }
+        }
         // Sorted by start time; the sustain time goes into its own list (only channels with a held note)
         const notes: {[channel: number]: number[]} = {};
         const sustains: {[channel: number]: number[]} = {};
@@ -225,6 +233,7 @@ export class TempoMap {
             programs,
             sustains,
             trackCounts,
+            volumes,
             tempos: this.segments.map((s) => ({bpm: 60_000_000 / s.usPerQuarter, ms: s.ms})),
         };
     }

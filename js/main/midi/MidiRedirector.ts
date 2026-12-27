@@ -62,6 +62,11 @@ async function redirectVolumeChange(channel: ChannelID, value: number): Promise<
         setExternalVolume(channel, value / 127);
     }
     const mixer = getMixer();
+    // A song's track that fades (its own channel, volume changes after its first note) follows the file's volume, scaled
+    // by the track's; any other CC 7 of a song only sends the mixer's volume again
+    if (!media_state.live) {
+        mixer?.setFileVolume(channel, value);
+    }
     if (mixer) {
         await forEachCoilAsync(async (coil) => {
             const volume = mixer.getVolumeMultiplier(coil, channel);

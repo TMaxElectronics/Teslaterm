@@ -1,7 +1,7 @@
 import {IPC_CONSTANTS_TO_RENDERER} from "../../common/IPCConstantsToRenderer";
-import {glideChangeAt, programChangeAt, SongTimeline} from "../../common/SongTimeline";
+import {glideChangeAt, programChangeAt, SongTimeline, volumeAt} from "../../common/SongTimeline";
 import {GLIDE_CC_KEY} from "../../common/Glide";
-import {firstNoteTicks, isTrackStart} from "./SongStart";
+import {channelVolumes, firstNoteTicks, isTrackStart} from "./SongStart";
 import {TempoMap} from "./TempoMap";
 import * as crypto from "crypto";
 import fs from "fs";
@@ -599,10 +599,10 @@ const warnedVolumes = new Set<string>();
  * Channels with several different volumes (CC 7): file tracks that share the channel, or a volume that changes during
  * the song. The mixer has one volume per channel, which replaces them all (MidiRedirector.ts); it starts at 100 %.
  */
-function warnSeveralVolumes(volumesByChannel: Map<ChannelID, number[]>) {
+function warnSeveralVolumes(volumesByChannel: Map<ChannelID, number[]>, shared: Set<ChannelID>) {
     const withNotes = firstNoteTicks(currentMidiFile);
     const channels = channelsOf(currentMidiFile)
-        .filter(({id}) => volumesByChannel.get(id)?.length > 1 && withNotes.has(id))
+        .filter(({id}) => shared.has(id) && volumesByChannel.get(id)?.length > 1 && withNotes.has(id))
         .map(({id, name}) => name ? `${id + 1} "${name}"` : `${id + 1}`);
     if (channels.length === 0 || warnedVolumes.has(media_state.settingsKey)) {
         return;
@@ -610,7 +610,8 @@ function warnSeveralVolumes(volumesByChannel: Map<ChannelID, number[]>) {
     warnedVolumes.add(media_state.settingsKey);
     ipcs.misc.openGenericToast(
         'Track volumes',
-        `The file has several volumes (CC 7) for channel ${channels.join(', ')}: only the mixer's volume is used.`,
+        `The file has several volumes (CC 7) for channel ${channels.join(', ')}: only the mixer's volume is used. ` +
+            'Right-click the track, "Move to free channels", to give its file tracks their own.',
         ToastSeverity.warning,
         'several-volumes',
     );
@@ -656,8 +657,19 @@ function updateMixerState(mixer: SavedMixerState): LoadedMixerState {
     const nameByTrack = warnAndCleanMultivalues(namesByTrack, (t, n) => `Have ${n} names for track ${t}`);
     const trackByChannel = warnAndCleanMultivalues(tracksByChannel, (k, n) => `${n} tracks access channel ${k}`);
     const programByChannel = warnAndCleanMultivalues(programsByChannel, (k, n) => `Channel ${k} has ${n} programs`);
-    warnSeveralVolumes(volumesByChannel);
-    const volumeByChannel = new Map([...volumesByChannel].filter(([, v]) => v.length === 1).map(([k, v]) => [k, v[0]]));
+    // Several file tracks on one channel: one volume for all of them, only if they agree (else the mixer's alone).
+    // A channel of its own: its volume at the start (SongStart.ts); a track whose volume changes after its first
+    // note (a fade) starts at 100 % instead, the file's volumes play scaled by it (MixerState.fileVolumeFactor)
+    const fileVolumes = channelVolumes(currentMidiFile);
+    const shared = new Set([...fileVolumes].filter(([, v]) => v.shared).map(([channel]) => channel));
+    warnSeveralVolumes(volumesByChannel, shared);
+    const volumeByChannel = new Map([...volumesByChannel].filter(([k, v]) => shared.has(k) && v.length === 1)
+        .map(([k, v]) => [k, v[0]]));
+    for (const [channel, volumes] of fileVolumes) {
+        if (!volumes.shared && volumes.changes.length === 0 && volumes.start !== undefined) {
+            volumeByChannel.set(channel, volumes.start * (100 / 127));
+        }
+    }
     uniqueChannels.sort((a, b) => a - b);
 
     const result: LoadedMixerState = {
@@ -763,6 +775,14 @@ export let currentTempoMap: TempoMap | undefined;
 let currentTimeline: SongTimeline | undefined;
 
 /** The file's own pan of a channel at a position (undefined if the file doesn't change it during the song) */
+/**
+ * The file's volume (CC 7 value) of a track that fades (a channel of its own whose volume changes after its first
+ * note) at a position; undefined for every other track (the mixer's volume alone applies there)
+ */
+export function fileVolumeAt(channel: number, ms: number): number | undefined {
+    return volumeAt(currentTimeline, channel, ms);
+}
+
 export function filePanAt(channel: number, ms: number): number | undefined {
     const pans = currentTimeline?.pans?.[channel];
     if (!pans) {

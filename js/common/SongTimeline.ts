@@ -17,6 +17,9 @@ export interface SongTimeline {
     // Glide time changes (CC 5) after the start per MIDI channel, sorted (the one at the start is the track's glide
     // setting, like the program)
     glides?: {[channel: number]: Array<{ms: number, value: number}>};
+    // Channels with a track of their own whose volume (CC 7) changes after the start (a fade): the volume at the start
+    // (0 ms; 127 if the file sets none there), then every change, sorted. They play scaled by the track's volume
+    volumes?: {[channel: number]: Array<{ms: number, value: number}>};
     // SID songs: no tempo, `bars` are whole seconds and the ruler shows times instead of bar numbers
     timeBased?: boolean;
     // MIDI songs: per channel, one entry per note (same order as `notes`): how long (ms) the note keeps sounding after
@@ -72,6 +75,16 @@ export function glideChangeAt(timeline: SongTimeline | undefined, channel: numbe
         }
     }
     return found;
+}
+
+/** The file's volume (CC 7 value) of a fading channel at a position; undefined if the channel doesn't fade */
+export function volumeAt(timeline: SongTimeline | undefined, channel: number, ms: number): number | undefined {
+    const list = timeline?.volumes?.[channel];
+    if (!list) {
+        return undefined;
+    }
+    const index = lastAtOrBefore(list.map((v) => v.ms), ms);
+    return list[Math.max(0, index)].value;
 }
 
 /** Bar number (1-based) at a time */
