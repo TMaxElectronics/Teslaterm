@@ -44,6 +44,9 @@ export const FEATURE_VMS_DELAY_BLOCK = "vms_delay_block";
 // UD3 firmware with the VMS burst length (known value burstLength = 44: N pulses, then quiet). Missing = older firmware
 // (ignores it, the note plays continuously)
 export const FEATURE_VMS_BURST = "vms_burst";
+// UD3 firmware where the VMS noise percentage sets the depth of the timing jitter (100 % = up to a quarter of the period,
+// 17 ms at most, 50 % = half). Missing = older firmware: nearly on/off, a few percent already give the full effect
+export const FEATURE_VMS_NOISE_DEPTH = "vms_noise_depth";
 // UD3 firmware that sends the tuning sweep as data ("tune sweep" / "tune stop", TT_TUNE_* frames). Missing = older
 // firmware (only "tune", which draws a picture)
 export const FEATURE_TUNE_DATA = "tune_data";

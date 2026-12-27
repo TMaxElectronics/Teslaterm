@@ -620,6 +620,22 @@ export function validateProgram(program: Program): Issue[] {
             }
         }
         issues.push(...checkBurst(map, label, mapIndex, roles));
+        // Noise turns HyperVoice off (SignalGenerator: no HyperVoice pulses while a voice has noise)
+        const connected = map.blocks.filter((b) => roles.get(b.uid) !== 'unconnected' && changesValue(b));
+        const noise = connected.find((b) => b.target === KnownValue.noise && !(b.modulation.type === ModulationType.step &&
+            b.targetFactor.type === 'constant' && b.targetFactor.value <= 0));
+        const hyperVoice = connected.find((b) => b.target === KnownValue.HyperVoice_Count &&
+            !(b.modulation.type === ModulationType.step && b.targetFactor.type === 'constant' &&
+                b.targetFactor.value < 1));
+        if (noise && hyperVoice) {
+            issues.push({
+                blockId: noise.uid,
+                level: 'info',
+                mapIndex,
+                message: `${label} uses noise (block #${noise.uid}) and HyperVoice (block #${hyperVoice.uid}). While ` +
+                    'the noise is above 0 %, the UD3 plays no HyperVoice pulses.',
+            });
+        }
         if (!broken) {
             issues.push(...checkStuckNotes(map, label, mapIndex));
         }

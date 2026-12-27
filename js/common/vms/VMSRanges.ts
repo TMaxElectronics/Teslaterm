@@ -5,6 +5,7 @@ import {
     FullVMSData,
     KnownValue,
     Modulation,
+    ModulationType,
     RANGE_SCALE_FACTORS,
     RangeScale,
 } from "./VMS";
@@ -145,6 +146,17 @@ export function usesRangeScale(programs: FullVMSData) {
 export function programsUsingBurst(programs: FullVMSData): number[] {
     return programs.map((program, index) => program.maps.some((map) => map.blocks.some((block) =>
         changesValue(block) && block.target === KnownValue.burstLength)) ? index : -1).filter((i) => i >= 0);
+}
+
+/**
+ * Programs with noise somewhere between 0 and 100 % (anything but a Jump to 0 or to 100 % or more): older UD3 firmware
+ * (without vms_noise_depth) plays that nearly as full noise, current firmware and the PC synth as that depth
+ */
+export function programsUsingPartialNoise(programs: FullVMSData): number[] {
+    return programs.map((program, index) => program.maps.some((map) => map.blocks.some((block) =>
+        changesValue(block) && block.target === KnownValue.noise && !(block.modulation.type === ModulationType.step &&
+            block.targetFactor.type === 'constant' && (block.targetFactor.value <= 0 || block.targetFactor.value >= 1))))
+        ? index : -1).filter((i) => i >= 0);
 }
 
 /**

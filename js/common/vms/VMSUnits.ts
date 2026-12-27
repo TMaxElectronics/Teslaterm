@@ -48,9 +48,12 @@ const TARGETS: {[value: number]: UnitInfo} = {
     [KnownValue.volume]: percent('Volume', 'Loudness: sets the current of each pulse, between the coil\'s min and max ' +
         'current. 100 % = the note\'s full volume (range volume × MIDI volume × velocity × pan). 0 % stops the ' +
         'pulses. Notes start at 0 %.'),
-    [KnownValue.noise]: percent('Noise', 'Random jitter of the pulse timing (a rough, hissing sound). 100 % = up to ' +
-        '±17 ms, but never more than a quarter of the note\'s period, so a few % already give the full effect on ' +
-        'most notes (A4: about 3 %). Any noise makes the pulses 1.5× longer and turns HyperVoice off.'),
+    // UD3 firmware with vms_noise_depth sets the depth; older firmware: nearly on/off (C7 full from 1 %, A4 from 3 %,
+    // A2 from 13 %), SessionVMS says so for such coils
+    [KnownValue.noise]: percent('Noise', 'Random jitter of the pulse timing: a rough, hissing sound. 100 % = the ' +
+        'pulses wander by up to a quarter of the note\'s period (17 ms at most), 50 % = half of that, 0 % = none. ' +
+        'Noise makes the pulses longer (up to 1.5×) and turns HyperVoice off. Older UD3 firmware: a few % already ' +
+        'give the full effect.'),
     [KnownValue.HyperVoice_Volume]: percent('HyperVoice volume', 'Volume of the extra HyperVoice pulses, in % of ' +
         'the note volume. Needs a HyperVoice count of 1 or more.'),
     [KnownValue.frequency]: {

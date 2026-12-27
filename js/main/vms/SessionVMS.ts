@@ -19,6 +19,7 @@ import {sendBlocks} from "./VMSWireSerializer";
 import {countVMSBlockFrames, parseVMSFrames} from "../../common/vms/VMSWireParser";
 import {
     programsUsingBurst,
+    programsUsingPartialNoise,
     programsUsingPortamento,
     usesRangeScale,
     withoutRangeScale,
@@ -126,6 +127,16 @@ function showFirmwareLimits(coil: CoilID, coilName: string, programs: FullVMSDat
                 `play only a few pulses play continuously there instead. Used in program${used.length > 1 ? 's' : ''} ` +
                 `${listText(used.map((i) => programLabel(programs, i)), 6)}. A UD3 firmware update makes them play ` +
                 'as set.');
+        }
+    }
+    if (!support.noiseDepth) {
+        const used = programsUsingPartialNoise(programs);
+        if (used.length > 0) {
+            once('noise', `The UD3 firmware of ${coilName} is older: there the noise is nearly on or off, a few ` +
+                'percent already give the full effect on most notes (A4 from 3 %). So noise between 0 and 100 % ' +
+                `sounds stronger there than in the preview. Used in program${used.length > 1 ? 's' : ''} ` +
+                `${listText(used.map((i) => programLabel(programs, i)), 6)}. A UD3 firmware update makes it play as ` +
+                'set.');
         }
     }
 }
