@@ -336,8 +336,8 @@ uint32_t ud3synth_any_voice_on(void) {
 
 /*
  * The values the VMS blocks set on the most recently started voice (a key held, else one still sounding), for the
- * editor's value overlay: ontime, volume, frequency, noise, circ1..4, HyperVoice count, volume, phase (firmware
- * factors, 1e6 = 1.0). Returns 0 if no voice sounds.
+ * editor's value overlay: ontime, volume, frequency, noise, circ1..4, HyperVoice count, volume, phase, burst length
+ * (firmware factors, 1e6 = 1.0; burst length 1e6 = 1 pulse, 0 = no burst). Returns 0 if no voice sounds.
  *
  * When a voice started is noticed here, at every call (the worklet asks about every 20 ms): a voice that is on now and
  * was off at the last call gets the next number, the highest number is the newest.
@@ -349,7 +349,7 @@ static uint32_t voice_start_counter;
 uint32_t ud3synth_voice_values(int32_t *out) {
     static const KNOWN_VALUE values[] = {
         onTime, volume, frequency, noise, circ1, circ2, circ3, circ4, HyperVoice_Count, HyperVoice_Volume,
-        HyperVoice_Phase,
+        HyperVoice_Phase, burstLength,
     };
     for (uint32_t output = 0; output < SIGGEN_OUTPUTCOUNT; ++output) {
         for (uint32_t voice = 0; voice < SIGGEN_VOICECOUNT; ++voice) {

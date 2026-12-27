@@ -19,10 +19,11 @@
  * Messages to the page:
  *   {type: 'ready'}  {type: 'error', message}
  *   {type: 'state', blocks: number[], voiceOn: boolean, timeMs, values?: number[], audioLevel: number,
- *    dutyPercent?: number}
+ *    dutyPercent?: number, stuck?: {blockId?, volume, onTime, note?}[]}
  *     (values: see ud3synth_voice_values; audioLevel: mean magnitude of the output since the last state, 0..1;
  *     dutyPercent: ontime of the pulses since the last state per elapsed time, i.e. the duty cycle the coil would
- *     fire at; undefined with an engine build that doesn't count it)
+ *     fire at; undefined with an engine build that doesn't count it; stuck: voices the firmware's safety net silenced
+ *     since the last state (see ud3synth_take_stuck), [] if none, undefined with an engine build without it)
  *   {type: 'alarm', message, value}  {type: 'log', text}
  *   {type: 'closed'}                 answer to close; nothing follows it
  *   {type: 'live', alive, rendering, loaded}   answer to debugLive: engine objects not yet collected, engines whose
@@ -33,7 +34,9 @@ const SCRATCH_INPUT = 0;      // input bytes for MIDI and VMS frames
 const SCRATCH_BLOCKS = 3072;  // running block IDs (uint16)
 const MAX_BLOCKS = 256;
 const SCRATCH_VALUES = 3584;  // voice values (int32 x VOICE_VALUES)
-const VOICE_VALUES = 11;
+const VOICE_VALUES = 12;  // 3584 + 4 x 12 = 3632, within the 4096 bytes of scratch
+const SCRATCH_STUCK = 3648;   // voices the firmware's safety net cut (int32 x 4 x MAX_STUCK), up to 3776 of 4096
+const MAX_STUCK = 8;
 const MAX_VOL = 32767;
 const STATE_INTERVAL_FRAMES = 1024;
 // Level meter: the mean of the output's magnitude (its integral over time), linear. A coil's loudness comes from how much
@@ -370,10 +373,25 @@ class UD3SynthProcessor extends AudioWorkletProcessor {
                 this.exports.ud3synth_voice_values(this.scratch + SCRATCH_VALUES) ?
                 Array.from({length: VOICE_VALUES}, (_, i) =>
                     new DataView(this.memory.buffer).getInt32(this.scratch + SCRATCH_VALUES + 4 * i, true)) : undefined;
+            // Voices the safety net cut since the last state (ud3synth_take_stuck); older engine builds don't report them
+            const stuckCount = this.exports.ud3synth_take_stuck ?
+                this.exports.ud3synth_take_stuck(this.scratch + SCRATCH_STUCK, MAX_STUCK) : 0;
+            const stuckView = new DataView(this.memory.buffer);
+            const stuck = this.exports.ud3synth_take_stuck ? Array.from({length: stuckCount}, (_, i) => {
+                const at = this.scratch + SCRATCH_STUCK + 16 * i;
+                const id = stuckView.getInt32(at, true), note = stuckView.getInt32(at + 12, true);
+                return {
+                    blockId: id < 0 ? undefined : id,
+                    note: note < 0 ? undefined : note,
+                    onTime: stuckView.getInt32(at + 8, true),
+                    volume: stuckView.getInt32(at + 4, true),
+                };
+            }) : undefined;
             this.port.postMessage({
                 blocks: ids,
                 audioLevel: this.takeAudioLevel(),
                 dutyPercent,
+                stuck,
                 values,
                 timeMs: Number(this.exports.ud3synth_time_ms()),
                 type: 'state',
