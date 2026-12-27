@@ -74,14 +74,11 @@ export function StuckNoteWarning(props: {engine?: PreviewEngine, programs: Progr
         <div>
             <div className={'tt-vstuck-title'}>This note would get stuck on a coil</div>
             <div>
-                {note} in <b>{shown.programName}</b> had no block left running after {block}, while its volume was
-                still {Math.round(voice.volume / 1e4)} %. Nothing in the preset could turn it off any more. The preview
-                cuts it off here, and so does current UD3 firmware, but older firmware keeps it playing.
+                {note} in <b>{shown.programName}</b> had nothing left running after {block} at
+                {' '}{Math.round(voice.volume / 1e4)} % volume, so older firmware keeps playing it.
             </div>
             <div className={'tt-note'}>
-                Fix: the blocks that may be running when the key is released need an off block (their bottom dot),
-                and the release has to end with the volume at 0 (e.g. a Jump to 0 %) or with a burst. While the key is
-                held, end with a sustain block.
+                Fix: give the release an off block (bottom dot) that ends at volume 0 or with a burst.
             </div>
         </div>
         <Hint hint={'Close this warning until the presets change or the preview starts again.'} placement={'top'}>

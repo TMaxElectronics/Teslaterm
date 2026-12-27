@@ -298,10 +298,10 @@ function RunningCoil(props: {coil: FirmwareCoilState, index: number, dischargedV
                     <Icon name={'exclamation-triangle-fill'}/>
                     <span>
                         {coil.confirmReason === 'stillCharged' ?
-                            <>The bus voltage doesn't drop below {props.dischargedVolts} V. Only continue if you have
-                                checked that the bus is discharged (e.g. with a meter): the reading may be off.</> :
-                            <>Teslaterm can't read the bus voltage of this coil. Check that the bus is switched off and
-                                discharged before you continue.</>}
+                            <>The bus stays above {props.dischargedVolts} V: only continue if a meter shows it is
+                                discharged.</> :
+                            <>Teslaterm can't read this bus voltage: only continue if the bus is off and
+                                discharged.</>}
                         {tooShort && <strong> Hold the button until it is filled.</strong>}
                     </span>
                 </div>
@@ -380,9 +380,7 @@ function ReleasePanel(props: ReleasePanelProps) {
         </div>
         {!state.enabled ? <div className={'tt-fw-release-row'}>
             <span>
-                The online check is switched off, so Teslaterm doesn't contact github.com. Switch it on to look up
-                and download the newest release (it also checks for new releases once a day; see "Updates…" on the
-                connect screen).
+                The online check is off: switch it on to get releases from github.com.
             </span>
             <Button size={'sm'} onClick={() => updateActions.setEnabled(true)}>Switch the online check on</Button>
         </div> : !release ? <div className={'tt-fw-release-row'}>
@@ -431,26 +429,23 @@ function ReleasePanel(props: ReleasePanelProps) {
                     last connected ({formatDate(c.seen.seenAt)})
                 </div>)}
                 {distinct.length > 1 && <div className={'tt-fw-warn-text'}>
-                    <Icon name={'exclamation-triangle'}/> The selected coils have different boards. One update installs
-                    one file: update the {distinct.join(' and the ')} coils in separate runs.
+                    <Icon name={'exclamation-triangle'}/> The selected coils have different boards: update
+                    the {distinct.join(' and the ')} coils in separate runs.
                 </div>}
                 {(props.coils.length === 0 || knownTargets.length < props.coils.length) && <div>
-                    <Icon name={'info-circle'}/> {props.coils.length === 0 ? 'No coil is selected yet. ' :
-                        knownTargets.length === 0 ? 'The board of the selected coils is not known (older firmware ' +
-                            'doesn\'t report it): look at the UD3 and choose. ' :
-                            'The board of some selected coils is not known (older firmware doesn\'t report it). '}
-                    {BOARD_HELP.TQFP}. {BOARD_HELP.QFN}.
+                    <Icon name={'info-circle'}/> {props.coils.length === 0 ? 'No coil is selected yet.' :
+                        knownTargets.length === 0 ? 'The board of the selected coils is unknown: look at the UD3 and ' +
+                            'choose (hover a board for help).' :
+                            'The board of some selected coils is unknown (hover a board for help).'}
                 </div>}
                 <div>
-                    <Icon name={'shield-check'}/> Safety net: before anything is written, the UD3's bootloader reports
-                    its chip, and a file made for the other board's chip is refused. A UD3 that reports its board
-                    (newer firmware) is checked against the file even before that. Neither check can tell whether a
-                    firmware version suits your coil.
+                    <Icon name={'shield-check'}/> A file for the other board's chip is refused, but nothing checks
+                    whether a version suits your coil.
                 </div>
                 {custom.map((c) => <div key={c.name} className={'tt-fw-warn-text'}>
                     <Icon name={'exclamation-triangle'}/> {c.name} runs a custom firmware
-                    build, {describeFirmware(c.seen.version).replace(/^Custom firmware, /, '')}. Installing the
-                    release replaces it.
+                    build ({describeFirmware(c.seen.version).replace(/^Custom firmware, /, '')}), which the release
+                    replaces.
                 </div>)}
             </div>
         </>}
@@ -635,8 +630,8 @@ export function FirmwareUpdate(props: FirmwareUpdateProps) {
         const release = hasUD3 ? state.files.ud3?.release : undefined;
         const board = firmwareTargetOf(seenFor(c)?.version);
         return release && board && board !== release.target ?
-            `The chosen file is for ${release.target} boards, but this UD3 reported a ${board} board when it was ` +
-            'last connected. If that is still the UD3 at this address, the update will refuse it.' : undefined;
+            `The file is for ${release.target} boards, but this UD3 last reported a ${board} board, so the update ` +
+            'will likely refuse it.' : undefined;
     };
     const customChosen = hasUD3 ? chosen.filter((c) => {
         const version = seenFor(c)?.version;
@@ -660,8 +655,8 @@ export function FirmwareUpdate(props: FirmwareUpdateProps) {
             return `${duplicate.name}: ${problemFor(duplicate)}`;
         }
         if (chosen.some((c) => installsFor(c).length === 0)) {
-            return 'A selected coil gets nothing (a Fibernet firmware needs a network connection and a running ' +
-                'UD3): deselect it';
+            return 'A selected coil gets nothing (Fibernet firmware needs a network link and a running UD3): ' +
+                'deselect it';
         }
         return undefined;
     })();
@@ -707,8 +702,8 @@ export function FirmwareUpdate(props: FirmwareUpdateProps) {
             <div className={'tt-fw-header-text'}>
                 <h1 className={'tt-fw-title'}>Firmware update</h1>
                 <div className={'tt-card-subtitle'}>
-                    Every coil gets the kill bit and its bus switched off, and its settings are saved. Flashing only
-                    starts once all buses are discharged.
+                    Every coil is made safe (kill bit, bus off, settings saved) and flashing waits for all buses to
+                    discharge.
                 </div>
             </div>
             <Button
@@ -798,10 +793,8 @@ export function FirmwareUpdate(props: FirmwareUpdateProps) {
                 {setup && recovering.length > 0 && <div className={'tt-fw-recovery-note'}>
                     <Icon name={'life-preserver'}/>
                     <span>
-                        Firmware recovery for <strong>{recovering.map((c) => c.name).join(', ')}</strong>: the UD3 did
-                        not answer, so "Already in the bootloader" is switched on. Teslaterm then only talks to the
-                        Fibernet (network interface), which writes the firmware to the UD3 again. Choose a firmware
-                        file above, or get the latest release from GitHub, then start the update.
+                        Recovery for <strong>{recovering.map((c) => c.name).join(', ')}</strong>: the UD3 didn't
+                        answer, so the Fibernet writes the firmware again once you choose a file and start.
                     </span>
                 </div>}
                 {setup ? candidates.length === 0 ?
@@ -852,9 +845,8 @@ export function FirmwareUpdate(props: FirmwareUpdateProps) {
                 <div className={'tt-fw-final-text'}>
                     <strong>Ready to update {chosen.length === 1 ? `"${chosen[0].name}"` : `${chosen.length} coils`}?</strong>
                     <span>
-                        Teslaterm connects to {chosen.length === 1 ? 'the coil' : 'every coil'}, saves its settings,
-                        sets the kill bit, switches the bus off and waits for it to discharge. Don't power off or unplug
-                        a coil while it is flashed.
+                        Teslaterm makes {chosen.length === 1 ? 'the coil' : 'every coil'} safe first; don't power off
+                        or unplug a coil while it is flashed.
                         {customChosen.length > 0 && <strong className={'tt-fw-warn-text'}>
                             {' '}{customChosen.map((c) => c.name).join(', ')} {customChosen.length === 1 ? 'runs' : 'run'} a
                             custom firmware build: this update replaces it.
@@ -869,7 +861,7 @@ export function FirmwareUpdate(props: FirmwareUpdateProps) {
                     <span className={'spinner-border spinner-border-sm'} role={'status'}/>
                     {waitingForUser > 0 ?
                         `Waiting for you to confirm ${waitingForUser === 1 ? 'one bus' : `${waitingForUser} buses`}` :
-                        'Making the coils safe. Nothing has been written yet.'}
+                        'Making the coils safe; nothing has been written yet.'}
                 </div>
                 <Button variant={'outline-secondary'} onClick={() => processIPC.send(channels.cancel, undefined)}>
                     Cancel
@@ -877,13 +869,13 @@ export function FirmwareUpdate(props: FirmwareUpdateProps) {
             </>}
             {state.phase === 'updating' && <div className={'tt-fw-footer-info'}>
                 <Icon name={'exclamation-triangle-fill'} className={'tt-fw-warn-text'}/>
-                Updating. Don't power off or unplug the coils.
+                Updating: don't power off or unplug the coils.
             </div>}
             {(state.phase === 'finished' || state.phase === 'aborted') && <>
                 <div className={'tt-fw-footer-info'}>
                     {state.phase === 'finished' ?
-                        'The coils are disconnected. Connect them as usual from the connect screen.' :
-                        'Nothing was flashed. Check the log, then try again.'}
+                        'The coils are disconnected; connect them as usual from the connect screen.' :
+                        'Nothing was flashed: check the log, then try again.'}
                 </div>
                 <Button onClick={() => processIPC.send(channels.reset, undefined)}>
                     <Icon name={'arrow-counterclockwise'}/> {state.phase === 'finished' ? 'New update' : 'Back to setup'}

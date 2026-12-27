@@ -48,54 +48,53 @@ interface Step {
 
 const STEPS: Step[] = [
     {
-        fields: [{explain: 'Shown in Teslaterm and on the X-Touch, at most 15 characters. Use one that tells your ' +
+        fields: [{explain: 'Shown in Teslaterm and on the X-Touch, at most 15 characters, so pick one that tells your ' +
                 'coils apart.', label: 'Name of the coil', name: 'ud_name'}],
-        intro: 'This assistant goes through the settings a UD3 needs to run a coil safely. Nothing is sent before ' +
-            'the last step, where you see every change.',
+        intro: 'This assistant goes through the settings a UD3 needs to run a coil safely and sends nothing ' +
+            'before the last step.',
         title: 'Name',
     },
     {
         fields: [
             {explain: 'Turns of the feedback current transformer (CT1) around the primary lead, e.g. 50 or 100.',
                 label: 'Feedback CT turns', name: 'ct1_ratio'},
-            {explain: 'Resistor on the feedback CT in ohms. Together with the turns it sets how the current is ' +
-                    'measured: a wrong value makes all current limits wrong.', label: 'Feedback CT burden',
+            {explain: 'Resistor on the feedback CT in ohms; a wrong value makes all current limits wrong.',
+                label: 'Feedback CT burden',
                 name: 'ct1_burden'},
             {explain: '0: the second CT measures current, 1: a voltage measurement is used instead.',
                 label: 'Bus CT type', name: 'ct2_type'},
             {explain: 'Turns of the bus current transformer (CT2).', label: 'Bus CT turns', name: 'ct2_ratio'},
             {explain: 'Burden resistor of the bus CT in ohms.', label: 'Bus CT burden', name: 'ct2_burden'},
         ],
-        intro: 'The UD3 measures the primary current through current transformers. These values have to match your ' +
-            'hardware, or every current limit is off.',
+        intro: 'These values have to match your current transformers, or every current limit is off.',
         title: 'Current transformers',
     },
     {
         fields: [
-            {explain: 'The UD3 stops a pulse when the primary current reaches this. Stay well below what your bridge ' +
-                    'can switch.', label: 'Max current', name: 'max_tr_current'},
-            {explain: 'The current a pulse starts with at the lowest power. Usually a small part of the maximum.',
+            {explain: 'The UD3 stops a pulse at this primary current: stay well below what your bridge can switch.',
+                label: 'Max current', name: 'max_tr_current'},
+            {explain: 'The current a pulse starts with at the lowest power, usually a small part of the maximum.',
                 label: 'Min current', name: 'min_tr_current'},
-            {explain: 'Longest ontime of one pulse in µs. Longer pulses mean longer sparks and more stress.',
+            {explain: 'Longest ontime of one pulse in µs: longer pulses mean longer sparks and more stress.',
                 label: 'Max ontime', name: 'max_tr_pw'},
             {explain: 'Highest pulse rate (interrupter frequency) in Hz.', label: 'Max pulse rate',
                 name: 'max_tr_prf'},
-            {explain: 'Highest share of the time the coil may fire, in %. This limits the average power; Music ' +
-                    'mode duty faders are fractions of it.', label: 'Max duty cycle', name: 'max_tr_duty'},
+            {explain: 'Highest share of the time the coil may fire, in %, which limits the average power.',
+                label: 'Max duty cycle', name: 'max_tr_duty'},
         ],
         intro: 'The limits protect the coil: no setting in Teslaterm can go beyond them.',
         title: 'Limits',
     },
     {
         fields: [
-            {explain: 'Resonant frequency of the coil in kHz (start value for the first cycles before the feedback ' +
-                    'takes over). A wrong value can cause feedback errors.', label: 'Resonant frequency',
+            {explain: 'Resonant frequency in kHz for the first cycles; a wrong value can cause feedback errors.',
+                label: 'Resonant frequency',
                 name: 'start_freq'},
             {explain: 'Number of cycles driven at the start frequency before the feedback is used.',
                 label: 'Start cycles', name: 'start_cycles'},
-            {explain: 'Phase lead in ns to make up for the delays of the gate drive. Usually a few hundred ns.',
+            {explain: 'Phase lead in ns to make up for the gate drive delays, usually a few hundred ns.',
                 label: 'Lead time', name: 'lead_time'},
-            {explain: 'Feedback errors per second that stop the coil (0: off). They show missing or bad feedback.',
+            {explain: 'Feedback errors per second that stop the coil (0: off).',
                 label: 'Max feedback errors', name: 'max_fb_errors'},
             {explain: 'Current at which the UD3 switches from the start frequency to the feedback.',
                 label: 'Min feedback current', name: 'min_fb_current'},
@@ -124,8 +123,7 @@ const STEPS: Step[] = [
                 },
             },
             {
-                explain: 'How long a pulse keeps the soft start current limit, in µs. Only used while the soft ' +
-                    'start current is above 0.',
+                explain: 'How long a pulse keeps the soft start current limit, in µs.',
                 label: 'Soft start time',
                 name: 'softstart_time',
                 suggest: (get, option) => {
@@ -139,10 +137,8 @@ const STEPS: Step[] = [
                 },
             },
         ],
-        intro: 'Optional. With soft start every pulse begins with a lower current limit and gets its normal limit a ' +
-            'moment later. It helps coils whose sparks start in the wrong place (not at the breakout point) when a ' +
-            'pulse begins at full power. If your sparks start where they should, or you don\'t know yet, leave the ' +
-            'current at 0 (off); you can switch it on later in the Settings tab.',
+        intro: 'Optional: soft start begins every pulse with a lower current limit, which helps when sparks start ' +
+            'in the wrong place (leave it at 0 if unsure).',
         title: 'Soft start',
     },
     {
@@ -238,7 +234,7 @@ export function SetupAssistant(props: {
             window.setTimeout(() => actions.saveEEPROM(coil), 500);
         }
         setDone(save ? 'The settings were sent and saved to the EEPROM.' :
-            'The settings were sent. They are lost when the UD3 is switched off until you save them to the EEPROM.');
+            'The settings were sent; save them to the EEPROM or they are lost at power-off.');
     };
     const current = steps[step];
     // A setting's value as it stands in the assistant, for the suggestions

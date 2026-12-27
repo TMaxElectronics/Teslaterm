@@ -24,7 +24,7 @@ export interface SettingGroup {
 }
 
 export const OTHER_SECTION: SettingSection = {
-    description: 'Settings this version of Teslaterm does not know yet. The texts are the UD3\'s own.',
+    description: 'Settings this version of Teslaterm doesn\'t know yet, with the UD3\'s own texts.',
     icon: 'three-dots',
     id: 'other',
     title: 'Other',
@@ -52,8 +52,7 @@ export const UD3_SETTING_SECTIONS: SettingSection[] = [
         title: 'Feedback and pulse start',
     },
     {
-        description: 'What the coil may never exceed: ontime, pulse rate, duty cycle and primary current. Also the ' +
-            'soft start of each pulse.',
+        description: 'What the coil may never exceed (ontime, pulse rate, duty, primary current), and soft start.',
         groups: [
             {names: ['max_tr_pw', 'max_tr_prf', 'max_tr_duty'], title: 'Pulse limits'},
             {names: ['max_tr_current', 'min_tr_current'], title: 'Primary current'},
@@ -114,7 +113,7 @@ export const UD3_SETTING_SECTIONS: SettingSection[] = [
         title: 'QCW',
     },
     {
-        description: 'The current transformers (CTs). They have to match your hardware, or every current limit is off.',
+        description: 'The current transformers: they have to match your hardware, or every current limit is off.',
         groups: [
             {names: ['ct1_ratio', 'ct1_burden', 'prim_rms_tau'], prefixes: ['ct1_'],
                 title: 'Primary current (feedback CT)'},
@@ -168,7 +167,7 @@ export const UD3_SETTING_SECTIONS: SettingSection[] = [
         title: 'Name and connection',
     },
     {
-        description: 'Board revision, gate drive voltage and extra hardware. Set once for your board.',
+        description: 'Board revision, gate drive voltage and extra hardware, set once for your board.',
         icon: 'cpu',
         id: 'hardware',
         names: ['hw_rev', 'vdrive', 'uvlo_analog', 'd_factor', 'pca9685', 'ivo_led', 'hwGauge_cfg'],

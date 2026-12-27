@@ -95,8 +95,8 @@ function BoardRevisionRow(props: {revision: number, state: CoilSettingsState}) {
             </Hint>
             <div className={'tt-set-help'}>Reported by the board, cannot be changed</div>
             {differs && <div className={'tt-set-help'}>
-                The value stored in this UD3 is “{revisionName(Number(stored.current))}”. Current UD3 firmware
-                corrects this by itself at every start.
+                Stored in this UD3: “{revisionName(Number(stored.current))}” (current firmware corrects it at every
+                start).
             </div>}
         </div>
         <div className={'tt-set-row-field'}>
@@ -484,8 +484,8 @@ export function SettingsTab(props: SettingsTabProps) {
             const fileRevision = data[BOARD_REVISION_SETTING];
             setImportNote(state.boardRevision !== undefined && fileRevision !== undefined &&
                 Number(fileRevision) !== state.boardRevision ?
-                `The file's board revision (${revisionName(Number(fileRevision))}) was left out: this board reports ` +
-                `its own (${revisionName(state.boardRevision)}).` : undefined);
+                `The file's board revision was left out: this board reports its own ` +
+                `(${revisionName(state.boardRevision)}).` : undefined);
             store.editAll(Object.fromEntries(state.options
                 .filter((o) => !o.local && data[o.name] !== undefined && !sameValue(String(data[o.name]), o.current))
                 .map((o) => [o.name, String(data[o.name])])));

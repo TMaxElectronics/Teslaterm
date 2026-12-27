@@ -200,7 +200,7 @@ export function SignalPanel(props: {coil: number, active: boolean, offlineNote: 
     if (state?.error) {
         const timedOut = /timed out/i.test(state.error);
         return <div className={'tt-empty-note'}>
-            {timedOut ? 'This coil does not report its hardware signals. That needs a newer UD3 firmware.' :
+            {timedOut ? 'This coil doesn\'t report its hardware signals (that needs a newer UD3 firmware).' :
                 `The signals could not be read: ${state.error}`}
         </div>;
     }

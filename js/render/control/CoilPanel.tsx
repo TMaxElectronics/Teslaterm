@@ -75,18 +75,17 @@ export function CoilPanel(props: CoilPanelProps) {
     const terminal = <div className={'tt-console-wrap'}>
         <Terminal coil={coil.id} disabled={!connected || model.showMode}/>
         <div className={'tt-note'}>
-            Type UD3 commands here ("help" lists them). ↑ / ↓ go through earlier commands, Tab completes a command or
-            parameter name; both are handled by the UD3 itself.
+            Type UD3 commands here: "help" lists them, ↑ / ↓ recall earlier ones, Tab completes.
         </div>
     </div>;
     const fibernetTerminal = hasFibernetTab && <div className={'tt-console-wrap'}>
         <Terminal coil={coil.id} fibernet disabled={!fibernet.open || model.showMode}/>
+        {/* One note: the most pressing one */}
         <div className={'tt-note'}>
-            This is the terminal of the Fibernet, the coil's network interface at {fibernet.address}, not of the UD3.
-            It works even when the UD3 does not answer. Type "help" for its commands.
-            {fibernet.ud3State && FIBERNET_UD3_NOTES[fibernet.ud3State] && <> {FIBERNET_UD3_NOTES[fibernet.ud3State]}</>}
-            {!fibernet.open && ' The connection is closed: reconnect the coil to type here.'}
-            {fibernet.open && model.showMode && ' Typing is switched off in Show mode.'}
+            {!fibernet.open ? 'The connection is closed: reconnect the coil to type here.' :
+                model.showMode ? 'Typing is switched off in Show mode.' :
+                    fibernet.ud3State && FIBERNET_UD3_NOTES[fibernet.ud3State] ||
+                    `Terminal of the Fibernet at ${fibernet.address}, which answers even when the UD3 doesn't.`}
         </div>
     </div>;
     const tune = <TuneView

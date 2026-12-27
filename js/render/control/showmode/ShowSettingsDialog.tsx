@@ -56,15 +56,13 @@ export class ShowSettingsDialog extends TTComponent<ShowSettingsProps, ShowSetti
     private buildForm() {
         const settings = this.getSettings();
         const precountTooltip = (<Tooltip>
-            Before starting a song, fire a few individual pulses to synchronize with e.g. a performer in a Faraday suit.
+            Fire a few single pulses before a song starts, e.g. as a cue for a performer.
         </Tooltip>);
         const startSilenceTooltip = (<Tooltip>
-            Some MIDI files start with a few seconds of silence. This can be skipped to improve synchronization.
+            Skip the silence some MIDI files start with.
         </Tooltip>);
         const faderTouchTooltip = (<Tooltip>
-            The X-Touch's faders normally only count while they sense a finger, so a bumped fader changes nothing.
-            Running coils can disturb that sensing so much that the faders can't be used at all. Switched on, every
-            fader move counts, touched or not; the display then doesn't show the fader's value.
+            Every X-Touch fader move counts, touched or not, for when running coils disturb the touch sensing.
         </Tooltip>);
         // TODO tooltip for MIDI mixer save
         return <div className={'tt-show-settings'}>

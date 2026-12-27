@@ -412,7 +412,7 @@ export function StandardView(props: StandardViewProps) {
         {model.mode === 'music' && model.media.type === MediaFileType.midi && model.media.presetProblem &&
             <div className={'tt-log-prompt'}>
                 This MIDI file isn't prepared for the loaded VMS presets ({model.media.presetProblem}), so all tracks
-                play the default preset. Choose presets for its tracks in the Advanced view to prepare it.
+                play the default preset.
             </div>}
         <div className={'tt-std-top'}>
             {model.mode === 'music' && <Playlist model={model} openFiles={openFiles}/>}
@@ -424,8 +424,7 @@ export function StandardView(props: StandardViewProps) {
                             <Icon name={'music-note-beamed'} className={'tt-load-icon'}/>
                             <div className={'tt-load-title'}>Load a song</div>
                             <div className={'tt-load-text'}>
-                                Open MIDI or SID files to add them to the playlist. You can also drop files anywhere
-                                on this window.
+                                Open MIDI or SID files, or drop them anywhere on this window.
                             </div>
                             <button type={'button'} className={'btn btn-primary'} onClick={openFiles}>Open file…</button>
                         </div> :

@@ -11,7 +11,6 @@ import {
 import {IPC_CONSTANTS_TO_MAIN} from "../../common/IPCConstantsToMain";
 import {IPC_CONSTANTS_TO_RENDERER} from "../../common/IPCConstantsToRenderer";
 import {SavedScope} from "../control/scope/Oscilloscope";
-import {BLOCK} from "../control/scope/ScopeMemory";
 import {ScopeStore} from "../control/scope/ScopeStore";
 import {uploadFileRaw} from "../FileHelper";
 import {processIPC} from "../ipc/IPCProvider";
@@ -40,9 +39,8 @@ function SavedScopeTab(props: {scope: StoredScopeSnapshot}) {
     );
     return <div className={'tt-fr-saved-scope'}>
         <div className={'tt-fr-saved-scope-note'}>
-            Saved on {formatSavedAt(props.scope.savedAt)}: the right edge of the scope is that moment. Every
-            telemetry value is in it (pick one with a channel's name): up to an hour at full resolution, older values
-            as the lowest, highest and mean value of each {(BLOCK / props.scope.rate).toFixed(1)} s.
+            The scope's right edge is {formatSavedAt(props.scope.savedAt)}; every telemetry value is in it (pick one
+            with a channel's name).
         </div>
         <SavedScope store={store} rate={props.scope.rate}/>
     </div>;

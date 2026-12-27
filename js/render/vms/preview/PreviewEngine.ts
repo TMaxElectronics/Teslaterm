@@ -155,8 +155,8 @@ export class PreviewEngine {
      */
     public static async create(shared?: SharedOutput, stereo = false): Promise<PreviewEngine> {
         if (!isPreviewAvailable()) {
-            throw new Error('The preview engine is not built yet (assets/ud3synth/ud3synth.wasm is missing). ' +
-                'Build it with "npm run build-preview".');
+            throw new Error('The preview engine isn\'t built (assets/ud3synth/ud3synth.wasm is missing): run ' +
+                '"npm run build-preview".');
         }
         const context = shared?.context || new AudioContext({latencyHint: 'interactive'});
         if (!contextsWithWorklet.has(context)) {

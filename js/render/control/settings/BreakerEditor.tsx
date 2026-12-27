@@ -178,27 +178,24 @@ export function BreakerEditor(props: EditorProps) {
         tools={<EditorTools {...props} names={GRID_OPTIONS} defaults={GRID_DEFAULTS}
             defaultsText={'limiter off, type B, single phase, 80 %, typical form factor'}/>}
         note={<>
-            Tell the UD3 which breaker or fuse the coil is plugged into. It then keeps the current from the wall
-            socket low enough that the breaker stays in, and stops the coil before the breaker would trip.
+            Tell the UD3 which breaker the coil is plugged into, so it keeps the line current low enough and stops
+            before the breaker trips.
         </>}
         picture={<>
             <TripChart breaker={breaker} rating={rating} margin={margin}/>
             {on ? <ul className={'tt-set-visual-words'}>
                 <li>Runs freely up to <b>{amps(limit)}</b> per phase ({margin} % of {rating} A).</li>
-                <li>Above that the UD3 makes the coil quieter: it lowers the primary current of the pulses until
-                    the line current is back at the limit. Notes keep their timing and length, only the sparks get
-                    smaller. (A QCW pulse is ended instead.)</li>
-                <li>It can go down as far as the “Min primary current” setting. If the line current is still too
-                    high there, the coil is stopped after 1.5 s.</li>
-                <li>Stops the coil (kill bit set, bus off) when a {breaker.name} breaker would be close to tripping:
-                    after about <b>{duration(thermalTripSeconds(breaker, xExample))}</b> at {amps(xExample * rating)},
+                <li>Above that the UD3 lowers the primary current: the sparks get smaller, the notes keep their
+                    timing (a QCW pulse is ended).</li>
+                <li>If that isn't enough even at the “Min primary current”, the coil is stopped after 1.5 s.</li>
+                <li>Stops the coil (kill bit, bus off) before a {breaker.name} breaker trips: after about <b>{duration(thermalTripSeconds(breaker, xExample))}</b> at {amps(xExample * rating)},
                     never from heat below {amps(breaker.xHold * rating)}, and after {INSTANT_TRIP_S} s
                     above <b>{amps(xInstant * rating)}</b>.</li>
-                <li>After a stop the alarm list says why, and the signal “Fuse” is in fault. Find the cause (lower
-                    the volume or duty, or check the breaker settings), then use “Reset kill bit”.</li>
+                <li>After a stop the alarm list says why: fix the cause (lower volume or duty), then use “Reset kill
+                    bit”.</li>
                 <li>Line current = bus current (CT2) × {supply.factor.toFixed(2)} × form
-                    factor {form.toFixed(2)}{formSet === 0 ? ' (typical)' : ''}. Nothing else is measured, so the
-                    bus current sensor has to be set up right.</li>
+                    factor {form.toFixed(2)}{formSet === 0 ? ' (typical)' : ''}, so the bus current sensor has to be
+                    set up right.</li>
             </ul> : <div className={'tt-note'}>
                 The limiter is off: choose the rating of your breaker to switch it on.
             </div>}

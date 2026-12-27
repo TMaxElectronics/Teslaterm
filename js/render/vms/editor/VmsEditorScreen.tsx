@@ -258,7 +258,7 @@ export function VmsEditorScreen(props: VmsEditorScreenProps) {
 
     /** Opening other presets replaces the current ones: ask first if they have unsaved changes */
     const confirmReplace = async () => !unsaved || ask({
-        body: `The presets "${fileName}" have unsaved changes. Open other presets anyway? The changes are lost.`,
+        body: `The unsaved changes of "${fileName}" are lost if you open other presets.`,
         confirmLabel: 'Open anyway',
         danger: true,
         title: 'Unsaved changes',
@@ -335,9 +335,8 @@ export function VmsEditorScreen(props: VmsEditorScreenProps) {
         });
         const count = pasted.blocks.length;
         if (pasted.droppedLinks > 0) {
-            flashStatus(`Pasted ${count} block${count > 1 ? 's' : ''}. ${pasted.droppedLinks} connection` +
-                `${pasted.droppedLinks > 1 ? 's' : ''} to blocks that weren't copied ${pasted.droppedLinks > 1 ?
-                    'were' : 'was'} left out: those blocks aren't in this range`);
+            flashStatus(`Pasted ${count} block${count > 1 ? 's' : ''} without ${pasted.droppedLinks} connection` +
+                `${pasted.droppedLinks > 1 ? 's' : ''} to blocks that weren't copied`);
         }
         setSelection(count === 1 ? {id: pasted.blocks[0].uid, kind: 'block'} :
             {ids: pasted.blocks.map((b) => b.uid), kind: 'blocks'});
@@ -458,8 +457,7 @@ export function VmsEditorScreen(props: VmsEditorScreenProps) {
             {
                 danger: true,
                 disabled: readOnly || !sel,
-                disabledHint: readOnly ? readOnlyHint : 'Nothing is selected. Right-click a block (or click it, or ' +
-                    'drag a box around several) to choose what to delete.',
+                disabledHint: readOnly ? readOnlyHint : 'Nothing is selected: right-click a block to delete it.',
                 hint: sel?.kind === 'connection' ? 'Removes the selected connection; the blocks stay' :
                     `Removes the selected ${what} and ${ids.length > 1 ? 'their' : 'its'} connections`,
                 icon: 'trash',
@@ -476,8 +474,7 @@ export function VmsEditorScreen(props: VmsEditorScreenProps) {
         const entries: ContextMenuEntry[] = [
             {
                 disabled: readOnly || !freeNotes,
-                disabledHint: readOnly ? readOnlyHint : 'Every note already has a range. To make room, split a ' +
-                    'range ("Split range") or make one smaller.',
+                disabledHint: readOnly ? readOnlyHint : 'Every note has a range: split one or make one smaller.',
                 hint: freeNotes ?
                     `A new range for the unused notes ${noteName(freeNotes[0])}–${noteName(freeNotes[1])}` :
                     undefined,
@@ -504,9 +501,8 @@ export function VmsEditorScreen(props: VmsEditorScreenProps) {
                 <Modal.Title>Editing is not live</Modal.Title>
             </Modal.Header>
             <Modal.Body>
-                Live mode is on, but changes here don't reach the coils while you edit: they get the presets when you
-                go back to Teslaterm (only coils that don't have them yet, to spare their flash memory). The preview
-                in the editor plays the changes right away.
+                The coils get your changes when you go back to Teslaterm; until then only the preview here plays
+                them.
             </Modal.Body>
             <Modal.Footer>
                 <button type={'button'} className={'btn btn-primary'} autoFocus onClick={() => setLiveNote(false)}>
@@ -555,9 +551,7 @@ export function VmsEditorScreen(props: VmsEditorScreenProps) {
             </Hint>
         </div>
         {session?.builtIn && <div className={'tt-log-prompt tt-log-prompt-neutral'}>
-            These are the built-in default presets (the plain sound the UD3 uses when a program has no preset). Changes
-            are kept until Teslaterm is closed; use "Save as" to keep them in a file. A preset file can be chosen in
-            the advanced options of the connection screen to load it at every start.
+            These are the built-in default presets: use "Save as" to keep changes after Teslaterm is closed.
         </div>}
         <div className={'tt-vms-body'}>
             <div className={'tt-vms-programs'}>
@@ -740,7 +734,7 @@ export function VmsEditorScreen(props: VmsEditorScreenProps) {
                             </TTDropdown>
                         </>}
                     />
-                </> : <div className={'tt-empty-note'}>This program has no note ranges. Use “Add range”.</div>}
+                </> : <div className={'tt-empty-note'}>This program has no note ranges: use “Add range”.</div>}
                 <PreviewBar
                     programs={programs}
                     programIndex={programIndex}

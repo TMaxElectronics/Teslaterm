@@ -301,8 +301,7 @@ export function ScopeSettings(props: ScopeSettingsProps) {
             onContextMenu={(ev) => ev.preventDefault()}
         >
             <div className={'dropdown-header'}>Traces on the scope</div>
-            <div className={'tt-scope-source-note'}>Tick as many values as you like. All values are recorded: one you
-                add comes with its past.</div>
+            <div className={'tt-scope-source-note'}>All values are recorded, so one you add comes with its past.</div>
             {(props.sources || []).map((source) => {
                 const latest = props.sourceLatest?.(source.name);
                 const on = !!props.shown?.includes(source.name);

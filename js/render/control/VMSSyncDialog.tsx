@@ -33,15 +33,11 @@ export function VMSSyncDialog() {
             <Modal.Body>
                 <p>
                     {current.empty ?
-                        `${current.coilName} holds no VMS presets (its memory was erased, e.g. by a firmware update).` :
+                        `${current.coilName} holds no VMS presets (e.g. erased by a firmware update).` :
                         current.known ?
-                        `${current.coilName} has other VMS presets than Teslaterm ("${current.vmsName}"): the presets ` +
-                        'changed since Teslaterm last sent them to it.' :
-                        `Teslaterm hasn't sent its VMS presets ("${current.vmsName}") to ${current.coilName} from this ` +
-                        'PC yet, so it can\'t tell which presets the coil holds.'}
-                </p>
-                <p className={'tt-note'}>
-                    Teslaterm assumes the coils hold its presets: the sound preset list and the PC preview use them.
+                        `${current.coilName} holds other VMS presets than Teslaterm's "${current.vmsName}".` :
+                        `Teslaterm hasn't sent "${current.vmsName}" to ${current.coilName} from this PC yet, so it ` +
+                        'can\'t tell which presets it holds.'}
                 </p>
             </Modal.Body>
             <Modal.Footer>

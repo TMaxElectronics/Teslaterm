@@ -207,9 +207,8 @@ export function DutyCompressorEditor(props: EditorProps) {
         tools={<EditorTools {...props} names={names} defaults={{...OPTION_DEFAULTS, [COMPRESSOR_SWITCH]: '1'}}
             defaultsText={(hasSwitch ? 'on, ' : '') + 'attack 20, hold 440 ms, release 20, headroom ×1'}/>}
         note={<>
-            When a song asks for more duty than the coil's limit{maxDuty !== undefined ? ` (${maxDuty} %)` : ''},
-            the compressor turns everything down slowly instead of cutting notes, and back up once it is quieter.
-            Above the hard limit the ontime is cut at once. Music and SID only.
+            Above the coil's duty limit{maxDuty !== undefined ? ` (${maxDuty} %)` : ''} the compressor turns music
+            and SID down slowly instead of cutting notes, and the ontime is cut at once above the hard limit.
         </>}
         picture={<CompressorGraph values={values}/>}
     >
@@ -227,8 +226,8 @@ export function DutyCompressorEditor(props: EditorProps) {
             hint={'Hard limit as a multiple of the max duty cycle (64 = ×1).'}
             shown={`×${(values.offset / 64).toFixed(2)}` + (hardDuty !== undefined ? ` · hard at ${hardDuty.toFixed(1)} %` : '')}/>
         {values.offset < MIN_OFFSET && <div className={'tt-note tt-setting-error'}>
-            The UD3 has a headroom below ×1 ({store.value('comp_dutyOffset')}): the hard limit is below max_tr_duty.
-            Move the slider and send it to fix it.
+            The UD3's headroom is below ×1 ({store.value('comp_dutyOffset')}): move the slider and send it to fix
+            it.
         </div>}
     </EditorFrame>;
 }

@@ -30,11 +30,10 @@ export function VMSUploadBanner() {
                 <Icon name={'exclamation-triangle'}/>
                 <span>
                     {armed ?
-                        <>VMS presets not sent to <b>{problem.coilName}</b>: it is armed. They are sent as soon as it
-                            is disarmed.</> :
+                        <>VMS presets not sent to <b>{problem.coilName}</b> while it is armed; they follow once it is
+                            disarmed.</> :
                         <>Sending the VMS presets to <b>{problem.coilName}</b> failed
-                            {problem.detail ? ` (${problem.detail})` : ''}. It may play other sounds than the
-                            presets Teslaterm shows.</>}
+                            {problem.detail ? ` (${problem.detail})` : ''}, so it may play other sounds than shown.</>}
                 </span>
                 <span className={'tt-spacer'}/>
                 <Hint hint={armed ?

@@ -69,7 +69,6 @@ export function FibernetRecoveryDialog(props: FibernetRecoveryProps) {
         return null;
     }
     const close = () => setAnswered((old) => new Set([...old, ...due.map(({state}) => key(state))]));
-    const anySilent = due.some(({state}) => state.ud3State === 'noid');
     const anyBootloader = due.some(({state}) => state.ud3State === 'bootloader');
     const terminalCoil = due.find(({state}) => state.fiberTerm);
     const title = due.length > 1 ? `${due.length} UD3s can't be reached` :
@@ -83,30 +82,13 @@ export function FibernetRecoveryDialog(props: FibernetRecoveryProps) {
                 {due.map(({coil, state}) => <li key={coil.id}>
                     <strong>{coil.name}</strong> <span className={'tt-muted-text'}>({state.address})</span>: {
                         state.ud3State === 'bootloader' ?
-                            'its Fibernet (the network interface) answers, but the UD3 behind it runs only its ' +
-                            'bootloader, the small program that waits for new firmware. The firmware itself is not ' +
-                            'running.' :
-                            'its Fibernet (the network interface) answers, but the UD3 behind it has not answered ' +
-                            'the Fibernet since it was switched on.'}
+                            'the UD3 runs only its bootloader, usually after an interrupted update.' :
+                            'the UD3 hasn\'t answered its Fibernet since power-on: check its power and cable.'}
                 </li>)}
             </ul>
-            {anySilent && <p>
-                First check that the UD3 has power and that the cable between Fibernet and UD3 is plugged in. If both
-                are fine, the UD3's firmware may be damaged, for example by an interrupted update.
-            </p>}
-            {anyBootloader && <p>
-                This usually happens when a firmware update was interrupted.
-            </p>}
             <p>
-                A firmware recovery can bring the UD3 back: Teslaterm closes this session and opens the firmware
-                update window, set up so that Fibernet writes the firmware to the UD3 again. If you have no firmware
-                file, "Get latest release from GitHub" there fetches one. Nothing is written until you start the
-                update in that window.
+                A recovery lets the Fibernet write the firmware again; nothing is written until you start the update.
             </p>
-            {terminalCoil && <p className={'tt-note'}>
-                Without a recovery the coil stays in the session and keeps waiting for its UD3. Fibernet's own
-                terminal is in the coil's "Fibernet" tab.
-            </p>}
         </Modal.Body>
         <Modal.Footer>
             <Hint hint={'Close this message; the coil keeps waiting for its UD3.'}>
@@ -171,9 +153,7 @@ export function FibernetLostNotice(props: FibernetLostProps) {
         actions={actions}
     >
         <div>
-            <strong>{names}</strong>: the Fibernet (network interface) still answers, but the UD3 behind it has gone
-            silent. Check the UD3's power and the cable between Fibernet and UD3.
+            <strong>{names}</strong>: the UD3 behind the Fibernet went silent; check its power and cable.
         </div>
-        <div className={'tt-note'}>This notice goes away when the UD3 answers its Fibernet again.</div>
     </StickyToast>;
 }

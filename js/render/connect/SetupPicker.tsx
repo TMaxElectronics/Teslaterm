@@ -83,8 +83,7 @@ export function SetupPicker(props: SetupPickerProps) {
     const list = props.setups.length === 0 ?
         <div className={'tt-empty tt-empty-small'}>
             <div className={'tt-empty-text'}>
-                No setups saved yet. A setup remembers the whole list of coils and the advanced options, so a show
-                can be started with a single click.
+                No setups yet: a setup keeps the coil list and advanced options for a one-click start.
             </div>
         </div> :
         <ul className={'tt-setup-list'}>

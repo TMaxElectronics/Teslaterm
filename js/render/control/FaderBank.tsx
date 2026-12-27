@@ -56,7 +56,7 @@ function ArmButton(props: {model: ScreenModel, coil: CoilInfo}) {
     }
     const problem = (() => {
         if (model.preview.sync.simulated.includes(coil.id)) {
-            return 'Simulated coils can\'t be armed. Switch to the real coil first.';
+            return 'Simulated coils can\'t be armed: switch to the real coil first.';
         } else if (!isConnected(coil)) {
             return 'Not connected';
         } else if (!coil.ud.busControllable) {

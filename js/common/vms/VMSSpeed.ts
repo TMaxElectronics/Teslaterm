@@ -207,9 +207,8 @@ export function approachSpeedNote(target: AffectedValue, modulation: Modulation)
     if (modulation.type !== ModulationType.exp_inverse || unitOf(target) !== 'hz') {
         return undefined;
     }
-    return 'No time shown here: on the absolute frequency the UD3 jumps straight to the target once less than 1 kHz ' +
-        'is left, so a change of up to 1 kHz is done on the first update. For a slower glide use Linear (Hz per ' +
-        'second) or an Exponential.';
+    return 'No time shown: the UD3 jumps to an absolute frequency once it is within 1 kHz, so use Linear or an ' +
+        'Exponential for a slower glide.';
 }
 
 /** The quantity of a stored number (param1, or the sine step) at a period, unrounded */
@@ -494,8 +493,7 @@ export function speedView(target: AffectedValue, modulation: Modulation, periodM
             const runs = approachRuns(param, 0, to);
             return {
                 detail: unit === 'percent' ? `From 0 it reaches ${targetRaw !== undefined ? 'the target ' : ''}` +
-                    `${percentText(to)} after ${msText(runs * periodMS)} (the UD3 jumps to the target once less ` +
-                    'than 1 % is left).' : undefined,
+                    `${percentText(to)} after ${msText(runs * periodMS)} (the last 1 % is a jump).` : undefined,
                 help: 'How fast it gets to the target: in this time about 2 % of the way is left.',
                 kind,
                 label: 'Time to the target',
@@ -522,8 +520,7 @@ export function speedView(target: AffectedValue, modulation: Modulation, periodM
             const up = kind === 'doubleTime';
             return {
                 detail: unit !== 'hz' ? undefined : up ? 'From below 100 Hz the UD3 starts the curve at 100 Hz.' :
-                    'Once it is below 500 Hz the UD3 jumps straight to the target (a target below 500 Hz is reached ' +
-                    'early).',
+                    'Below 500 Hz the UD3 jumps straight to the target.',
                 help: octave ? `The time for one octave ${up ? 'up' : 'down'}.` :
                     `The time in which the value ${up ? 'doubles' : 'halves'}.`,
                 kind,

@@ -26,22 +26,17 @@ const MEDIA_KEY_MODES: Array<{mode: MediaKeyMode, label: string, note: string}> 
     {
         label: 'Off (left to other programs)',
         mode: 'off',
-        note: 'Off: the Play/Pause, Stop, Next and Previous keys are left to other programs (music players, ' +
-            'browsers).',
+        note: 'Off: the media keys stay with other programs such as music players.',
     },
     {
         label: 'Pause and stop only',
         mode: 'stopOnly',
-        note: 'Pause and stop only: Play/Pause pauses the song or stops TR, Stop stops. The keys never start ' +
-            'anything (no play, no continue, no next song, no TR start). Other programs don\'t get Play/Pause and ' +
-            'Stop until this is set to Off or Teslaterm is closed; Next and Previous are left to them.',
+        note: 'Play/Pause pauses the song or stops TR and Stop stops, but the keys never start anything.',
     },
     {
         label: 'All keys (play, pause, stop, next, previous)',
         mode: 'all',
-        note: 'All keys: Play/Pause works like the Space key (Music mode: play / pause, TR mode: start / stop TR), ' +
-            'Stop like the Stop button, Next and Previous change the song. Other programs don\'t get these keys ' +
-            'until this is set to Off or Teslaterm is closed.',
+        note: 'Play/Pause works like the Space key, Stop like the Stop button, and Next / Previous change the song.',
     },
 ];
 
@@ -72,14 +67,12 @@ function MediaKeysSetting() {
         </div>
         <div className={'tt-note'}>{MEDIA_KEY_MODES.find((m) => m.mode === mode).note}</div>
         {mode === 'all' && <div className={'tt-note tt-media-keys-problem'}>
-            <Icon name={'exclamation-triangle'}/> Careful: some devices press Play by themselves, for example
-            Bluetooth headsets when they connect, or remote controls. With a song loaded and the coils armed, that
-            starts the coils. "Pause and stop only" can't do that.
+            <Icon name={'exclamation-triangle'}/> Careful: a headset or remote that presses Play by itself starts
+            armed coils; "Pause and stop only" can't.
         </div>}
         {failed.length > 0 && <div className={'tt-note tt-media-keys-problem'} role={'alert'}>
-            <Icon name={'exclamation-triangle'}/> Another program is using {failed.length === 1 ? 'this key' :
-                'these keys'}, so {failed.length === 1 ? 'it doesn\'t' : 'they don\'t'} control
-            Teslaterm: {failed.join(', ')}. Close that program (often a music player), then{' '}
+            <Icon name={'exclamation-triangle'}/> Another program (often a music player) holds{' '}
+            {failed.join(', ')}: close it, then{' '}
             <button type={'button'} className={'tt-chip-btn'} onClick={() => setMode(mode)}>Try again</button>
         </div>}
     </div>;
@@ -129,9 +122,7 @@ export function ShortcutEditor(props: {show: boolean, onHide: () => any}) {
             <MediaKeysSetting/>
             <div className={'tt-section-label'}>Shortcuts</div>
             <div className={'tt-note'}>
-                Click "+" and press a key (with Ctrl / Alt if you like) to add it to an action; a key used elsewhere
-                moves here. Esc always stays the E-stop. The shortcuts don't act while you type, or while a fader,
-                list or menu has the focus.
+                Click "+" and press a key to assign it; Esc always stays the E-stop.
             </div>
             {note && <div className={'tt-note tt-shortcut-note'}>{note}</div>}
             <table className={'tt-shortcut-table'}>

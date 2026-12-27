@@ -449,7 +449,7 @@ export function GaugeSidebar(props: {
                     stale={coilLinkLost(model, selectedCoil)}
                 />)}
         </div> : <div className={'tt-gauge-groups'}>
-            {shown.length === 0 && <div className={'tt-empty-note'}>No gauges picked. Use the gear to choose.</div>}
+            {shown.length === 0 && <div className={'tt-empty-note'}>No gauges picked: use the gear to choose them.</div>}
             {shown.map((name) => {
                 const open = !collapsed.has(name);
                 const entries = model.coils

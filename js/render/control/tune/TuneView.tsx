@@ -242,13 +242,13 @@ export function TuneView(props: TuneViewProps) {
             setWritten(undefined);
             setNote(answered && actual !== undefined ?
                 {
-                    text: `The UD3 did not take ${withUnit(written.value)}: ${written.what.toLowerCase()} is ` +
-                        `${withUnit(actual)}. The Console tab may show why.`,
+                    text: `The UD3 didn't take ${withUnit(written.value)}: ${written.what.toLowerCase()} is ` +
+                        `${withUnit(actual)} (the Console tab may show why).`,
                     tone: 'warn',
                 } :
                 {
-                    text: `No answer from the UD3 after setting ${written.what.toLowerCase()} to ` +
-                        `${withUnit(written.value)}: what the coil holds now is not known. Check the connection.`,
+                    text: `No answer after setting ${written.what.toLowerCase()} to ${withUnit(written.value)}, so ` +
+                        'its value is unknown: check the connection.',
                     tone: 'warn',
                 });
         }, Math.max(0, written.at + READ_BACK_MS - Date.now()));
@@ -284,15 +284,13 @@ export function TuneView(props: TuneViewProps) {
     const keptOff = model.ui(coil.id).keptOff;
     const blocked: string | undefined =
         !connected ? 'The coil is not connected.' :
-        model.inPreview(coil.id) ? 'This coil is in preview mode (it plays on the PC and does not fire). Switch ' +
-            'the preview off to sweep.' :
-        coil.ud.killBitSet ? 'The kill bit is set, so the coil can\'t sweep. Reset it with "Reset kill bit" above ' +
-            '(if it comes back at once, the Signals tab shows which fault sets it), then start the sweep.' :
-        coil.ud.transientActive ? 'TR is running on this coil. Stop it first: the sweep needs the coil for itself.' :
-        isPlaying(model.media) ? 'A song is playing. Stop it first: the sweep needs the coil for itself.' :
+        model.inPreview(coil.id) ? 'This coil plays on the PC (preview): switch the preview off to sweep.' :
+        coil.ud.killBitSet ? 'The kill bit is set: reset it with "Reset kill bit" above (the Signals tab shows ' +
+            'faults), then sweep.' :
+        coil.ud.transientActive ? 'TR is running on this coil: stop it first.' :
+        isPlaying(model.media) ? 'A song is playing: stop it first.' :
         !settings.options ? 'Reading the settings of the UD3…' :
-        !configRange ? 'The sweep range is not valid: its start has to be below its end (the numbers at the two ' +
-            'ends of the frequency axis).' :
+        !configRange ? 'The start of the sweep range has to be below its end.' :
         undefined;
 
     /** The sweep switches the bridge hard: above the limit for a bus that is safe to touch, the user decides */
@@ -303,14 +301,12 @@ export function TuneView(props: TuneViewProps) {
             const ok = await ask({
                 body: <>
                     <p>{volts === undefined ?
-                        <>Teslaterm can't read the bus voltage of <b>{coilName(now)}</b>.</> :
-                        <>The bus of <b>{coilName(now)}</b> is at <b>{volts.toFixed(0)} V</b>.</>}</p>
-                    <p>The sweep switches the bridge hard: at any moment of the current's swing, not at its zero
-                        crossings as in normal operation. That stresses the transistors much more, and the higher the
-                        bus voltage, the more. Tuning is normally done with a low bus voltage (below {SELV_LIMIT_V} V,
-                        for example from a variable transformer or a bench supply).</p>
-                    <p className={'mb-0'}>Only go on if you know your bridge can take it. Cancel leaves the coil as
-                        it is{isArmed(now) ? ' (armed: "Disarm all" in the top bar disarms it)' : ''}.</p>
+                        <>Teslaterm can't read the bus voltage of <b>{coilName(now)}</b>, and the sweep</> :
+                        <>The bus of <b>{coilName(now)}</b> is at <b>{volts.toFixed(0)} V</b>, and the sweep</>} switches
+                        the bridge hard, which stresses it more the higher the voltage (tuning is normally done below
+                        {' '}{SELV_LIMIT_V} V).</p>
+                    <p className={'mb-0'}>Only go on if your bridge can take it{isArmed(now) ?
+                        '; Cancel leaves the coil armed' : ''}.</p>
                 </>,
                 confirmLabel: volts === undefined ? 'Sweep anyway' : `Sweep at ${volts.toFixed(0)} V`,
                 danger: true,
@@ -385,8 +381,8 @@ export function TuneView(props: TuneViewProps) {
                 setNote({
                     text: (latest.current.coil.ud.busActive ?
                         'The bus is on, but the UD3 still reports the kill bit or a fault' :
-                        'The UD3 did not report the bus as armed') + ', so no sweep was started. Look at the ' +
-                        'alarms (bell at the top left) and at the Signals tab for the reason.',
+                        'The UD3 didn\'t report the bus as armed') + ', so no sweep started (see the alarms and the ' +
+                        'Signals tab).',
                     tone: 'warn',
                 });
             }, Math.max(0, flow.since + ARM_TIMEOUT_MS - Date.now()));
@@ -445,13 +441,12 @@ export function TuneView(props: TuneViewProps) {
     const message: TuneMessage | undefined = !connected || !sweep.supported ? undefined :
         flow ? {
             text: flow.step === 'arming' ? 'Arming the coil…' :
-                `Armed. Waiting for the bus voltage to settle (${busVoltage(coil)?.value.toFixed(0) ?? '?'} V)…`,
+                `Armed, waiting for the bus voltage to settle (${busVoltage(coil)?.value.toFixed(0) ?? '?'} V)…`,
             tone: 'info',
         } :
         blocked && !running && sweep.phase === 'idle' ? {text: blocked, tone: coil.ud.killBitSet ? 'error' : 'info'} :
         outdated ? {
-            text: 'The sweep range was changed. The grey curve is the last sweep, kept for comparison; its peaks ' +
-                'are not offered any more. Start a sweep to measure the new range.',
+            text: 'The range changed: the grey curve is the last sweep, kept for comparison.',
             tone: 'info',
         } :
         sweepMessage(sweep, result);
@@ -602,14 +597,10 @@ export function TuneView(props: TuneViewProps) {
             </Modal.Header>
             <Modal.Body>
                 <p>At <b>{atLimit && formatKHz(atLimit.kHz)}</b> the coil current reached the sweep's safety limit
-                    {atLimit && <> (<b>{formatAmps(atLimit.amps)}</b>)</>}, so the UD3 stopped the sweep there. Nothing
-                    is broken: the limit is there to protect the bridge while tuning.</p>
-                <p>The curve up to that point stays on the screen. It is incomplete, so no start frequency is
-                    recommended.</p>
-                <p className={'mb-0'}><b>What to do:</b> lower the bus voltage a bit, or shorten the pulse ("Pulse"
-                    under Sweep settings{sweep.info ? <>, now {sweep.info.pulseWidthUs}{'\u00a0'}µs</> : ''}), then
-                    start the sweep again.
-                    {isArmed(coil) && <> The coil is still armed ("Disarm all" in the top bar disarms it).</>}</p>
+                    {atLimit && <> (<b>{formatAmps(atLimit.amps)}</b>)</>}, so the UD3 stopped the sweep.</p>
+                <p className={'mb-0'}><b>What to do:</b> lower the bus voltage or shorten the pulse
+                    {sweep.info ? <> (now {sweep.info.pulseWidthUs}{'\u00a0'}µs)</> : ''}, then sweep
+                    again{isArmed(coil) && '; the coil is still armed'}.</p>
             </Modal.Body>
             <Modal.Footer>
                 <Hint hint={'Closes this message; the curve and the note above it stay.'}>
@@ -628,13 +619,10 @@ export function TuneView(props: TuneViewProps) {
                 <Modal.Title>Arm the coil for the sweep?</Modal.Title>
             </Modal.Header>
             <Modal.Body>
-                <p><b>{coilName(coil)}</b> is not armed: its bus is off, so the sweep would measure no current.</p>
-                <p>The sweep sends one short pulse at each frequency and switches the bridge hard, so use a low bus
-                    voltage for it. Once the coil is armed, Teslaterm waits for the bus voltage to settle and asks
-                    again if it is above {SELV_LIMIT_V}{'\u00a0'}V.</p>
-                <p className={'mb-0'}>The coil stays armed after the sweep ("Disarm all" in the top bar disarms it).
-                    {keptOff && <> This coil is set to "Keep off", so it can't be armed: switch "Keep off" off in the
-                        coil's header first.</>}</p>
+                <p><b>{coilName(coil)}</b> is not armed, so the sweep would measure no current.</p>
+                <p className={'mb-0'}>{keptOff ? 'This coil is set to "Keep off": switch it off in the coil\'s ' +
+                    'header to arm it.' : <>Use a low bus voltage: Teslaterm asks again above
+                    {' '}{SELV_LIMIT_V}{'\u00a0'}V, and the coil stays armed after the sweep.</>}</p>
             </Modal.Body>
             <Modal.Footer>
                 <Button variant={'outline-secondary'} onClick={() => armQuestion?.('cancel')}>Cancel</Button>
@@ -656,11 +644,8 @@ export function TuneView(props: TuneViewProps) {
             <div className={'tt-tune-need'}>
                 {!connected ? <p>Connect to {coilName(coil)} to tune it.</p> : <>
                     <p><b>This view needs newer UD3 firmware.</b></p>
-                    <p>The firmware of this coil can only draw its tuning sweep as a picture; it can't send the
-                        measured points, which this view needs for the curve, the peaks and the marker.</p>
-                    <p>The old way still works: open the Console tab, type <code>tune</code>, press Enter and
-                        confirm with <code>y</code>. The UD3 then draws its plot in the Scope tab (a "Tuning" tab
-                        appears there). Read the peak from it and enter it as the start frequency above.</p>
+                    <p>The old way still works: type <code>tune</code> in the Console tab, confirm with
+                        {' '}<code>y</code> and read the peak from the Scope tab.</p>
                     <button type={'button'} className={'tt-scope-box'} onClick={props.openConsole}>
                         <Icon name={'terminal'}/> Open the console
                     </button>

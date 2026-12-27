@@ -63,11 +63,8 @@ export function StereoEditor(props: EditorProps) {
                 stereo_width: String(DEFAULT_STEREO.width),
             }}/>}
         note={<>
-            Tracks are panned with MIDI CC 10; a coil plays a track at full volume when the track's pan is near the
-            coil's position. Teslaterm saves these three values for this coil on this computer and sends them
-            after every connect, so they don't need "Save to EEPROM".
-            {local && ' This UD3\'s firmware has no stereo settings: it plays every pan at full volume, and the ' +
-                'values only count for the preview on the PC.'}
+            {local ? 'This UD3\'s firmware has no stereo settings, so these values only count for the preview on ' +
+                'the PC.' : 'A coil plays a track at full volume when its pan (MIDI CC 10) is near the coil\'s position.'}
         </>}
         picture={<StereoGraph stereo={stereo}/>}
     >

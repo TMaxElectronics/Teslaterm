@@ -646,8 +646,8 @@ export function MainScreen(props: MainScreenProps) {
         if (unsaved.length > 0) {
             const names = unsaved.map(coilName).join(', ');
             const ok = await ask({
-                body: <>The settings of <b>{names}</b> were changed but not saved to EEPROM. They stay in the UD3
-                    only until it is switched off. Save them in the coil tab with "Save to EEPROM".</>,
+                body: <>The unsaved settings of <b>{names}</b> are lost at power-off; save them with "Save to EEPROM"
+                    in the coil tab.</>,
                 confirmLabel: 'Disconnect anyway',
                 danger: true,
                 title: 'Settings not saved',
@@ -665,12 +665,7 @@ export function MainScreen(props: MainScreenProps) {
     // fibernet: from the Fibernet firmware notice; the window then fetches the newest Fibernet release
     const closeSessionForFirmware = async (fibernet: boolean = false) => {
         const ok = await ask({
-            body: fibernet ?
-                <>Playback and TR stop and all coils are disconnected. Then the firmware update window opens and
-                    fetches the new Fibernet firmware. Nothing is written to a Fibernet or UD3 until you start the
-                    update there.</> :
-                <>Playback and TR stop and all coils are disconnected. Then the firmware update window opens.
-                    Nothing is written to a UD3 until you start the update there.</>,
+            body: <>Playback and TR stop and all coils disconnect; nothing is written until you start the update.</>,
             confirmLabel: 'Close session',
             title: 'Close the session and update firmware?',
         });
@@ -733,11 +728,8 @@ export function MainScreen(props: MainScreenProps) {
                 <Modal.Title>EEPROM fault</Modal.Title>
             </Modal.Header>
             <Modal.Body>
-                {eepromOffer !== undefined && coilName(coils.find((c) => c.id === eepromOffer) ?? coils[0])} reports
-                that the settings in its EEPROM were not complete or not valid at the last boot. After a firmware update
-                that is normal: the new settings aren't saved yet and start at their defaults. Otherwise the stored
-                settings may be corrupted. The setup assistant goes through the important settings and saves them
-                again, which also clears the fault.
+                {eepromOffer !== undefined && coilName(coils.find((c) => c.id === eepromOffer) ?? coils[0])} had
+                invalid EEPROM settings at boot (normal after a firmware update); the setup assistant saves them again.
             </Modal.Body>
             <Modal.Footer>
                 <button type={'button'} className={'btn btn-outline-secondary'}
@@ -749,7 +741,7 @@ export function MainScreen(props: MainScreenProps) {
             </Modal.Footer>
         </Modal>
         {closeNote && <div className={'tt-close-note'} role={'status'}>
-            Show mode is on, so Teslaterm can't be closed. Hold the Show button to leave show mode first.
+            Show mode is on: hold the Show button to leave it before closing Teslaterm.
         </div>}
         {/* Full width above the side panels, so its buttons don't move when a panel is pinned */}
         <TopBar

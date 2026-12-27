@@ -109,22 +109,21 @@ export function LimitsEditor(props: EditorProps) {
         tools={<EditorTools {...props} names={LIMIT_OPTIONS} defaults={LIMIT_DEFAULTS}
             defaultsText={'1000 µs, 800 Hz, 10 %'}/>}
         note={<>
-            No fader or song can go beyond these three limits. They work together: the duty cycle is ontime ×
-            pulse rate, so with a duty limit long pulses can't also be fast.
+            No fader or song can go beyond these three limits, and since duty is ontime × pulse rate, long pulses
+            can't also be fast.
         </>}
         picture={<>
             <AreaChart maxPw={maxPw} maxPrf={maxPrf} duty={duty}/>
             <ul className={'tt-set-visual-words'}>
                 {cornerDuty <= duty ? <li>
-                    One pulse train never reaches the duty limit: the longest pulse ({maxPw} µs) at the highest
-                    rate ({maxPrf} Hz) is <b>{cornerDuty.toFixed(1)} %</b> duty. The limit still counts for music,
-                    where the notes playing at the same time add up.
+                    The longest pulse ({maxPw} µs) at the highest rate ({maxPrf} Hz) is
+                    only <b>{cornerDuty.toFixed(1)} %</b> duty, so the limit only counts for music.
                 </li> : <li>
-                    Pulses can have the full {maxPw} µs up to <b>{kneeHz.toFixed(0)} Hz</b>. Faster than that the
-                    UD3 shortens them to keep {duty} % duty, down to <b>{pwAtMaxRate.toFixed(0)} µs</b> at {maxPrf} Hz.
+                    Pulses get the full {maxPw} µs up to <b>{kneeHz.toFixed(0)} Hz</b> and are shortened above,
+                    down to <b>{pwAtMaxRate.toFixed(0)} µs</b> at {maxPrf} Hz.
                 </li>}
-                <li>In music the notes playing at the same time add up: together they get at most {duty} % (the
-                    duty compressor can allow more for a moment, see its section).</li>
+                <li>In music the notes playing at the same time share the {duty} % (the duty compressor can allow
+                    more for a moment).</li>
                 {duty !== dutySet && <li>The UD3 counts the duty limit in whole percent, at most 99: {dutySet} %
                     acts as {duty} %.</li>}
             </ul>

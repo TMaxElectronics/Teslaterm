@@ -145,9 +145,8 @@ export function SoftStartEditor(props: EditorProps) {
         tools={<EditorTools {...props} names={SOFT_START_OPTIONS} defaults={SOFT_START_DEFAULTS}
             defaultsText={'off, 50 µs'}/>}
         note={<>
-            With soft start every pulse begins with a lower current limit and gets its normal limit a moment later.
-            It helps coils whose sparks start in the wrong place (not at the breakout point) when a pulse begins at
-            full power. Leave it off if your sparks start where they should.
+            Soft start begins every pulse with a lower current limit, which helps when sparks start in the wrong
+            place (leave it off otherwise).
         </>}
         picture={<>
             <LimitChart level={level} time={time} maxCurrent={maxCurrent} on={on}/>
@@ -172,8 +171,7 @@ export function SoftStartEditor(props: EditorProps) {
                     ` (about ${suggestedTime} µs is usual here).` : '.')}
             shown={`${time} µs` + (cycles !== undefined ? ` · ${cycles.toFixed(cycles < 10 ? 1 : 0)} cycles` : '')}/>
         {level > maxCurrent && <div className={'tt-note tt-setting-error'}>
-            The soft start current ({level} A) is above the max primary current ({maxCurrent} A): the UD3 lowers it
-            to {maxCurrent} A, and soft start then does nothing.
+            The soft start current is above the max primary current ({maxCurrent} A), so it does nothing.
         </div>}
     </EditorFrame>;
 }

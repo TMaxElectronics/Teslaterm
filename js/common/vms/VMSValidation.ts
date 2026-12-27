@@ -279,10 +279,8 @@ function checkStuckNotes(map: BlockMap, label: string, mapIndex: number): Issue[
             blockId: last,
             level: 'error',
             mapIndex,
-            message: `${label}: while the key is held, all blocks can finish${last !== undefined ? ` (the last one is ` +
-                `#${last})` : ''} with the volume still up. Nothing ends the note then: it gets stuck. Make the last ` +
-                'block a sustain block, bring the volume to 0 at the end, or end with a burst (burst length of 1 or ' +
-                'more: the note stops after its pulses).',
+            message: `${label}: while the key is held all blocks can finish${last !== undefined ? ` (last #${last})` :
+                ''} with the volume up, so the note gets stuck; end with a sustain block, volume 0 or a burst.`,
         });
     }
     const allStates = [...held.states];
@@ -311,10 +309,8 @@ function checkStuckNotes(map: BlockMap, label: string, mapIndex: number): Issue[
                     blockId: ids[0],
                     level: 'warning',
                     mapIndex,
-                    message: `${label}: if the key is released while ${list(ids)} ${ids.length > 1 ? 'run' : 'runs'}, ` +
-                        `nothing starts (no off block) and the volume is still up. Current UD3 firmware cuts the ` +
-                        'note then, older firmware keeps it playing: it gets stuck. Connect an off block (bottom dot) ' +
-                        'that brings the volume to 0 (or ends with a burst).',
+                    message: `${label}: a release while ${list(ids)} ${ids.length > 1 ? 'run' : 'runs'} leaves the ` +
+                        'volume up (older firmware keeps playing); connect an off block (bottom dot) that ends at 0.',
                 });
                 break;
             }
@@ -337,10 +333,9 @@ function checkStuckNotes(map: BlockMap, label: string, mapIndex: number): Issue[
                 blockId: offBlocks[0],
                 level: 'error',
                 mapIndex,
-                message: `${label}: if the key is released while ${list(ids)} ${ids.length > 1 ? 'run' : 'runs'}, ` +
-                    `the release blocks (starting with ${list(offBlocks)}) ${stuck === settledLoud ?
-                        'keep running' : 'end'} with the volume still up. The note gets stuck. Let the release end ` +
-                    'with the volume at 0 (or with a burst of 1 pulse or more).',
+                message: `${label}: the release blocks (from ${list(offBlocks)}) ${stuck === settledLoud ?
+                    'keep running' : 'end'} with the volume up, so the note gets stuck; end the release at volume 0 ` +
+                    'or with a burst.',
             });
             break;
         }
@@ -354,8 +349,8 @@ function checkStuckNotes(map: BlockMap, label: string, mapIndex: number): Issue[
             message: a.uid === b.uid ?
                 `${label}: block #${a.uid} can run twice at the same time (two blocks lead to it), both changing the ` +
                 `${what}` :
-                `${label}: blocks #${a.uid} and #${b.uid} can run at the same time and both change the ${what}. ` +
-                'They overwrite each other every period.',
+                `${label}: blocks #${a.uid} and #${b.uid} can run at the same time and overwrite each other's ` +
+                `${what}`,
         });
     }
     if (held.incomplete) {
@@ -458,17 +453,14 @@ function checkBurst(map: BlockMap, label: string, mapIndex: number, roles: Map<B
                 ...where,
                 level: 'warning',
                 message: `Block #${block.uid} changes the burst length as a ${MODULATION_INFO[block.modulation.type]
-                    .name} block: it sets a new length every period, and every time a new burst starts. So the ` +
-                    'note plays almost continuously. Use a Jump (as a sustain block it starts a burst every period).',
+                    .name} block, so the note plays almost continuously: use a Jump.`,
             });
         } else if (block.persistent && block.periodMS < BURST_REPEAT_MIN_MS) {
             issues.push({
                 ...where,
                 level: 'warning',
-                message: `Block #${block.uid} starts a new burst every ${block.periodMS} ms (a sustain Jump sets ` +
-                    'its value again every period, and every time a burst starts again). That close together it ' +
-                    'sounds almost continuous. For one burst per note untick "Sustain"; for a rhythm loop a Delay ' +
-                    '(the time between the bursts) and a burst length Jump (template "5 pulses every beat").',
+                message: `Block #${block.uid} starts a burst every ${block.periodMS} ms, which sounds continuous: ` +
+                    'untick "Sustain" for one burst per note, or loop a Delay and a Jump.',
             });
         }
         const value = block.targetFactor;
@@ -484,9 +476,8 @@ function checkBurst(map: BlockMap, label: string, mapIndex: number, roles: Map<B
                 issues.push({
                     ...where,
                     level: 'warning',
-                    message: `Block #${block.uid} takes the burst length from ${sourceName(value.value)}, and at ` +
-                        `${low <= high ? ends[0] : ends[1]} that gives 0 pulses, which means no burst: the note ` +
-                        'plays continuously there. Let the range start at 1 pulse or more.',
+                    message: `Block #${block.uid} gets 0 pulses (no burst) from ${sourceName(value.value)} at ` +
+                        `${low <= high ? ends[0] : ends[1]}: let the range start at 1 pulse.`,
                 });
             }
         }
@@ -496,18 +487,16 @@ function checkBurst(map: BlockMap, label: string, mapIndex: number, roles: Map<B
             blockId: burst.uid,
             level: 'warning',
             mapIndex,
-            message: `Block #${burst.uid} sets the burst length after block #${volume.uid} turned the volume up: ` +
-                'until then the note plays continuously. Put the burst length Jump first and the volume after it ' +
-                '(notes start silent, like with noise).',
+            message: `Block #${burst.uid} sets the burst length after block #${volume.uid} turned the volume up, ` +
+                'so the note starts continuous: put the burst length first.',
         });
     }
     if (used && map.options.noteFrequency.type === 'offset') {
         issues.push({
             level: 'info',
             mapIndex,
-            message: `${label} plays bursts at the note's pitch. The UD3 keeps the duty cycle the same at every pitch, ` +
-                'so the pulses are longer (stronger) on low notes and shorter on high ones. For a click that is ' +
-                'equally strong on every key, give the range a fixed frequency.',
+            message: `${label} plays bursts at the note's pitch, so low notes are stronger; a fixed frequency ` +
+                'gives an even click.',
         });
     }
     return issues;
@@ -541,7 +530,7 @@ export function validateProgram(program: Program): Issue[] {
             issues.push({
                 level: 'warning',
                 mapIndex,
-                message: `${label}: no block turns the volume up. Notes start at 0 % volume, so they stay silent.`,
+                message: `${label}: no block turns the volume up, so the notes stay silent.`,
             });
         }
         for (const block of map.blocks) {
@@ -561,8 +550,7 @@ export function validateProgram(program: Program): Issue[] {
                 issues.push({
                     ...where,
                     level: 'error',
-                    message: `Block #${block.uid} runs both while the key is held and after release. Split it into ` +
-                        'two blocks.',
+                    message: `Block #${block.uid} runs both while the key is held and after release: split it.`,
                 });
             } else if (role === 'unconnected') {
                 issues.push({...where, level: 'warning', message: `Block #${block.uid} is not connected and never runs`});
@@ -571,8 +559,7 @@ export function validateProgram(program: Program): Issue[] {
                 issues.push({
                     ...where,
                     level: 'warning',
-                    message: `Block #${block.uid} is a Delay without next blocks: it waits and starts nothing, so it ` +
-                        'does nothing. Connect the blocks it should start after the wait.',
+                    message: `Block #${block.uid} is a Delay that starts nothing: connect what should run after it.`,
                 });
             }
             if (changesValue(block) && block.target === KnownValue.portamento && !map.options.enablePortamento &&
@@ -581,17 +568,15 @@ export function validateProgram(program: Program): Issue[] {
                     ...where,
                     level: 'warning',
                     message: `Block #${block.uid} changes the portamento, but "Glide" is off for ${label.toLowerCase()}: ` +
-                        'it has no effect. Tick "Glide" in the note range options.',
+                        'tick it in the note range options.',
                 });
             }
             if (block.persistent && block.periodMS > SUSTAIN_RELEASE_LATE_MS && (role === 'start' || role === 'normal')) {
                 issues.push({
                     ...where,
                     level: 'warning',
-                    message: `Block #${block.uid} is a sustain block with a period of ${block.periodMS} ms: it ` +
-                        'notices the key release only when it runs, so the release can start up to ' +
-                        `${block.periodMS} ms late. Give it a shorter period (5 ms is usual). To repeat something ` +
-                        'slowly, loop a Delay and a Jump instead (like the template "5 pulses every beat").',
+                    message: `Block #${block.uid} is a sustain block with a ${block.periodMS} ms period, so the ` +
+                        'release can start that late: use a shorter period (5 ms is usual).',
                 });
             }
             const outside = absoluteFrequencyOutside(block);
@@ -601,7 +586,7 @@ export function validateProgram(program: Program): Issue[] {
                     level: 'warning',
                     message: `Block #${block.uid} ${block.modulation.type === ModulationType.sine ?
                         'swings the absolute frequency around' : 'sets the absolute frequency to'} ${outside}, ` +
-                        'outside 1 to 20000 Hz. Enter a frequency in that range.',
+                        'outside 1 to 20000 Hz.',
                 });
             }
             const sineStep = block.modulation.type === ModulationType.sine &&
@@ -611,10 +596,9 @@ export function validateProgram(program: Program): Issue[] {
                 issues.push({
                     ...where,
                     level: 'warning',
-                    message: sineStep < 1 ? `Block #${block.uid} is a sine with a step of ${sineStep}: it doesn't swing ` +
-                        'at all. Set its frequency.' : `Block #${block.uid} is a sine with a step of ${sineStep} per ` +
-                        `period: fewer than 4 updates per swing, so it doesn't swing properly (at a step of 255 or 510 ` +
-                        'not at all). Set its frequency (at most 50 Hz at a period of 5 ms).',
+                    message: sineStep < 1 ? `Block #${block.uid} is a sine with a step of ${sineStep}, so it doesn't ` +
+                        'swing: set its frequency.' : `Block #${block.uid} swings too fast to work (step ${sineStep}): ` +
+                        'set at most 50 Hz at a 5 ms period.',
                 });
             }
             if (block.modulation.type === ModulationType.sine && block.outputBlocks.length > 0 && !block.persistent) {
@@ -638,8 +622,8 @@ export function validateProgram(program: Program): Issue[] {
                 blockId: noise.uid,
                 level: 'info',
                 mapIndex,
-                message: `${label} uses noise (block #${noise.uid}) and HyperVoice (block #${hyperVoice.uid}). While ` +
-                    'the noise is above 0 %, the UD3 plays no HyperVoice pulses.',
+                message: `${label} uses noise (#${noise.uid}) and HyperVoice (#${hyperVoice.uid}), and HyperVoice ` +
+                    'is silent while the noise is above 0 %.',
             });
         }
         if (!broken) {

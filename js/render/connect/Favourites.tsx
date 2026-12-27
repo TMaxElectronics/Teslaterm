@@ -162,8 +162,7 @@ export function Favourites(props: FavouritesProps) {
             <Icon name={'heart'} className={'tt-empty-icon'}/>
             <div className={'tt-empty-title'}>No favourites yet</div>
             <div className={'tt-empty-text'}>
-                Click the <Icon name={'heart'}/> next to a coil to save it here. Favourites can then be added to
-                the list with one click.
+                Click the <Icon name={'heart'}/> next to a coil to keep it here for adding with one click.
             </div>
         </div> :
         <ul className={'tt-fav-list'}>

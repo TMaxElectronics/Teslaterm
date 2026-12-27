@@ -281,7 +281,7 @@ export function FREventList(props: EventListProps) {
             {shown.length === 0 && <div className={'tt-fr-list-empty'}>
                 {props.events.length === 0
                     ? 'No events in this recording'
-                    : 'No event matches the filter. Tick more types or directions on the left.'}
+                    : 'No event matches the filter: tick more types or directions on the left.'}
             </div>}
         </div>
     </div>;

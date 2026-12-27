@@ -109,9 +109,8 @@ export function LiveInputBar() {
         return <div className={'tt-live-bar'}>
             <Icon name={'keyboard'}/>
             <span className={'tt-note'}>
-                {network ? 'Network MIDI (RTP-MIDI) plays here. ' : ''}To play from a MIDI keyboard or program on this
-                computer, switch on "Use MIDI devices on this computer" in the advanced options of the connect screen
-                (Teslaterm then occupies all MIDI ports of this computer).
+                {network ? 'Network MIDI plays here; for MIDI devices on this computer, switch on ' :
+                    'To play from a MIDI device, switch on '}"Use MIDI devices on this computer" on the connect screen.
             </span>
         </div>;
     }
@@ -133,8 +132,7 @@ export function LiveInputBar() {
         <span className={'tt-note'}>
             {input.error ?? (input.inputs.length === 0 ? 'No MIDI input found: connect a keyboard or start a virtual ' +
                 'MIDI port.' : input.selected && !present ? 'Waiting for the input to be connected.' :
-                'The faders scale the input\'s volume; a sound preset chosen for a channel replaces the program ' +
-                'changes of the input.')}
+                'The faders scale the input\'s volume; a channel\'s sound preset replaces its program changes.')}
         </span>
     </div>;
 }

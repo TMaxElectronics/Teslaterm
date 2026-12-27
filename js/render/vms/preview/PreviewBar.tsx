@@ -62,7 +62,7 @@ export function PreviewBar(props: PreviewBarProps) {
             body: <>
                 <p>This range has errors, so it will not play correctly on a coil:</p>
                 <ul>{errors.slice(0, 5).map((e, i) => <li key={i}>{e.message}</li>)}</ul>
-                <p className={'tt-note'}>You can still listen to it here. This is asked again after the next change.</p>
+                <p className={'tt-note'}>You can still listen to it here.</p>
             </>,
             confirmLabel: 'Play anyway',
             title: 'This will not work',
@@ -287,8 +287,7 @@ export function PreviewBar(props: PreviewBarProps) {
     if (!available) {
         return <div className={'tt-vms-preview'}>
             <Icon name={'headphones'}/>
-            Preview on the PC: the engine (the UD3 firmware compiled to WebAssembly) is not built yet. It builds with
-            "npm run build-preview" (needs the UD3 sources in ./UD3), or automatically with "npm start".
+            The preview engine isn't built yet: run "npm run build-preview" (needs the UD3 sources in ./UD3).
         </div>;
     }
     const decaying = !running && voiceOn;

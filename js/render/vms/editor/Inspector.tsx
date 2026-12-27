@@ -37,7 +37,7 @@ import {GraphSelection} from "./BlockGraph";
 import {NumberField} from "./NumberField";
 
 const ROLE_TEXT: {[role in BlockRole]: [string, string]} = {
-    both: ['Error', 'Runs both while the key is held and after release. Split it into two blocks.'],
+    both: ['Error', 'Runs both while the key is held and after release: split it into two blocks.'],
     inverted: ['Release', 'Starts when the key is released (reached through an off output).'],
     normal: ['Normal', 'Runs while the key is held.'],
     start: ['Start', 'First block of this note range: starts when a key is pressed.'],
@@ -216,12 +216,11 @@ function ValueField(props: {label: string, help: string, value: ConstantOrValue,
             [value.rangeStart, value.rangeEnd].some((v) => v <= RANGE_MIN || v >= RANGE_MAX);
         // A helper value h used as it is arrives here as h × 1,000,000 firmware units
         const helperExample = formatDisplay(info, 1.5 * HELPER_SCALE / scale);
-        const helperScaleNote = scale !== HELPER_SCALE ? ' Helper values are stored like targets (1 = 100 %), so ' +
-            (scale === 1e3 ? 'a factor here needs the helper set to factor ÷ 1000.' :
-                `a value here needs the helper set to value ÷ ${(HELPER_SCALE / scale).toLocaleString('en')}.`) : '';
+        const helperScaleNote = scale !== HELPER_SCALE ? (scale === 1e3 ? ' (set the helper to factor ÷ 1000)' :
+            ` (set the helper to value ÷ ${(HELPER_SCALE / scale).toLocaleString('en')})`) : '';
         const source = sourceInfo(value.value);
         const directNote = kind === 'helper' ?
-            `${variableLabel(value.value)} is used as it is: 1.5 there gives ${helperExample} here.${helperScaleNote}` :
+            `${variableLabel(value.value)} is used as it is: 1.5 there gives ${helperExample} here${helperScaleNote}.` :
             source && source.exampleRaw !== 0 ?
                 `${variableLabel(value.value)} is used as it is: ${source.exampleText} gives ` +
                 `${formatDisplay(info, source.exampleRaw / scale)} here.` :
@@ -412,11 +411,11 @@ function SpeedField(props: {block: Block, view: SpeedView, update: (patch: Parti
                 onCommit={(v) => solve(v)}/>
         </div>
         {current && (differs || current.fromMS !== current.toMS) && <div className={'tt-note'}>
-            {missed ? <>The closest possible is {roundSpeed(current.reached)} {view.unit} (typed {current.typed}). </> :
-                differs && <>{roundSpeed(current.reached)} {view.unit} is the closest to {current.typed} at a period
-                    of {current.toMS} ms. </>}
-            {current.fromMS !== current.toMS && <>The period changed from {current.fromMS} to {current.toMS} ms to get
-                {missed ? ' this close' : ' there'} (at {current.fromMS} ms it can't get within 2 %).</>}
+            {missed ? <>The closest possible is {roundSpeed(current.reached)} {view.unit} (typed {current.typed})</> :
+                differs && <>{roundSpeed(current.reached)} {view.unit} is the closest to {current.typed} at
+                    {' '}{current.toMS} ms</>}
+            {current.fromMS !== current.toMS && <>{missed || differs ? '; the period' : 'The period'} changed
+                from {current.fromMS} to {current.toMS} ms to get {missed ? 'this close' : 'there'}</>}.
         </div>}
         {view.detail && <div className={'tt-note'}>{view.detail}</div>}
         {view.roughNote && <div className={'tt-note'}>{view.roughNote}</div>}
@@ -521,13 +520,8 @@ export function Inspector(props: InspectorProps) {
     if (!selection) {
         return <div className={'tt-vi'}>
             <div className={'tt-empty-note'}>
-                Click a block or a connection to see its settings.<br/><br/>
-                Drag a block to move it; drag on the empty grid to select several blocks (left to right: every
-                block the box touches, right to left: only blocks fully inside). Right-click opens a menu (add a
-                block there, delete the selection); right-drag moves the view, the wheel zooms. "Arrange" lays the
-                blocks out automatically. Hover a block and drag from its right dot to connect what happens next, or
-                from its bottom dot to choose what happens when the key is released; drag from the "Note on" dot to
-                choose the first block.
+                Click a block to see its settings; drag from its right dot to connect the next block, or from its
+                bottom dot for the key release.
             </div>
         </div>;
     }
@@ -552,9 +546,7 @@ export function Inspector(props: InspectorProps) {
         return <div className={'tt-vi'}>
             <div className={'tt-vi-title'}>{selection.ids.length} blocks selected</div>
             <div className={'tt-note'}>
-                Drag one of them to move all. Shift+click adds or removes a block; Ctrl+C / Ctrl+V copies them with
-                their connections (in another note range or program, connections to blocks that weren't copied are
-                left out).
+                Drag one to move all; Ctrl+C / Ctrl+V copies them with their connections.
             </div>
             {!props.readOnly && <div className={'tt-vi-actions'}>
                 <button type={'button'} className={'btn btn-outline-secondary btn-sm'}
@@ -645,7 +637,7 @@ export function Inspector(props: InspectorProps) {
                 />}
                 <ModulationFields block={block} update={update} readOnly={props.readOnly} raw={rawSpeed}/>
                 {instantJump ? <Hint hint={'A Jump sets its value at once, so it has no period.'}>
-                    <div className={'tt-note'}>A jump happens at once. Use a Delay block to wait.</div>
+                    <div className={'tt-note'}>A jump happens at once; use a Delay block to wait.</div>
                 </Hint> : <details className={'tt-vi-more'}>
                     <summary>
                         Timing: {block.modulation.type === ModulationType.step ? 'sets the value again' : 'updates'}
