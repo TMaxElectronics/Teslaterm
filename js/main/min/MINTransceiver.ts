@@ -20,6 +20,9 @@ export type MinPlainHandler = (id: number, payload: number[]) => boolean;
 
 const TRANSPORT_IDLE_TIMEOUT_MS = 500;
 const TRANSPORT_ACK_RETRANSMIT_TIMEOUT_MS = 25;
+// While the other side is silent, the RESET is sent again this often. Over a network the first one can get lost (or
+// the bridge doesn't know us yet), and a UD3 that hears nothing says nothing: one lost RESET meant silence for good.
+const TRANSPORT_IDLE_RESET_REPEAT_MS = 1000;
 // New frames sent per tick at most (see tick)
 const MAX_NEW_FRAMES_PER_TICK = 4;
 
@@ -41,6 +44,7 @@ export class MINTransceiver {
     private spuriousACKs: number = 0;
     private resetsReceived: number = 0;
     private transportIdleResetSent: boolean = false;
+    private lastIdleResetMs: number = 0;
     // Frames (wire bytes) of the running tick(), sent at its end; undefined outside of tick()
     private sendBuffer: number[][] | undefined;
     // Sequence number of the last frame sent again by fast retransmit: once per frame, so it can't storm
@@ -125,7 +129,13 @@ export class MINTransceiver {
             // Do not return here: resetTransport() queues the RESET in sendBuffer.
             if (!this.transportIdleResetSent) {
                 this.transportIdleResetSent = true;
+                this.lastIdleResetMs = this.now;
                 this.resetTransport(true);
+            } else if (this.now - this.lastIdleResetMs >= TRANSPORT_IDLE_RESET_REPEAT_MS) {
+                // Only the RESET frame again: our side is reset already, and frames queued since then must stay
+                // queued for when the other side answers
+                this.lastIdleResetMs = this.now;
+                this.send_reset();
             }
         } else {
             this.transportIdleResetSent = false;

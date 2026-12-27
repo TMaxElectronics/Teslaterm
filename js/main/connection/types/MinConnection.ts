@@ -883,7 +883,14 @@ export abstract class MinConnection extends BootloadableConnection {
                 // connection broke down again and again.
                 if (!this.handshakeInProgress) {
                     this.handshakeEstablished = false;
-                    void this.performHandshake().catch((error) => {
+                    void this.performHandshake().then(async () => {
+                        // The device threw away what it got before the handshake, the terminals' socket frames
+                        // among them: open them again (opening an open socket changes nothing), or the device
+                        // ignores everything typed into them
+                        for (const handle of this.terminalCallbacks.keys()) {
+                            await this.send_min_socket(true, handle);
+                        }
+                    }).catch((error) => {
                         console.warn("MIN handshake restart failed:", error);
                     });
                 }
