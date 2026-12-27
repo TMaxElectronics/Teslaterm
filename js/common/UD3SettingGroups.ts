@@ -197,14 +197,13 @@ export interface SettingInfo {
     choices?: Array<{value: number, label: string}>;
 }
 
-const HALT_NOTE = ' Sending it halts the coil for a moment.';
+const HALT_NOTE = ' (halts the coil briefly when sent).';
 
 /** Plain names, units and hover hints of the settings Teslaterm knows. Settings a UD3 doesn't have aren't shown. */
 export const UD3_SETTING_LABELS: {[name: string]: SettingInfo} = {
     // Tuning
     start_freq: {
-        hint: 'The frequency the UD3 drives the coil with for the first cycles of each pulse, before the feedback ' +
-            'takes over. Set it to the coil\'s resonant frequency; a wrong value can cause feedback errors.' + HALT_NOTE,
+        hint: 'Drive frequency for the first cycles of each pulse, set to the coil\'s resonance' + HALT_NOTE,
         label: 'Resonant frequency',
         unit: 'kHz',
     },
@@ -214,102 +213,88 @@ export const UD3_SETTING_LABELS: {[name: string]: SettingInfo} = {
     tune_delay: {hint: 'Pause between the test pulses of the tuning sweep.', label: 'Sweep pause between pulses',
         unit: 'ms'},
     autotune_s: {
-        hint: 'How many test pulses are averaged at each frequency of the sweep. More is smoother and slower.',
+        hint: 'Test pulses averaged at each sweep frequency: more is smoother but slower.',
         label: 'Sweep pulses per frequency',
     },
     // Feedback
     start_cycles: {
-        hint: 'Number of cycles driven at the resonant frequency setting before the feedback is used. 0: the ' +
-            'feedback is used from the first cycle.' + HALT_NOTE,
+        hint: 'Cycles driven at the start frequency before the feedback takes over' + HALT_NOTE,
         label: 'Start cycles',
     },
     lead_time: {
-        hint: 'The bridge switches this much before the current crosses zero, to make up for the delays of the gate ' +
-            'drive. Usually a few hundred ns.' + HALT_NOTE,
+        hint: 'How early the bridge switches before the current zero crossing' + HALT_NOTE,
         label: 'Lead time',
         unit: 'ns',
     },
     min_fb_current: {
-        hint: 'Primary current at which the UD3 switches from the start frequency to the feedback.' + HALT_NOTE,
+        hint: 'Primary current at which the UD3 switches to the feedback' + HALT_NOTE,
         label: 'Feedback switch-over current',
         unit: 'A',
     },
     max_fb_errors: {
-        hint: 'Feedback errors per second that stop the coil with a fault. They show missing or bad feedback. 0 ' +
-            'switches the check off.',
+        hint: 'Feedback errors per second that stop the coil with a fault (0 = off).',
         label: 'Max feedback errors',
         unit: '/s',
     },
     // Limits
     max_tr_pw: {
-        hint: 'Longest ontime of one pulse. Longer pulses mean longer sparks and more stress for the bridge.' +
-            HALT_NOTE,
+        hint: 'Longest ontime of one pulse' + HALT_NOTE,
         label: 'Max ontime',
         unit: 'µs',
     },
-    max_tr_prf: {hint: 'Highest pulse rate (interrupter frequency).' + HALT_NOTE, label: 'Max pulse rate', unit: 'Hz'},
+    max_tr_prf: {hint: 'Highest pulse rate (interrupter frequency)' + HALT_NOTE, label: 'Max pulse rate', unit: 'Hz'},
     max_tr_duty: {
-        hint: 'Highest share of the time the coil may be on. This limits the average power; the duty faders in ' +
-            'Music mode are fractions of it.' + HALT_NOTE,
+        hint: 'Highest share of the time the coil may be on' + HALT_NOTE,
         label: 'Max duty cycle',
         unit: '%',
     },
     max_tr_current: {
-        hint: 'The UD3 ends a pulse when the primary current reaches this. Stay well below what your bridge can switch.',
+        hint: 'The UD3 ends a pulse when the primary current reaches this.',
         label: 'Max primary current',
         unit: 'A',
     },
     min_tr_current: {
-        hint: 'The primary current limit at the lowest volume. Volume moves the limit between this and the maximum. ' +
-            'It is also as far down as the mains breaker limiter can turn the coil: if the line current is still ' +
-            'too high there, the coil is stopped.' + HALT_NOTE,
+        hint: 'Primary current limit at the lowest volume' + HALT_NOTE,
         label: 'Min primary current',
         unit: 'A',
     },
     softstart_current: {
-        hint: 'Soft start: every pulse begins with this lower primary current limit and gets its normal limit after ' +
-            'the soft start time. It helps coils whose sparks start in the wrong place when a pulse begins at full ' +
-            'power. Pulses whose own limit is at or below this (low volume) are not changed. 0 switches soft start ' +
-            'off. The UD3 never uses more than the max primary current.',
+        hint: 'Lower current limit at the start of each pulse (0 = soft start off).',
         label: 'Soft start current (0 = off)',
         unit: 'A',
     },
     softstart_time: {
-        hint: 'Soft start: how long a pulse keeps the soft start current limit before it gets its normal limit. A ' +
-            'few cycles of the resonant frequency are usually enough (three cycles at 200 kHz are 15 µs). Only ' +
-            'used while the soft start current is above 0.',
+        hint: 'How long each pulse keeps the soft start current limit.',
         label: 'Soft start time',
         unit: 'µs',
     },
     // Duty compressor
     comp_on: {
-        hint: 'Switches the duty compressor on or off and keeps its attack. An attack of 0 also means off.',
+        hint: 'Switches the duty compressor on or off.',
         kind: 'switch',
         label: 'Compressor on',
     },
     comp_attac: {
-        hint: 'How fast the compressor turns down while the duty is above the limit: gain steps per 10 ms (full ' +
-            'volume is 32767). 0 switches the compressor off.',
+        hint: 'How fast the compressor turns down while the duty is above the limit.',
         label: 'Attack',
     },
     comp_sustain: {
-        hint: 'How long the duty must stay below the limit before the compressor turns up again, in steps of 10 ms.',
+        hint: 'How long the duty must stay below the limit before the compressor turns up again.',
         label: 'Hold',
         unit: '×10 ms',
     },
     comp_release: {
-        hint: 'How fast the compressor turns back up: gain steps per 10 ms (full volume is 32767).',
+        hint: 'How fast the compressor turns back up.',
         label: 'Release',
     },
     comp_dutyOffset: {
-        hint: 'Hard duty limit as a multiple of the max duty cycle: 64 is ×1, 128 is ×2. Above it the ontime is cut ' +
-            'at once. Music and SID only. Teslaterm never sends less than 64.',
+        hint: 'Hard duty limit as a multiple of the max duty cycle (64 = ×1).',
         label: 'Headroom',
         unit: '/64',
     },
     // Mains breaker limiter
     grid_fuse: {
-        hint: 'Rated current of the breaker or fuse the coil is plugged into, per phase. 0 switches the limiter off.',
+        hint: 'Rated current of the breaker or fuse the coil is plugged into (0 = limiter off).',
         label: 'Breaker rating',
         unit: 'A',
     },
@@ -318,8 +303,7 @@ export const UD3_SETTING_LABELS: {[name: string]: SettingInfo} = {
             {label: 'A (IEC 60898)', value: 0}, {label: 'B (IEC 60898)', value: 1}, {label: 'C (IEC 60898)', value: 2},
             {label: 'D (IEC 60898)', value: 3}, {label: 'US (UL 489)', value: 4},
         ],
-        hint: 'The letter printed on the breaker in front of its rating (B16 is type B, 16 A). It says how much short ' +
-            'overload the breaker lets through. Most household breakers in Europe are type B.',
+        hint: 'The letter in front of the breaker\'s rating (B16 is type B).',
         label: 'Breaker type',
     },
     grid_supply: {
@@ -327,39 +311,32 @@ export const UD3_SETTING_LABELS: {[name: string]: SettingInfo} = {
             {label: 'Single phase', value: 0}, {label: 'Single phase, voltage doubler', value: 1},
             {label: 'Three phase', value: 2},
         ],
-        hint: 'How the coil\'s rectifier is connected to the mains. The UD3 needs it to work out the line current ' +
-            'from the bus current it measures.',
+        hint: 'How the coil\'s rectifier is connected to the mains.',
         label: 'Supply',
     },
     grid_margin: {
-        hint: 'The UD3 makes the coil quieter (it lowers the primary current, not the notes) when the line current ' +
-            'is above this share of the breaker rating.',
+        hint: 'Share of the breaker rating above which the UD3 makes the coil quieter.',
         label: 'Continuous limit',
         unit: '%',
     },
     grid_form: {
-        hint: 'How much more the pulsed line current of a rectifier heats the breaker than a smooth sine wave of ' +
-            'the same average. 0 uses a typical value for the supply (1.8 single phase, 2.0 doubler, 1.3 three phase).',
+        hint: 'How much more the rectifier\'s pulsed current heats the breaker (0 = typical value).',
         label: 'Form factor',
     },
     // Interrupter
     offtime: {
-        hint: 'Shortest pause after a pulse before the next one may start.' + HALT_NOTE,
+        hint: 'Shortest pause after a pulse before the next one may start' + HALT_NOTE,
         label: 'Min pause between pulses',
         unit: 'µs',
     },
     minDutyOffset: {
-        hint: 'Shortest ontime a note starts out with, in percent of the max ontime. The duty limit and the duty ' +
-            'compressor can still make the pulses shorter than this while several notes play. Newer UD3 firmware ' +
-            'also has "Min note pulse" (in µs), which holds then too.',
+        hint: 'Shortest ontime a note starts with, in percent of the max ontime.',
         label: 'Min note ontime',
         unit: '%',
     },
     // Only firmware with the shortest music pulse lists it
     min_music_pw: {
-        hint: 'Shortest pulse a sounding note may have (MIDI, VMS, SID). High notes get very short pulses and can ' +
-            'drop out, especially while a low note plays; this keeps them audible. The duty limit and the max ' +
-            'ontime still win. 0 = off.',
+        hint: 'Shortest pulse a sounding note may have, so high notes stay audible (0 = off).',
         label: 'Min note pulse',
         unit: 'µs',
     },
@@ -370,74 +347,66 @@ export const UD3_SETTING_LABELS: {[name: string]: SettingInfo} = {
     },
     // Music and sound
     porta_max: {
-        hint: 'How long a glide (portamento) takes when a track\'s glide time is at the maximum (MIDI CC 5 = 127). ' +
-            'Only for VMS note ranges with Glide ticked.',
+        hint: 'How long a glide takes at the maximum glide time (MIDI CC 5 = 127).',
         label: 'Max glide time',
         unit: 'ms',
     },
     porta_mode: {
-        hint: 'Off: every note glides from the previous one. On: a note only glides when it follows the previous ' +
-            'note closely (the previous note is still held, or ended less than the glide time ago). Notes after a ' +
-            'pause start at their own pitch.',
+        hint: 'On: only notes that closely follow the previous note glide.',
         kind: 'switch',
         label: 'Glide only connected notes',
     },
     // Stereo
     stereo_pos: {
-        hint: 'Where the coil stands: tracks panned here play at full volume. 0 and 1 are hard left, 64 is the ' +
-            'centre, 127 is hard right.',
+        hint: 'Where the coil stands in the stereo field (64 = centre).',
         label: 'Position',
     },
     stereo_width: {
-        hint: 'How far (in pan steps) around the position tracks still play at full volume. 127: everywhere.',
+        hint: 'How far around the position tracks still play at full volume.',
         label: 'Width',
         unit: 'steps',
     },
     stereo_slope: {
-        hint: 'How quickly the volume falls off outside the width: volume steps (of 127) per pan step. 127 is a ' +
-            'hard edge.',
+        hint: 'How quickly the volume falls off outside the width.',
         label: 'Slope',
     },
     // QCW
     qcw_coil: {
-        hint: 'On for a QCW coil: Teslaterm then shows the QCW controls. Takes effect after the UD3 is restarted.',
+        hint: 'On for a QCW coil, to show the QCW controls (after a UD3 restart).',
         kind: 'switch',
         label: 'This is a QCW coil',
     },
-    max_qcw_pw: {hint: 'Longest QCW pulse.' + HALT_NOTE, label: 'Max QCW pulse length', unit: 'ms'},
-    max_qcw_duty: {hint: 'Highest share of the time a QCW coil may be on.' + HALT_NOTE, label: 'Max QCW duty cycle',
+    max_qcw_pw: {hint: 'Longest QCW pulse' + HALT_NOTE, label: 'Max QCW pulse length', unit: 'ms'},
+    max_qcw_duty: {hint: 'Highest share of the time a QCW coil may be on' + HALT_NOTE, label: 'Max QCW duty cycle',
         unit: '%'},
     max_qcw_current: {hint: 'The UD3 ends a QCW pulse when the primary current reaches this.',
         label: 'Max QCW primary current', unit: 'A'},
     // Current measurement
     ct1_ratio: {
-        hint: 'Turns of the feedback current transformer (CT1) around the primary lead, e.g. 50 or 100.',
+        hint: 'Turns of the feedback current transformer around the primary lead.',
         label: 'Feedback CT turns',
         unit: 'turns',
     },
     ct1_burden: {
-        hint: 'Resistor on the feedback CT. Together with the turns it sets how the primary current is measured: a ' +
-            'wrong value makes all current limits wrong.',
+        hint: 'Burden resistor of the feedback CT; a wrong value makes all current limits wrong.',
         label: 'Feedback CT burden',
         unit: 'Ω',
     },
     ct2_type: {
         choices: [{label: 'Current transformer', value: 0}, {label: 'Sensor with a voltage output', value: 1}],
-        hint: 'What measures the bus current: a current transformer (turns and burden), or a sensor that gives a ' +
-            'voltage. The UD3 shows the settings of the chosen type only.' + HALT_NOTE,
+        hint: 'What measures the bus current: a current transformer or a voltage-output sensor' + HALT_NOTE,
         label: 'Bus current sensor',
     },
-    ct2_ratio: {hint: 'Turns of the bus current transformer (CT2).' + HALT_NOTE, label: 'Bus CT turns', unit: 'turns'},
-    ct2_burden: {hint: 'Burden resistor of the bus CT.' + HALT_NOTE, label: 'Bus CT burden', unit: 'Ω'},
+    ct2_ratio: {hint: 'Turns of the bus current transformer (CT2)' + HALT_NOTE, label: 'Bus CT turns', unit: 'turns'},
+    ct2_burden: {hint: 'Burden resistor of the bus CT' + HALT_NOTE, label: 'Bus CT burden', unit: 'Ω'},
     ct2_current: {
-        hint: 'Bus current sensor with a voltage output: the current at which it gives the sensor voltage below.' +
-            HALT_NOTE,
+        hint: 'Current at which the bus current sensor gives its rated voltage' + HALT_NOTE,
         label: 'Bus sensor current',
         unit: 'A',
     },
-    ct2_voltage: {hint: 'Bus current sensor: its output voltage at the sensor current above.' + HALT_NOTE,
+    ct2_voltage: {hint: 'Bus current sensor: its output voltage at the sensor current above' + HALT_NOTE,
         label: 'Bus sensor voltage', unit: 'V'},
-    ct2_offset: {hint: 'Bus current sensor: its output voltage at zero current.' + HALT_NOTE,
+    ct2_offset: {hint: 'Bus current sensor: its output voltage at zero current' + HALT_NOTE,
         label: 'Bus sensor offset', unit: 'V'},
     prim_rms_tau: {
         hint: 'Time over which the "primary RMS current" measurement is averaged.',
@@ -449,7 +418,7 @@ export const UD3_SETTING_LABELS: {[name: string]: SettingInfo} = {
     temp1_setpoint: {hint: 'The fan switches on above this temperature of sensor 1.', label: 'Fan on at',
         unit: '°C'},
     temp2_max: {hint: 'The coil stops above this temperature of sensor 2.', label: 'Max temperature 2', unit: '°C'},
-    temp2_setpoint: {hint: 'Temperature of sensor 2 at which the output chosen below switches. 0: off.',
+    temp2_setpoint: {hint: 'Temperature of sensor 2 at which the output below switches (0 = off).',
         label: 'Sensor 2 switches at', unit: '°C'},
     temp2_mode: {
         choices: [{label: 'Nothing', value: 0}, {label: 'The fan', value: 1}, {label: 'Relay 3', value: 3},
@@ -461,8 +430,7 @@ export const UD3_SETTING_LABELS: {[name: string]: SettingInfo} = {
         choices: [{label: 'Off', value: 0}, {label: 'Output 3 from sensor 1', value: 1},
             {label: 'Output 4 from sensor 1', value: 2}, {label: 'Output 3 from sensor 2', value: 3},
             {label: 'Output 4 from sensor 2', value: 4}],
-        hint: 'A fan speed control: one of the PWM outputs (3 or 4) is driven so that the chosen sensor stays at the ' +
-            'target temperature.',
+        hint: 'Drives a PWM output so the chosen sensor stays at the target temperature.',
         label: 'Fan speed control',
     },
     pid_temp_set: {hint: 'The temperature the fan speed control aims for.', label: 'Fan control target', unit: '°C'},
@@ -480,72 +448,62 @@ export const UD3_SETTING_LABELS: {[name: string]: SettingInfo} = {
             {label: 'Mains with precharge relay', value: 2}, {label: 'Mains, two voltage measurements', value: 3},
             {label: 'Mains without relay', value: 4}, {label: 'Mains, precharge with a fixed delay', value: 5},
         ],
-        hint: 'How the bus is supplied and charged. It has to match how your coil is wired.' + HALT_NOTE,
+        hint: 'How the bus is supplied and charged, as your coil is wired' + HALT_NOTE,
         label: 'Power supply scheme',
     },
     charge_delay: {
-        hint: 'How long the charge relay waits before it bridges the precharge resistors.' + HALT_NOTE,
+        hint: 'How long the charge relay waits before it bridges the precharge resistors' + HALT_NOTE,
         label: 'Charge delay',
         unit: 'ms',
     },
     charge_timeout: {
-        hint: 'Protects the precharge resistors: if the bus is still below 20 V this long after charging started ' +
-            '(for example because of a short on the bus), the UD3 stops charging and raises an alarm. It tries ' +
-            'again when you switch the bus on again or reset the kill bit. 0 switches the check off. Raise it ' +
-            'if a healthy bus trips it, for example when you turn a variac up slowly.',
+        hint: 'Stops charging if the bus is still below 20 V after this time (0 = check off).',
         label: 'Charge timeout',
         unit: 's',
     },
-    r_bus: {hint: 'Series resistor of the bus voltage measurement. A wrong value makes the bus voltage wrong.',
+    r_bus: {hint: 'Series resistor of the bus voltage measurement.',
         label: 'Bus voltage divider resistor', unit: 'kΩ'},
     autostart: {
-        hint: 'For running without Teslaterm: the UD3 switches the bus on by itself and clears faults after a ' +
-            'waiting time. Takes effect after the UD3 is restarted. Leave it off unless you know you need it.',
+        hint: 'Lets the UD3 run without Teslaterm: bus on by itself, faults cleared after a wait.',
         kind: 'switch',
         label: 'Autostart',
     },
     // Name and connection
     ud_name: {
-        hint: 'Shown in Teslaterm and on the X-Touch, at most 15 characters. Use one that tells your coils apart; ' +
-            'Teslaterm keeps its own settings for a coil under this name.',
+        hint: 'Coil name shown in Teslaterm and on the X-Touch.',
         label: 'Coil name',
     },
     watchdog: {
-        hint: 'On: the coil stops when the connection to Teslaterm is lost (recommended).' + HALT_NOTE,
+        hint: 'On: the coil stops when the connection to Teslaterm is lost' + HALT_NOTE,
         kind: 'switch',
         label: 'Watchdog',
     },
     watchdog_timeout: {
-        hint: 'How long the connection may be silent before the watchdog stops the coil.' + HALT_NOTE,
+        hint: 'How long the connection may be silent before the watchdog stops the coil' + HALT_NOTE,
         label: 'Watchdog timeout',
         unit: 'ms',
     },
     baudrate: {
-        hint: 'Speed of the UD3\'s serial port. It has to match what is connected to it (for example the Fibernet ' +
-            'adapter); a wrong value cuts the connection.',
+        hint: 'Speed of the UD3\'s serial port; it must match the connected adapter.',
         label: 'Serial baud rate',
         unit: 'baud',
     },
     ivo_uart: {
         choices: [{label: 'Not inverted', value: 0}, {label: 'TX inverted', value: 1}, {label: 'RX inverted', value: 10},
             {label: 'RX and TX inverted', value: 11}],
-        hint: 'Inverts the signals of the serial port, as some fibre optic adapters need. A wrong value cuts the ' +
-            'connection.',
+        hint: 'Inverts the serial port signals, as some fibre optic adapters need.',
         label: 'Serial port inversion',
     },
     // Hardware
     hw_rev: {
         choices: [{label: '3.0 to 3.1a', value: 0}, {label: '3.1b', value: 1}, {label: '3.1c', value: 2}],
-        hint: 'The revision printed on your UD3 board. This UD3 did not report the revision of its board, so it ' +
-            'has to be chosen here. A wrong choice changes how the UD3 drives the board (gate drive voltage ' +
-            'setting, analog inputs).' + HALT_NOTE,
+        hint: 'The revision printed on your UD3 board' + HALT_NOTE,
         label: 'Board revision',
     },
-    vdrive: {hint: 'Supply voltage of the gate drive (boards from revision 3.1b).' + HALT_NOTE,
+    vdrive: {hint: 'Supply voltage of the gate drive (boards from revision 3.1b)' + HALT_NOTE,
         label: 'Gate drive voltage', unit: 'V'},
     uvlo_analog: {
-        hint: 'The coil stops when the gate drive voltage is below this. 0: the driver\'s own undervoltage signal ' +
-            'is used instead.',
+        hint: 'The coil stops below this gate drive voltage (0 = use the driver\'s own signal).',
         label: 'Gate drive undervoltage limit',
         unit: 'V',
     },
