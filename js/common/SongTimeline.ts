@@ -19,6 +19,10 @@ export interface SongTimeline {
     glides?: {[channel: number]: Array<{ms: number, value: number}>};
     // SID songs: no tempo, `bars` are whole seconds and the ruler shows times instead of bar numbers
     timeBased?: boolean;
+    // MIDI songs: per channel, one entry per note (same order as `notes`): how long (ms) the note keeps sounding after
+    // its note-off because the sustain pedal (CC 64 >= 64) is down, until the pedal comes up (or CC 121 on the channel,
+    // CC 120 / 123 on any channel, the end of the song). 0: not held. Only channels with a held note are listed
+    sustains?: {[channel: number]: number[]};
     // SID songs: per voice, one entry per note (same order as `notes`): 1 if the voice plays noise during it
     noisy?: {[channel: number]: number[]};
     // SID: the tune was still playing at the end of the scan (probably loops), so the real length is unknown

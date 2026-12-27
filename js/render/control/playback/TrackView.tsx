@@ -108,7 +108,12 @@ export interface NoteLaneProps {
     view: TrackViewWindow;
     // CSS colours: the first routed coil (note colour) and the second one (underline); none = not routed
     colors: string[];
+    // The track's sustain pedal is ignored (track tools): no "held by the pedal" tails
+    sustainOff?: boolean;
 }
+
+// Opacity of the part of a note the sustain pedal holds after its note-off, relative to the note bar
+const SUSTAIN_ALPHA = 0.35;
 
 /** The notes of one MIDI channel in the visible part of the song */
 /** Program changes after the start: a dashed line with the program number (1-based, like the preset dropdown) */
@@ -162,7 +167,33 @@ export function NoteLane(props: NoteLaneProps) {
         const noisy = timeline.noisy?.[channel];
         const noiseColor = noisy ? resolveColor(element, NOISE_COLOR) : undefined;
         const end = view.startMs + view.lengthMs;
-        ctx.globalAlpha = colors.length > 0 ? 1 : 0.5;
+        const alpha = colors.length > 0 ? 1 : 0.5;
+        // Held by the sustain pedal after the note-off: the bar continues fainter until the note really stops. Drawn
+        // first, so a note struck again under the pedal covers the earlier one's tail
+        const sustains = props.sustainOff ? undefined : timeline.sustains?.[channel];
+        if (sustains) {
+            ctx.globalAlpha = alpha * SUSTAIN_ALPHA;
+            ctx.fillStyle = main;
+            for (let i = 0; i < notes.length; i += NOTE_FIELDS) {
+                const start = notes[i];
+                if (start > end) {
+                    break;
+                }
+                const held = sustains[i / NOTE_FIELDS];
+                const stop = start + notes[i + 1];
+                if (!held || stop > end || stop + held < view.startMs) {
+                    continue;
+                }
+                // From the end of the drawn bar (at least 1.5 px wide) to where the note stops
+                const barEnd = (start - view.startMs) / view.lengthMs * width +
+                    Math.max(1.5, notes[i + 1] / view.lengthMs * width - 0.5);
+                const tailEnd = (stop + held - view.startMs) / view.lengthMs * width - 0.5;
+                if (tailEnd > barEnd) {
+                    ctx.fillRect(barEnd, yOf(notes[i + 2]), Math.max(1, tailEnd - barEnd), noteHeight);
+                }
+            }
+        }
+        ctx.globalAlpha = alpha;
         for (let i = 0; i < notes.length; i += NOTE_FIELDS) {
             const start = notes[i];
             if (start > end) {
@@ -189,7 +220,7 @@ export function NoteLane(props: NoteLaneProps) {
                 ctx.fillRect(x, y + noteHeight, w, Math.min(2, noteHeight / 2 + 0.5));
             }
         }
-    }, [timeline, channel, view.startMs, view.lengthMs, colors.join(), theme]);
+    }, [timeline, channel, view.startMs, view.lengthMs, colors.join(), theme, props.sustainOff]);
     return <canvas ref={ref} className={'tt-lane'} aria-hidden={true}/>;
 }
 

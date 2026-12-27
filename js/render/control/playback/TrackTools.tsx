@@ -283,7 +283,8 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
         </div>
         <div className={'dropdown-divider'}/>
         {item((sustainOff ? '✓ ' : '') + 'Ignore the sustain pedal', {channel: at.channel, kind: 'sustainOff',
-            off: !sustainOff}, true, 'The sustain pedal (CC 64) of this track is not sent to the coils. Saved with ' +
+            off: !sustainOff}, true, 'The sustain pedal (CC 64) of this track is not sent to the coils, so notes end ' +
+            'at their note-off (the fainter continuations of the notes, held by the pedal, disappear). Saved with ' +
             'the song like the other settings.')}
         <div className={'dropdown-divider'}/>
         <GlideFader model={model} channel={at.channel} startGlide={props.startGlide} coils={props.glideCoils}/>

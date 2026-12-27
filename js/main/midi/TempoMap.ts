@@ -4,6 +4,25 @@ import {GLIDE_CC_KEY} from "../../common/Glide";
 
 const DEFAULT_US_PER_QUARTER = 500_000;
 
+const SUSTAIN_CC = 64;
+const ALL_SOUND_OFF_CC = 120;
+const RESET_CONTROLLERS_CC = 121;
+const ALL_NOTES_OFF_CC = 123;
+// The UD3 counts the pedal as down from this value (MidiProcessor / VMS.c: >= 0x40)
+const PEDAL_DOWN = 64;
+
+// A note-off or pedal event in playing order (MidiPlayer: by tick, then track, then position in the track)
+interface PedalItem {
+    tick: number;
+    track: number;
+    index: number;
+    channel: number;
+    // A note that ended here (its group: startMs, durationMs, note, velocity, sustain ms); else a controller
+    group?: number[];
+    cc?: number;
+    value?: number;
+}
+
 interface TempoSegment {
     tick: number;
     usPerQuarter: number;
@@ -88,19 +107,24 @@ export class TempoMap {
 
     /** Everything the track view and the transport need, in ms */
     public buildTimeline(data: MidiData): SongTimeline {
-        const notes: {[channel: number]: number[]} = {};
-        for (const track of data.tracks) {
+        // Per channel the notes as groups (startMs, durationMs, note, velocity, sustain ms), sorted and split up below
+        const groupsByChannel: {[channel: number]: number[][]} = {};
+        // Note-offs and pedal events of all tracks, for the time the sustain pedal holds each note
+        const pedalItems: PedalItem[] = [];
+        data.tracks.forEach((track, trackIndex) => {
             let tick = 0;
             // Started notes per channel and note number (a note can be started again before it ends)
             const open = new Map<number, Array<{tick: number, velocity: number}>>();
-            const end = (channel: number, note: number, endTick: number) => {
+            const end = (channel: number, note: number, endTick: number, index: number) => {
                 const started = open.get(channel * 128 + note)?.shift();
                 if (started) {
                     const startMs = this.tickToMs(started.tick);
-                    (notes[channel] ||= []).push(startMs, this.tickToMs(endTick) - startMs, note, started.velocity);
+                    const group = [startMs, this.tickToMs(endTick) - startMs, note, started.velocity, 0];
+                    (groupsByChannel[channel] ||= []).push(group);
+                    pedalItems.push({channel, group, index, tick: endTick, track: trackIndex});
                 }
             };
-            for (const event of track) {
+            track.forEach((event, index) => {
                 tick += event.deltaTime;
                 if (event.type === 'noteOn' && event.velocity > 0) {
                     const key = event.channel * 128 + event.noteNumber;
@@ -109,14 +133,20 @@ export class TempoMap {
                     }
                     open.get(key).push({tick, velocity: event.velocity});
                 } else if (event.type === 'noteOff' || event.type === 'noteOn') {
-                    end(event.channel, event.noteNumber, tick);
+                    end(event.channel, event.noteNumber, tick, index);
+                } else if (event.type === 'controller' && (event.controllerType === SUSTAIN_CC ||
+                    event.controllerType === ALL_SOUND_OFF_CC || event.controllerType === RESET_CONTROLLERS_CC ||
+                    event.controllerType === ALL_NOTES_OFF_CC)) {
+                    pedalItems.push({channel: event.channel, cc: event.controllerType, index, tick, track: trackIndex,
+                        value: event.value});
                 }
-            }
+            });
             // Notes that never end last until the end of the track
             for (const [key, list] of open) {
-                list.forEach(() => end(Math.floor(key / 128), key % 128, tick));
+                list.forEach(() => end(Math.floor(key / 128), key % 128, tick, track.length));
             }
-        }
+        });
+        this.addSustains(pedalItems);
         // Program changes after the start
         const programs: {[channel: number]: Array<{ms: number, program: number}>} = {};
         for (const track of data.tracks) {
@@ -167,14 +197,21 @@ export class TempoMap {
             track.forEach((e) => 'channel' in e && channels.add(e.channel));
             channels.forEach((c) => trackCounts[c] = (trackCounts[c] ?? 0) + 1);
         }
-        for (const list of Object.values(notes)) {
-            // Sort by start time (groups of NOTE_FIELDS)
-            const groups: number[][] = [];
-            for (let i = 0; i < list.length; i += NOTE_FIELDS) {
-                groups.push(list.slice(i, i + NOTE_FIELDS));
-            }
+        // Sorted by start time; the sustain time goes into its own list (only channels with a held note)
+        const notes: {[channel: number]: number[]} = {};
+        const sustains: {[channel: number]: number[]} = {};
+        for (const [channel, groups] of Object.entries(groupsByChannel)) {
             groups.sort((a, b) => a[0] - b[0]);
-            list.splice(0, list.length, ...groups.flat());
+            const list: number[] = [];
+            for (const group of groups) {
+                for (let i = 0; i < NOTE_FIELDS; i++) {
+                    list.push(group[i]);
+                }
+            }
+            notes[Number(channel)] = list;
+            if (groups.some((g) => g[NOTE_FIELDS] > 0)) {
+                sustains[Number(channel)] = groups.map((g) => g[NOTE_FIELDS]);
+            }
         }
         return {
             bars: this.barTicks().map((t) => this.tickToMs(t)),
@@ -183,9 +220,59 @@ export class TempoMap {
             notes,
             pans,
             programs,
+            sustains,
             trackCounts,
             tempos: this.segments.map((s) => ({bpm: 60_000_000 / s.usPerQuarter, ms: s.ms})),
         };
+    }
+
+    /**
+     * How long the sustain pedal holds each note after its note-off, as the UD3 plays it (common/vms: a released voice
+     * keeps sounding while CC 64 >= 64 on its channel, VMS.c; the pedal coming up releases it). A note-off while the
+     * pedal is down holds the note until the pedal comes up, CC 121 on the channel (pedal reset,
+     * MidiProcessor_resetControllers), CC 120 / 123 on any channel (MidiProcessor_resetMidi: every voice off) or the end
+     * of the song. Striking the same note again doesn't end it (the new note takes another voice, VMSW_getNextVoice).
+     * Writes the time into the groups' sustain field.
+     */
+    private addSustains(items: PedalItem[]) {
+        items.sort((a, b) => a.tick - b.tick || a.track - b.track || a.index - b.index);
+        const pedalDown: boolean[] = new Array(16).fill(false);
+        const held: number[][][] = Array.from({length: 16}, () => []);
+        const release = (channel: number, ms: number) => {
+            for (const group of held[channel]) {
+                group[NOTE_FIELDS] = Math.max(0, ms - (group[0] + group[1]));
+            }
+            held[channel] = [];
+        };
+        for (const item of items) {
+            const channel = item.channel & 15;
+            if (item.group) {
+                if (pedalDown[channel]) {
+                    held[channel].push(item.group);
+                }
+                continue;
+            }
+            const ms = this.tickToMs(item.tick);
+            if (item.cc === SUSTAIN_CC) {
+                const down = item.value >= PEDAL_DOWN;
+                if (pedalDown[channel] && !down) {
+                    release(channel, ms);
+                }
+                pedalDown[channel] = down;
+            } else if (item.cc === RESET_CONTROLLERS_CC) {
+                release(channel, ms);
+                pedalDown[channel] = false;
+            } else {
+                // All sound / notes off: every channel (the UD3 resets all of them)
+                for (let c = 0; c < 16; c++) {
+                    release(c, ms);
+                    pedalDown[c] = false;
+                }
+            }
+        }
+        for (let c = 0; c < 16; c++) {
+            release(c, this.durationMs);
+        }
     }
 
     private segmentMs(segment: TempoSegment, tick: number) {

@@ -738,6 +738,7 @@ function TrackRow(props: MusicPanelProps & {track: TrackInfo, isSid: boolean, vi
             channel={track.id}
             view={props.view}
             colors={routedCoils.slice(0, 2).map((c) => coilColor(c.index))}
+            sustainOff={editState.sustainOff.includes(track.id)}
         />;
         // Pan changes: a bar of its own under the notes
         return panChanges > 0 ? <div className={'tt-lane-stack'}>
