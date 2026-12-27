@@ -9,11 +9,12 @@ OUT="$HERE/build-native"
 mkdir -p "$OUT"
 source "$HERE/sources.sh"
 CC="${CC:-gcc}"
+# Unused firmware code is left out, as in the WebAssembly build: it needs parts that are not compiled here
 objs=()
 for src in "${SOURCES[@]}"; do
     obj="$OUT/$(echo "$src" | sed 's#[/ ]#_#g').o"
-    "$CC" -std=gnu11 -O2 -g -w "${DEFINES[@]}" "${INCLUDES[@]}" -c "$src" -o "$obj"
+    "$CC" -std=gnu11 -O2 -g -w -ffunction-sections -fdata-sections "${DEFINES[@]}" "${INCLUDES[@]}" -c "$src" -o "$obj"
     objs+=("$obj")
 done
-"$CC" -std=gnu11 -O2 -g -w "${INCLUDES[@]}" "$HERE/test/test_render.c" "${objs[@]}" -lm -o "$OUT/test_render"
+"$CC" -std=gnu11 -O2 -g -w "${INCLUDES[@]}" "$HERE/test/test_render.c" "${objs[@]}" -Wl,--gc-sections -lm -o "$OUT/test_render"
 echo "built $OUT/test_render"
