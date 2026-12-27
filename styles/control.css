@@ -952,6 +952,18 @@
 
 /* "Normalize" in the track list header: lower than other chip buttons, the header is 28 px */
 .tt-chip-btn.tt-track-head-btn { height: 22px; padding: 0 8px; font-size: 11px; }
+
+/* "Bar: pan / volume" in the track list header: what the bar under the note lanes shows */
+.tt-lane-param {
+    width: auto;
+    height: 22px;
+    min-height: 0;
+    padding: 0 22px 0 6px;
+    font-size: 11px;
+    line-height: 20px;
+    background-position: right 4px center;
+}
+
 .tt-track-head-vol { width: 34px; text-align: center; }
 
 .tt-track {

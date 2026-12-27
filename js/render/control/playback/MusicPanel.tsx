@@ -25,7 +25,7 @@ import {formatTime, isPaused, isPlaying, positionNow, ScreenModel, useTicker} fr
 import {SeekBar} from "./SeekBar";
 import {
     BarRuler, clampWindow, CueLine, defaultWindow, NoiseLane, NoteLane, PanBar, PanDrawLane, Playhead, TrackViewWindow,
-    ZoomBar,
+    VolumeBar, ZoomBar,
     zoomWindow,
 } from "./TrackView";
 import {isTyping} from "../MainScreen";
@@ -685,7 +685,10 @@ const panOverwriteConfirmed = new Set<string>();
 // The question is open (the knob keeps sending values while it is dragged)
 let panQuestionOpen = false;
 
-function TrackRow(props: MusicPanelProps & {track: TrackInfo, isSid: boolean, view?: TrackViewWindow}) {
+// What the bar under the note lanes shows (header dropdown): the pan or the file's volume over time
+type LaneParam = 'pan' | 'volume';
+
+function TrackRow(props: MusicPanelProps & {track: TrackInfo, isSid: boolean, view?: TrackViewWindow, lane?: LaneParam}) {
     const {track, model} = props;
     const config = useContext(UIConfigContext);
     const key = String(track.id);
@@ -776,10 +779,13 @@ function TrackRow(props: MusicPanelProps & {track: TrackInfo, isSid: boolean, vi
             sustainOff={editState.sustainOff.includes(track.id)}
             glideMaxMs={trackGlideMax(routedCoils.length > 0 ? routedCoils : model.coils).maxMs}
         />;
-        // Pan changes: a bar of its own under the notes
-        return panChanges > 0 ? <div className={'tt-lane-stack'}>
+        // Pan changes (or the volume's, as chosen in the header): a bar of its own under the notes
+        const bar = props.lane === 'volume' ? (model.timeline.volumes?.[track.id] ?
+            <VolumeBar timeline={model.timeline} channel={track.id} view={props.view}/> : undefined) :
+            panChanges > 0 ? <PanBar timeline={model.timeline} channel={track.id} view={props.view}/> : undefined;
+        return bar ? <div className={'tt-lane-stack'}>
             {notes}
-            <PanBar timeline={model.timeline} channel={track.id} view={props.view}/>
+            {bar}
         </div> : notes;
     })() : noise && props.view && model.timeline ? <NoiseLane
         timeline={model.timeline}
@@ -1037,6 +1043,7 @@ function TrackList(props: MusicPanelProps) {
     const panelHeight = useParentHeight(container);
     const tracksMinHeight = useTracksMinHeight(container);
     const normalize = planNormalize(model, props.trackUI);
+    const [laneParam, setLaneParam] = useState<LaneParam>('pan');
     const [slimZoom, setSlimZoom] = useState(false);
     useEffect(() => {
         if (panelHeight > 0) {
@@ -1199,6 +1206,13 @@ function TrackList(props: MusicPanelProps) {
                         Normalize
                     </button>
                 </Hint>}
+                {lanes && !isSid && <Hint hint={'What the bar under the notes shows on tracks that change it.'}>
+                    <select className={'form-select form-select-sm tt-lane-param'} aria-label={'Bar under the notes'}
+                        value={laneParam} onChange={(ev) => setLaneParam(ev.target.value as LaneParam)}>
+                        <option value={'pan'}>Bar: pan</option>
+                        <option value={'volume'}>Bar: volume</option>
+                    </select>
+                </Hint>}
                 {!isSid && <span className={'tt-track-head-vol'}>Pan</span>}
                 <span className={'tt-track-head-vol'}>Vol</span>
             </div>
@@ -1215,6 +1229,7 @@ function TrackList(props: MusicPanelProps) {
                 track={track}
                 isSid={isSid}
                 view={lanes ? view : undefined}
+                lane={laneParam}
             />)}
             {isSid && model.mixer.tracks.filter((t) => t.id === 'sidSpecial').map((track) =>
                 <HypervoiceRow key={'hypervoice'} model={model} track={track}/>)}

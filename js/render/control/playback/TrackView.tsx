@@ -1,6 +1,6 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from "react";
 import {MediaState} from "../../../common/IPCConstantsToRenderer";
-import {barAt, barStartMs, NOTE_FIELDS, SongTimeline} from "../../../common/SongTimeline";
+import {barAt, barStartMs, NOTE_FIELDS, SongTimeline, volumeAt} from "../../../common/SongTimeline";
 import {DEFAULT_GLIDE_MAX_MS, formatGlide} from "../../../common/Glide";
 import {Hint, Icon} from "../../TTWidgets";
 import {actions} from "../Actions";
@@ -297,6 +297,55 @@ export function PanBar(props: {timeline: SongTimeline, channel: number, view: Tr
                 const offset = pan - 64;
                 const where = offset === 0 ? 'centre' : `${Math.abs(offset)} ${offset < 0 ? 'left' : 'right'}`;
                 setHover(`${formatTime(Math.max(0, ms))}, ${where}`);
+            }}
+            onMouseLeave={() => setHover(undefined)}
+        />
+    </Hint>;
+}
+
+/**
+ * A track's volume (CC 7) over time as a bar of its own under its note lane (tracks that fade, SongTimeline.volumes):
+ * the file's volume as a filled height, before the track's Volume knob scales it
+ */
+export function VolumeBar(props: {timeline: SongTimeline, channel: number, view: TrackViewWindow}) {
+    const theme = useThemeKey();
+    const {timeline, channel, view} = props;
+    const volumes = timeline.volumes?.[channel] || [];
+    const [hover, setHover] = useState<string>();
+    const ref = useCanvas((ctx, width, height) => {
+        const element = ref.current;
+        const end = view.startMs + view.lengthMs;
+        const x = (ms: number) => (ms - view.startMs) / view.lengthMs * width;
+        ctx.fillStyle = resolveColor(element, 'var(--tt-accent)');
+        ctx.globalAlpha = 0.7;
+        volumes.forEach((v, i) => {
+            const until = i + 1 < volumes.length ? volumes[i + 1].ms : Number.POSITIVE_INFINITY;
+            if (until < view.startMs || v.ms > end) {
+                return;
+            }
+            const from = Math.max(0, x(v.ms));
+            const to = Math.min(width, x(Math.min(until, end)));
+            const h = Math.max(1, v.value / 127 * height);
+            ctx.fillRect(from, height - h, Math.max(1, to - from), h);
+        });
+        ctx.globalAlpha = 1;
+    }, [timeline, channel, view.startMs, view.lengthMs, theme]);
+    const hint = <>
+        Volume of this track in the file over the song; its Volume knob scales it.
+        {hover && <><br/>Here: {hover}</>}
+    </>;
+    return <Hint hint={hint} className={'tt-panbar-anchor'} placement={'bottom'}>
+        <span className={'tt-panbar-label'} aria-hidden={true}>VOL</span>
+        <canvas
+            ref={ref}
+            className={'tt-panbar'}
+            role={'img'}
+            aria-label={'Volume of this track over time'}
+            onMouseMove={(ev) => {
+                const rect = ev.currentTarget.getBoundingClientRect();
+                const ms = view.startMs + (ev.clientX - rect.left) / rect.width * view.lengthMs;
+                const value = volumeAt(timeline, channel, ms) ?? 127;
+                setHover(`${formatTime(Math.max(0, ms))}, ${Math.round(value / 127 * 100)} % (CC 7 = ${value})`);
             }}
             onMouseLeave={() => setHover(undefined)}
         />
