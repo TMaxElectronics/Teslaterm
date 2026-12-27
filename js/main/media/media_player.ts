@@ -543,7 +543,9 @@ export function isMediaFile(filename: string): boolean {
 export async function loadMediaFile(file: DroppedFile): Promise<void> {
     // The settings of the song loaded so far: save them into its file? (asked, doesn't hold up loading)
     askAboutUnsavedSongSettings();
-    if (media_state.state === PlayerActivity.playing) {
+    // Loading is a Stop for the song so far, also while it is paused: a paused song left alone would keep its player
+    // and position, and Play would continue the old song instead of starting the new one
+    if (media_state.state !== PlayerActivity.idle) {
         media_state.stopPlaying();
     }
     const extension = path.extname(file.name).substring(1).toLowerCase();

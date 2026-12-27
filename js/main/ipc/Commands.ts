@@ -118,7 +118,8 @@ export class CommandIPC {
 
 /** Kill bit on every coil, disarm, stop TR and playback. Never asks, never waits for anything else. */
 export async function emergencyStop() {
-    if (media_state.state === PlayerActivity.playing) {
+    // Also a paused song: Play afterwards starts over instead of continuing
+    if (media_state.state !== PlayerActivity.idle) {
         media_state.stopPlaying();
     }
     await forEachCoilAsync(async (coil) => {

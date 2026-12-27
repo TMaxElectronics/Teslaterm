@@ -194,7 +194,7 @@ export class Playlist {
             this.pickNext();
         } else {
             // The loaded song was removed: load the one that took its place (or the new last one)
-            if (media_state.state === PlayerActivity.playing) {
+            if (media_state.state !== PlayerActivity.idle) {
                 media_state.stopPlaying();
             }
             if (this.songs.length === 0) {
