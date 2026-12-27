@@ -209,6 +209,9 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
     useTicker(isPlaying(model.media), 200);
     const stopped = !isPlaying(model.media) && !isPaused(model.media);
     const position = positionNow(model.media) ?? 0;
+    // Changes are added after the track's first note only (before it, the dropdown and fader set the start values)
+    const firstNoteMs = model.timeline?.notes?.[at.channel]?.[0];
+    const afterStart = firstNoteMs !== undefined && position > firstNoteMs;
     const programs = model.timeline?.programs?.[at.channel] || [];
     const allPrograms = Object.values(model.timeline?.programs || {}).reduce((n, list) => n + list.length, 0);
     const sharedBy = model.timeline?.trackCounts?.[at.channel] ?? 1;
@@ -275,8 +278,8 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
         <GlideFader model={model} channel={at.channel} startGlide={props.startGlide} coils={props.glideCoils}/>
         {header('Glide time changes')}
         {item(`Add a glide time change at ${formatTime(position)}`, {channel: at.channel, kind: 'glideAt',
-            ms: position, value: glideNow}, stopped && position > 0,
-            !stopped ? 'Stop the song first' : position <= 0 ? 'Go to a position after the start first' :
+            ms: position, value: glideNow}, stopped && afterStart,
+            !stopped ? 'Stop the song first' : !afterStart ? 'Go past the track\'s first note first' :
                 'Adds a glide time change here; set its time with the fader above')}
         {item(activeGlide ? `Remove the glide time change at ${formatTime(activeGlide.ms)} ` +
                 `(${formatGlide(activeGlide.value, glideMaxMs)})` : 'Remove the glide time change here',
@@ -299,8 +302,8 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
         <div className={'dropdown-divider'}/>
         {header('Program changes')}
         {item(`Add a program change at ${formatTime(position)}`, {channel: at.channel, kind: 'programAt', ms: position,
-            program: props.currentProgram ?? 0}, stopped && position > 0,
-            !stopped ? 'Stop the song first' : position <= 0 ? 'Go to a position after the start first' :
+            program: props.currentProgram ?? 0}, stopped && afterStart,
+            !stopped ? 'Stop the song first' : !afterStart ? 'Go past the track\'s first note first' :
                 'Adds a program change here; pick its program with the preset dropdown.')}
         {item(active ? `Remove the program change at ${formatTime(active.ms)} (P${active.program + 1})` :
             'Remove the program change here', {channel: at.channel, kind: 'removeProgram', ms: active?.ms},
@@ -317,9 +320,9 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
             'channel with all its notes and settings from the file (undo with Ctrl+Z)')}
         {header('Whole file')}
         {item(`Remove all program changes in this file (${allPrograms})`, {kind: 'removeAllPrograms'},
-            stopped && allPrograms > 0, editHint ?? 'Removes the program changes after the start in every track.')}
+            stopped && allPrograms > 0, editHint ?? 'Removes the program changes during the song in every track.')}
         {item(`Remove all glide time changes in this file (${allGlides})`, {kind: 'removeAllGlides'},
-            stopped && allGlides > 0, editHint ?? 'Removes the glide time changes after the start in every track.')}
+            stopped && allGlides > 0, editHint ?? 'Removes the glide time changes during the song in every track.')}
         <div className={'dropdown-divider'}/>
         {item('Undo', {kind: 'undo'}, state.canUndo && stopped)}
     </div>;

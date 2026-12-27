@@ -15,6 +15,7 @@ import {getMixer} from "../connection/connection";
 import {buildControllerMessage} from "./MidiMessages";
 import {activeMidiPlayer, playMidiEvent, playMidiMessage, sendGlide} from "./MidiComms";
 import {SendThrottle} from "../SendThrottle";
+import {firstNoteTicks, isTrackStart} from "./SongStart";
 import {
     canRedoMidiEdit,
     canUndoMidiEdit,
@@ -277,6 +278,15 @@ function addTick(ms: number) {
     return Math.max(1, Math.floor((currentTempoMap?.msToTick(ms) ?? 0) + 1e-6));
 }
 
+/** A change added there would be part of the track's start (SongStart.ts): refused with a note */
+function beforeFirstNote(channel: number, ms: number) {
+    if (!currentMidiFile || !isTrackStart(firstNoteTicks(currentMidiFile), channel, addTick(ms))) {
+        return false;
+    }
+    toast('Before the track\'s first note, the preset dropdown and glide fader set its start values');
+    return true;
+}
+
 async function saveAs() {
     const song = currentSongForSaving();
     if (!song || !mainWindow) {
@@ -331,12 +341,18 @@ async function handle(request: MidiEditRequest) {
             });
             break;
         case 'programAt':
+            if (beforeFirstNote(request.channel, request.ms)) {
+                break;
+            }
             editData((data) => {
                 setProgramChangeAt(data, request.channel, addTick(request.ms), request.program);
                 return undefined;
             });
             break;
         case 'glideAt':
+            if (beforeFirstNote(request.channel, request.ms)) {
+                break;
+            }
             editData((data) => {
                 setGlideAt(data, request.channel, addTick(request.ms), request.value);
                 return undefined;

@@ -1,6 +1,7 @@
 import {MidiData} from "midi-file";
 import {NOTE_FIELDS, SongTimeline} from "../../common/SongTimeline";
 import {GLIDE_CC_KEY} from "../../common/Glide";
+import {firstNoteTicks, isTrackStart} from "./SongStart";
 
 const DEFAULT_US_PER_QUARTER = 500_000;
 
@@ -147,13 +148,14 @@ export class TempoMap {
             }
         });
         this.addSustains(pedalItems);
-        // Program changes after the start
+        // Program changes after the start (after the track's first note: before it they are its start program)
+        const firstNotes = firstNoteTicks(data);
         const programs: {[channel: number]: Array<{ms: number, program: number}>} = {};
         for (const track of data.tracks) {
             let tick = 0;
             for (const event of track) {
                 tick += event.deltaTime;
-                if (event.type === 'programChange' && tick > 0) {
+                if (event.type === 'programChange' && !isTrackStart(firstNotes, event.channel, tick)) {
                     (programs[event.channel] ||= []).push({ms: this.tickToMs(tick), program: event.programNumber});
                 }
             }
@@ -165,7 +167,8 @@ export class TempoMap {
             let tick = 0;
             for (const event of track) {
                 tick += event.deltaTime;
-                if (event.type === 'controller' && event.controllerType === GLIDE_CC_KEY && tick > 0) {
+                if (event.type === 'controller' && event.controllerType === GLIDE_CC_KEY &&
+                    !isTrackStart(firstNotes, event.channel, tick)) {
                     (glides[event.channel] ||= []).push({ms: this.tickToMs(tick), value: event.value});
                 }
             }

@@ -2,6 +2,7 @@ import {AsyncLocalStorage} from "async_hooks";
 import {MidiData, MidiEvent} from "midi-file";
 import {TempoMap} from "./TempoMap";
 import {GLIDE_CC_KEY} from "../../common/Glide";
+import {firstNoteTicks, isTrackStart} from "./SongStart";
 
 /** Exact length of a MIDI file in ms, following all tempo changes */
 export function computeMidiDurationMs(data: MidiData): number {
@@ -16,8 +17,8 @@ interface TimedEvent {
 // Events within this time of each other are sent together
 const SCHEDULE_SLACK_MS = 1;
 
-// Program changes and glide times (CC 5) at the very start of a song: the track's preset dropdown and glide setting
-// decide instead (later ones play as they are in the file, see MidiRedirector.ts)
+// Program changes and glide times (CC 5) at the start of a track (up to its first note, SongStart.ts): the track's
+// preset dropdown and glide setting decide instead (later ones play as they are in the file, see MidiRedirector.ts)
 const startEvents = new WeakSet<MidiEvent>();
 
 export function isSongStartEvent(event: MidiEvent) {
@@ -74,6 +75,7 @@ export class MidiPlayer {
     /** All events of the file (except tempo) with their time, in playing order */
     private static timedEvents(data: MidiData, tempo: TempoMap): TimedEvent[] {
         const events: Array<TimedEvent & {tick: number, order: number}> = [];
+        const firstNotes = firstNoteTicks(data);
         let order = 0;
         for (const track of data.tracks) {
             let tick = 0;
@@ -83,8 +85,9 @@ export class MidiPlayer {
                 if (event.type !== 'setTempo') {
                     events.push({event, ms: 0, order: order++, tick});
                 }
-                if (tick === 0 && (event.type === 'programChange' ||
-                    (event.type === 'controller' && event.controllerType === GLIDE_CC_KEY))) {
+                if ((event.type === 'programChange' ||
+                    (event.type === 'controller' && event.controllerType === GLIDE_CC_KEY)) &&
+                    isTrackStart(firstNotes, event.channel, tick)) {
                     startEvents.add(event);
                 }
             }

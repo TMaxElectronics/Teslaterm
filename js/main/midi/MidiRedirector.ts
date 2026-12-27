@@ -9,8 +9,8 @@ import {isSongStartEvent} from "./MidiPlayer";
 import {getUIConfig} from "../UIConfigHandler";
 
 /**
- * The program change at the start of a song is replaced by the track's preset dropdown; later ones in the file play as
- * they are (they show on the track's lane and can be edited with the track tools). A program beyond the loaded presets
+ * The program changes at the start of a track (up to its first note, SongStart.ts) are replaced by the track's preset
+ * dropdown; later ones in the file play as they are (they show on the track's lane and can be edited with the track tools). A program beyond the loaded presets
  * plays the first preset (the default); the first play of such a song warns once (warnPresetProblemOnce).
  */
 async function maybeRedirectProgramChange(event: MidiEvent & {type: 'programChange'}): Promise<boolean> {
@@ -39,7 +39,7 @@ async function maybeRedirectProgramChange(event: MidiEvent & {type: 'programChan
 }
 
 /**
- * Glide time (CC 5), like the program: the one at the start of a song is replaced by the track's glide setting (if it
+ * Glide time (CC 5), like the program: the ones at the start of a track are replaced by the track's glide setting (if it
  * has one), later ones in the file play as they are (the glide fader shows and edits them). Live mode: a glide time
  * set for the channel replaces the input's.
  */

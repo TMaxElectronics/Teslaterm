@@ -1,5 +1,6 @@
 import {MidiData, MidiEvent} from "midi-file";
 import {GLIDE_CC_KEY} from "../../common/Glide";
+import {firstNoteTicks, isTrackStart} from "./SongStart";
 
 /*
  * Edits of one MIDI channel ("track" on the screen) in a whole file. They work on absolute times; every track of the
@@ -201,13 +202,17 @@ function changeValue(kind: ChangeKind, event: MidiEvent, channel: number): numbe
         event.value : undefined;
 }
 
-/** Changes of a channel after the start, by tick (the value at the start is the track's dropdown / glide setting) */
+/**
+ * Changes of a channel after the track's start (its first note), by tick; the ones before it are the start value (the
+ * track's dropdown / glide setting, SongStart.ts)
+ */
 export function laterChanges(data: MidiData, channel: number, kind: ChangeKind) {
     const result: Array<{tick: number, value: number}> = [];
+    const firstNotes = firstNoteTicks(data);
     for (const track of data.tracks) {
         for (const placed of toAbsolute(track)) {
             const value = changeValue(kind, placed.event, channel);
-            if (value !== undefined && placed.tick > 0) {
+            if (value !== undefined && !isTrackStart(firstNotes, channel, placed.tick)) {
                 result.push({tick: placed.tick, value});
             }
         }
@@ -384,11 +389,13 @@ export function removeProgramChanges(data: MidiData, channel: number, tick?: num
     return removeChanges(data, channel, 'program', tick);
 }
 
-/** Removes changes (program, glide time) after the start: the ones at `tick`, or all of them */
+/** Removes changes (program, glide time) after the track's start: the ones at `tick`, or all of them */
 export function removeChanges(data: MidiData, channel: number, kind: ChangeKind, tick?: number) {
     let removed = 0;
+    const firstNotes = firstNoteTicks(data);
     const tracks = data.tracks.map((track) => toAbsolute(track).filter((placed) => {
-        const drop = changeValue(kind, placed.event, channel) !== undefined && placed.tick > 0 &&
+        const drop = changeValue(kind, placed.event, channel) !== undefined &&
+            !isTrackStart(firstNotes, channel, placed.tick) &&
             (tick === undefined || placed.tick === tick);
         if (drop) {
             ++removed;

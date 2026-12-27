@@ -1,6 +1,7 @@
 import {IPC_CONSTANTS_TO_RENDERER} from "../../common/IPCConstantsToRenderer";
 import {glideChangeAt, programChangeAt, SongTimeline} from "../../common/SongTimeline";
 import {GLIDE_CC_KEY} from "../../common/Glide";
+import {firstNoteTicks, isTrackStart} from "./SongStart";
 import {TempoMap} from "./TempoMap";
 import fs from "fs";
 import * as path from "path";
@@ -205,11 +206,13 @@ export function midiPresetProblem(): string | undefined {
                 storedChannels.add(channel);
             }
         }
+        const firstNotes = firstNoteTicks(currentMidiFile);
         for (const track of currentMidiFile.tracks) {
             let tick = 0;
             for (const event of track) {
                 tick += event.deltaTime;
-                if (event.type !== 'programChange' || (tick === 0 && (storedChannels.has(event.channel) ||
+                if (event.type !== 'programChange' || (isTrackStart(firstNotes, event.channel, tick) &&
+                    (storedChannels.has(event.channel) ||
                     mixer?.getProgramFor(event.channel) !== undefined))) {
                     continue;
                 }
@@ -635,23 +638,25 @@ function findFilePans(data: MidiData): Map<ChannelID, number> {
     return pans;
 }
 
-/** The glide time (CC 5) of every channel at the start of the file (tick 0), like the program at the start */
+/**
+ * The glide time (CC 5) of every channel at the start of its track (up to its first note, SongStart.ts), like the
+ * program at the start
+ */
 function findStartGlides(data: MidiData): Map<ChannelID, number> {
-    const glides = new Map<ChannelID, number>();
+    const glides = new Map<ChannelID, {tick: number, value: number}>();
+    const firstNotes = firstNoteTicks(data);
     for (const track of data.tracks) {
         let tick = 0;
         for (const event of track) {
             tick += event.deltaTime;
-            if (tick > 0) {
-                break;
-            }
-            if (event.type === 'controller' && event.controllerType === GLIDE_CC_KEY) {
-                // The last one at tick 0 is the one in effect
-                glides.set(event.channel, event.value);
+            // The last one before the first note is the one in effect (same tick: the later file track, as played)
+            if (event.type === 'controller' && event.controllerType === GLIDE_CC_KEY &&
+                isTrackStart(firstNotes, event.channel, tick) && tick >= (glides.get(event.channel)?.tick ?? 0)) {
+                glides.set(event.channel, {tick, value: event.value});
             }
         }
     }
-    return glides;
+    return new Map([...glides].map(([channel, glide]) => [channel, glide.value]));
 }
 
 export function clearMidiFile() {
