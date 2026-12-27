@@ -1,4 +1,4 @@
-import React from "react";
+import React, {useState} from "react";
 import {
     AFFECTED_VALUES,
     AffectedValue,
@@ -29,7 +29,8 @@ import {
 import {BlockRole} from "../../../common/vms/VMSValidation";
 import {AmbiguousValue, getConstantScale} from "../../../common/vms/LegacyVMSParser";
 import {fitRange, isMappedVariable, RANGE_MAX, RANGE_MIN, rangeFactor} from "../../../common/vms/VMSRanges";
-import {Hint, Icon} from "../../TTWidgets";
+import {Hint, Icon, useStoredState} from "../../TTWidgets";
+import {roundSpeed, solveSpeed, speedView, SpeedView, withinTolerance} from "../../../common/vms/VMSSpeed";
 import {GraphSelection} from "./BlockGraph";
 import {NumberField} from "./NumberField";
 
@@ -341,11 +342,108 @@ function ValueField(props: {label: string, help: string, value: ConstantOrValue,
     </div>;
 }
 
-function ModulationFields(props: {block: Block, update: (patch: Partial<Block>) => any, readOnly: boolean}) {
+/** The block type has a speed (a rate per period) */
+function hasSpeed(block: Block) {
+    return [ModulationType.exp, ModulationType.exp_inverse, ModulationType.linear, ModulationType.sine]
+        .includes(block.modulation.type);
+}
+
+/** The variable a speed takes when "take from a variable" is ticked (like ValueField) */
+const NEW_VARIABLE: ConstantOrValue = {rangeEnd: 0, rangeStart: 0, type: 'value', value: KnownValue.circ1};
+
+/**
+ * The speed of a block in the quantity people think in (VMSSpeed): a frequency, a time to 0 / to the target, a time
+ * for 100 %. Typing one finds the factor or step (and, only if needed, the period) that comes closest; the field then
+ * shows what was reached.
+ */
+function SpeedField(props: {block: Block, view: SpeedView, update: (patch: Partial<Block>) => any,
+    readOnly: boolean}) {
+    const {block, view} = props;
+    const [revision, setRevision] = useState(0);
+    // What the last edit typed and what it got (only shown while this block stays selected)
+    const [last, setLast] = useState<{typed: number, reached: number, fromMS: number, toMS: number}>();
+    const solve = (quantity: number, rising?: boolean) => {
+        setRevision((r) => r + 1);
+        const solution = solveSpeed(block.target, block.modulation, block.periodMS, quantity, {rising});
+        if (!solution) {
+            return;
+        }
+        setLast({fromMS: block.periodMS, reached: solution.reached, toMS: solution.periodMS, typed: quantity});
+        // One update: one undo step
+        props.update({modulation: solution.modulation, periodMS: solution.periodMS});
+    };
+    const directional = view.rising !== undefined && view.kind !== 'linearHzPerS';
+    const m = block.modulation;
+    const toVariable = () => props.update({modulation: m.type === ModulationType.sine ? {...m, timeIncrement: NEW_VARIABLE} :
+        m.type === ModulationType.linear ? {...m, slope: NEW_VARIABLE} :
+            m.type === ModulationType.exp || m.type === ModulationType.exp_inverse ? {...m, growthFactor: NEW_VARIABLE} : m});
+    // Only while the block is still what that edit made of it (not after an undo or a new period)
+    const current = last && last.toMS === block.periodMS && roundSpeed(last.reached) === view.value ? last : undefined;
+    // Not what was typed (as shown), and not even within the tolerance
+    const differs = current && roundSpeed(current.reached) !== roundSpeed(current.typed);
+    const missed = differs && !withinTolerance(view.kind, current.reached, current.typed);
+    return <div className={'tt-vi-field'}>
+        <div className={'tt-vi-field-head'}>
+            <Hint hint={view.help}><span className={'tt-field-label'}>{view.label}</span></Hint>
+            <Hint hint={'Instead of a fixed speed: a helper value, a MIDI controller or a value of the note. The ' +
+                'speed is then set as the stored number (factor or step per period).'}>
+                <label className={'tt-vi-variable'}>
+                    <input type={'checkbox'} className={'form-check-input'} checked={false} disabled={props.readOnly}
+                        onChange={toVariable}/> take from a variable
+                </label>
+            </Hint>
+        </div>
+        <div className={'tt-vi-constant'}>
+            {directional && <span className={'tt-seg tt-vi-mode'} role={'group'} aria-label={'Direction'}>
+                {[true, false].map((rising) => <Hint key={String(rising)} hint={rising ?
+                    'The value goes up (until it reaches the target)' : 'The value goes down (until it reaches the ' +
+                    'target)'}>
+                    <button type={'button'} disabled={props.readOnly} aria-pressed={view.rising === rising}
+                        className={'tt-seg-btn' + (view.rising === rising ? ' tt-seg-btn-on' : '')}
+                        onClick={() => view.rising !== rising && solve(view.value, rising)}>
+                        {rising ? 'Rises' : 'Falls'}
+                    </button>
+                </Hint>)}
+            </span>}
+            <NumberField label={view.label} value={view.value} unit={view.unit} revision={revision}
+                step={Math.max(0.01, roundSpeed(Math.abs(view.value) * 0.05))} disabled={props.readOnly}
+                onCommit={(v) => solve(v)}/>
+        </div>
+        {current && (differs || current.fromMS !== current.toMS) && <div className={'tt-note'}>
+            {missed ? <>The closest possible is {roundSpeed(current.reached)} {view.unit} (typed {current.typed}). </> :
+                differs && <>{roundSpeed(current.reached)} {view.unit} is as close to {current.typed} as the UD3
+                    gets. </>}
+            {current.fromMS !== current.toMS && <>The period changed from {current.fromMS} to {current.toMS} ms to get
+                {missed ? ' this close' : ' there'} (at {current.fromMS} ms it can't get within 2 %).</>}
+        </div>}
+        {view.detail && <div className={'tt-note'}>{view.detail}</div>}
+        {view.roughNote && <div className={'tt-note'}>{view.roughNote}</div>}
+    </div>;
+}
+
+function ModulationFields(props: {block: Block, update: (patch: Partial<Block>) => any, readOnly: boolean,
+    raw: boolean}) {
     const {block} = props;
     const info = targetInfo(block.target);
     const set = (modulation: Modulation) => props.update({modulation});
     const m = block.modulation;
+    const view = props.raw ? undefined : speedView(block.target, m, block.periodMS, block.targetFactor);
+    if (view) {
+        const speed = <SpeedField block={block} view={view} update={props.update} readOnly={props.readOnly}/>;
+        if (m.type !== ModulationType.sine) {
+            return speed;
+        }
+        return <>
+            <ValueField label={'Amplitude'} help={'How far the value swings up and down'} value={m.scale}
+                info={block.target === KnownValue.freqCurrent ? UNCLAMPED_HZ : info} slider={sliderForUnit(info)}
+                scale={getConstantScale(AmbiguousValue.param1, m.type)}
+                readOnly={props.readOnly} onChange={(scale) => set({...m, scale})}/>
+            <ValueField label={'Centre'} help={'The value it swings around'} value={m.offset}
+                info={info} slider={sliderForUnit(info)} scale={getConstantScale(AmbiguousValue.param2, m.type)}
+                readOnly={props.readOnly} onChange={(offset) => set({...m, offset})}/>
+            {speed}
+        </>;
+    }
     switch (m.type) {
         case ModulationType.step:
         case ModulationType.delay:
@@ -412,6 +510,8 @@ export interface InspectorProps {
 
 export function Inspector(props: InspectorProps) {
     const {selection, map} = props;
+    // Speeds as the stored numbers (factor / step per period) instead of a frequency or a time
+    const [rawSpeed, setRawSpeed] = useStoredState('tt-vms-raw-speed', false);
     if (!selection) {
         return <div className={'tt-vi'}>
             <div className={'tt-empty-note'}>
@@ -538,7 +638,7 @@ export function Inspector(props: InspectorProps) {
                     readOnly={props.readOnly}
                     onChange={(targetFactor) => update({targetFactor})}
                 />}
-                <ModulationFields block={block} update={update} readOnly={props.readOnly}/>
+                <ModulationFields block={block} update={update} readOnly={props.readOnly} raw={rawSpeed}/>
                 {instantJump ? <Hint hint={'A Jump sets its value the moment it starts and then starts its ' +
                     'next blocks, so it has no period. To wait first, put a Delay block in front of it. (As a ' +
                     'sustain block a Jump sets its value again every period.)'}>
@@ -559,8 +659,18 @@ export function Inspector(props: InspectorProps) {
                         </Hint>
                         <NumberField label={'Period'} value={block.periodMS} unit={'ms'} step={1}
                             min={MIN_PERIOD_MS}
-                            onCommit={(v) => update({periodMS: Math.max(MIN_PERIOD_MS, Math.round(v))})}/>
+                            onCommit={(v) => update(newPeriod(block, Math.max(MIN_PERIOD_MS, Math.round(v)),
+                                rawSpeed))}/>
                     </div>
+                    {hasSpeed(block) && <label className={'tt-check-row'}>
+                        <input type={'checkbox'} className={'form-check-input'} checked={rawSpeed}
+                            onChange={() => setRawSpeed(!rawSpeed)}/>
+                        <Hint hint={'Shows the speed as the numbers the UD3 stores (factor or step per period) ' +
+                            'instead of a frequency or a time. Changing the period then keeps those numbers, so the ' +
+                            'block gets faster or slower. Applies to all blocks.'}>
+                            <span>Show the stored numbers</span>
+                        </Hint>
+                    </label>}
                 </details>}
             </>}
             {!delay && <label className={'tt-check-row' + (role === 'inverted' ? ' tt-disabled' : '')}>
@@ -586,6 +696,17 @@ export function Inspector(props: InspectorProps) {
             </div>
         </fieldset>
     </div>;
+}
+
+/**
+ * A new period. With the speed shown as a quantity, the speed stays (its factor or step is recalculated for the new
+ * period, as close as it gets); with the stored numbers shown, they stay
+ */
+function newPeriod(block: Block, periodMS: number, raw: boolean): Partial<Block> {
+    const view = raw ? undefined : speedView(block.target, block.modulation, block.periodMS);
+    const solution = view && solveSpeed(block.target, block.modulation, block.periodMS, view.value,
+        {fixedPeriod: periodMS});
+    return solution ? {modulation: solution.modulation, periodMS} : {periodMS};
 }
 
 export function variableName(v: KnownValue) {

@@ -1,6 +1,7 @@
 import {Block, BlockId, BlockMap, ConstantOrValue, KnownValue, ModulationType, NoteOffBehavior, Program} from "./VMS";
 import {changesValue, isDelay} from "./VMSDelays";
 import {isMappedVariable, rangeFactor} from "./VMSRanges";
+import {MAX_SINE_STEP} from "./VMSSpeed";
 import {isMidiCC, MAX_ABSOLUTE_HZ, MIN_ABSOLUTE_HZ, MODULATION_INFO, sourceName, targetInfo} from "./VMSUnits";
 import {drumRangeText, isDrumProgram} from "./GMDrums";
 
@@ -595,6 +596,19 @@ export function validateProgram(program: Program): Issue[] {
                     message: `Block #${block.uid} ${block.modulation.type === ModulationType.sine ?
                         'swings the absolute frequency around' : 'sets the absolute frequency to'} ${outside}, ` +
                         'outside 1 to 20000 Hz. Enter a frequency in that range.',
+                });
+            }
+            const sineStep = block.modulation.type === ModulationType.sine &&
+                block.modulation.timeIncrement.type === 'constant' ? Math.trunc(block.modulation.timeIncrement.value) :
+                undefined;
+            if (sineStep !== undefined && (sineStep < 1 || sineStep > MAX_SINE_STEP) && role !== 'unconnected') {
+                issues.push({
+                    ...where,
+                    level: 'warning',
+                    message: sineStep < 1 ? `Block #${block.uid} is a sine with a step of ${sineStep}: it doesn't swing ` +
+                        'at all. Set its frequency.' : `Block #${block.uid} is a sine with a step of ${sineStep} per ` +
+                        `period: fewer than 4 updates per swing, so it doesn't swing properly (at a step of 255 or 510 ` +
+                        'not at all). Set its frequency (at most 50 Hz at a period of 5 ms).',
                 });
             }
             if (block.modulation.type === ModulationType.sine && block.outputBlocks.length > 0 && !block.persistent) {

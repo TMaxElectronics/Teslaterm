@@ -21,6 +21,9 @@ export interface NumberFieldProps {
     disabled?: boolean;
     label: string;
     className?: string;
+    // Shows `value` again when this changes, also if `value` stayed the same (a commit that gives the same result as
+    // before: the field then shows what was reached, not what was typed)
+    revision?: number;
 }
 
 /**
@@ -37,7 +40,7 @@ export function NumberField(props: NumberFieldProps) {
         if (!editing.current) {
             setText(shown(props.value));
         }
-    }, [props.value]);
+    }, [props.value, props.revision]);
     const clamp = (v: number) => Math.min(props.max ?? Infinity, Math.max(props.min ?? -Infinity, v));
     const commit = () => {
         const {props: p, text: t} = latest.current;

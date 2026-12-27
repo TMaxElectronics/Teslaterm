@@ -1,4 +1,7 @@
 import {AffectedValue, ConstantOrValue, KnownValue, Modulation, ModulationType} from "./VMS";
+import {sineSwingRuns, speedText} from "./VMSSpeed";
+
+export {sineSwingRuns};
 
 /*
  * Meaning, unit and scaling of VMS values, taken from the UD3 firmware (common/vms/VMS.c, VMSWrapper.c) and the wire
@@ -313,6 +316,11 @@ export function describeBlock(target: AffectedValue, modulation: Modulation, tar
     const verb = direction === 'rising' ? 'rises to' : direction === 'falling' ? 'falls to' : 'goes to';
     const constant = (v: ConstantOrValue, f: (n: number) => string) => v.type === 'constant' ? f(v.value) :
         `from ${sourceName(v.value)}`;
+    // The speed in a quantity people think in (VMSSpeed), where there is one
+    const speed = speedText(target, modulation, periodMS);
+    if (speed && modulation.type !== ModulationType.sine) {
+        return `${info.name} ${verb} ${to}, ${speed}`;
+    }
     switch (modulation.type) {
         case ModulationType.step:
             return `${info.name} jumps to ${to}`;
@@ -331,15 +339,6 @@ export function describeBlock(target: AffectedValue, modulation: Modulation, tar
             return `${info.name} oscillates around ${constant(modulation.offset, (n) => formatDisplay(info, n))} by ` +
                 `±${constant(modulation.scale, (n) => formatDisplay(info, n))} at ${sineFrequencyText(modulation, periodMS)}`;
     }
-}
-
-/**
- * VMS.c: the sine's counter starts a cycle at -0xff, adds timeIncrement every period and goes back to -0xff once it is
- * above 0xff, so a full cycle takes floor(510 / steps) + 1 periods
- */
-/** Periods a full sine swing takes with this step (VMS.c VMS_SIN: the count runs from -255 to 255, then wraps) */
-export function sineSwingRuns(steps: number) {
-    return Math.floor(510 / steps) + 1;
 }
 
 export function sineFrequencyText(modulation: Modulation, periodMS: number) {

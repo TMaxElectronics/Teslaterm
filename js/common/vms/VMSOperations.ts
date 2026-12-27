@@ -12,7 +12,9 @@ import {
     NoteOffBehavior, Program,
 } from "./VMS";
 import {INSTANT_JUMP_PERIOD_MS, isDelay, usesPeriod} from "./VMSDelays";
-import {sineSwingRuns} from "./VMSUnits";
+import {MAX_SINE_STEP, MIN_PERIOD_MS, sineSwingRuns} from "./VMSSpeed";
+
+export {MIN_PERIOD_MS};
 
 export function findBlockIndex(blocks: Block[], block: BlockId) {
     return blocks.findIndex((b) => b.uid === block);
@@ -248,17 +250,18 @@ export function cleanVMSConfig(programs: FullVMSData) {
     return newPrograms;
 }
 
-/** Teslaterm keeps block periods at this or more (the UD3's VMS task calls VMS_run every 1 ms) */
-export const MIN_PERIOD_MS = 5;
 /** Period of new blocks that run again and again (and of the templates): the same as the minimum */
 export const STANDARD_PERIOD_MS = MIN_PERIOD_MS;
 
-/** The sine step per period that comes closest to the swing length (in ms) of `steps` at `fromMS` when run at `toMS` */
+/**
+ * The sine step per period that comes closest to the swing length (in ms) of `steps` at `fromMS` when run at `toMS`.
+ * At most MAX_SINE_STEP (4 runs per swing; larger steps give no proper swing)
+ */
 function sineStepFor(steps: number, fromMS: number, toMS: number) {
     const swingMS = sineSwingRuns(Math.trunc(steps)) * fromMS;
     const guess = steps * toMS / fromMS;
-    let best = Math.max(1, Math.round(guess));
-    for (let candidate = 1; candidate <= 510; ++candidate) {
+    let best = Math.min(MAX_SINE_STEP, Math.max(1, Math.round(guess)));
+    for (let candidate = 1; candidate <= MAX_SINE_STEP; ++candidate) {
         const error = Math.abs(sineSwingRuns(candidate) * toMS - swingMS);
         const bestError = Math.abs(sineSwingRuns(best) * toMS - swingMS);
         if (error < bestError || (error === bestError && Math.abs(candidate - guess) < Math.abs(best - guess))) {

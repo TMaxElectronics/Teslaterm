@@ -1,6 +1,7 @@
 // Wire format of VMS uploads (MIN_ID_VMS frames), shared by the upload to coils and the PC preview (ud3synth).
 import {AmbiguousValue, getConstantScale, VARIABLE_VALUE_DATA} from "./LegacyVMSParser";
 import {withoutRangeScale} from "./VMSRanges";
+import {wireConstant} from "./VMSSpeed";
 import {
     Block,
     BlockMap,
@@ -54,7 +55,7 @@ class VMSBuffer {
 
     public writeConstOrValue(value: ConstantOrValue, position: AmbiguousValue, modulation: ModulationType) {
         if (value.type === 'constant') {
-            this.writeUint32(value.value * getConstantScale(position, modulation));
+            this.writeUint32(wireConstant(value.value, getConstantScale(position, modulation)));
         } else {
             // VMS.h RangeParameters: 6 bits value, 2 bits range scale, 12 bits signed range start, 12 bits signed range
             // end. Masked, so a negative range start doesn't fill the range end's bits with its sign
