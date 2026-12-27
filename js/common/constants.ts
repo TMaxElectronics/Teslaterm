@@ -41,6 +41,9 @@ export const FEATURE_VMS_PORTAMENTO = "vms_portamento";
 // UD3 firmware whose Jump block sets its value at once and that has the Delay block. Missing = older firmware (a Jump
 // first waits one period, no Delay)
 export const FEATURE_VMS_DELAY_BLOCK = "vms_delay_block";
+// UD3 firmware with the VMS burst length (known value burstLength = 44: N pulses, then quiet). Missing = older firmware
+// (ignores it, the note plays continuously)
+export const FEATURE_VMS_BURST = "vms_burst";
 // UD3 firmware that sends the tuning sweep as data ("tune sweep" / "tune stop", TT_TUNE_* frames). Missing = older
 // firmware (only "tune", which draws a picture)
 export const FEATURE_TUNE_DATA = "tune_data";

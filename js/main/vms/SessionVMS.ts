@@ -17,7 +17,12 @@ import {previewRouter} from "../preview/PreviewRouter";
 import {getUIConfig, getVMSSentHash, setUIConfig, setVMSSentHash} from "../UIConfigHandler";
 import {sendBlocks} from "./VMSWireSerializer";
 import {countVMSBlockFrames, parseVMSFrames} from "../../common/vms/VMSWireParser";
-import {programsUsingPortamento, usesRangeScale, withoutRangeScale} from "../../common/vms/VMSRanges";
+import {
+    programsUsingBurst,
+    programsUsingPortamento,
+    usesRangeScale,
+    withoutRangeScale,
+} from "../../common/vms/VMSRanges";
 import {CoilVMSSupport, vmsSupportOf} from "./VMSCoilSupport";
 import {convertOldJumps, JumpConversion, OLD_JUMP_WAIT_MS, usesDelayBlocks} from "../../common/vms/VMSDelays";
 import {applyLayout} from "../../common/vms/VMSLayout";
@@ -111,6 +116,15 @@ function showFirmwareLimits(coil: CoilID, coilName: string, programs: FullVMSDat
             once('portamento', `The UD3 firmware of ${coilName} is older and has no portamento: "Glide" and the ` +
                 `portamento values do nothing there. Used in program${used.length > 1 ? 's' : ''} ` +
                 `${listText(used.map((i) => programLabel(programs, i)), 6)}.`);
+        }
+    }
+    if (!support.burst) {
+        const used = programsUsingBurst(programs);
+        if (used.length > 0) {
+            once('burst', `The UD3 firmware of ${coilName} is older and has no burst length: notes that should ` +
+                `play only a few pulses play continuously there instead. Used in program${used.length > 1 ? 's' : ''} ` +
+                `${listText(used.map((i) => programLabel(programs, i)), 6)}. A UD3 firmware update makes them play ` +
+                'as set.');
         }
     }
 }

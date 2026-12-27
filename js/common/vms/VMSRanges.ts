@@ -1,4 +1,5 @@
 import {
+    AffectedValue,
     Block,
     ConstantOrValue,
     FullVMSData,
@@ -138,6 +139,31 @@ export function usesRangeScale(programs: FullVMSData) {
         }
     }
     return used;
+}
+
+/** Programs (indices) that set the burst length, which firmware without vms_burst ignores */
+export function programsUsingBurst(programs: FullVMSData): number[] {
+    return programs.map((program, index) => program.maps.some((map) => map.blocks.some((block) =>
+        changesValue(block) && block.target === KnownValue.burstLength)) ? index : -1).filter((i) => i >= 0);
+}
+
+/**
+ * The programs as firmware without vms_burst runs them, for the PC twin of such a coil: its writes of the burst length
+ * go to the old pTime, which the firmware ignores the same way (VMSW_setKnownValue / VMSW_getCurrentFactor: no case).
+ * The note plays continuously.
+ */
+export function withoutBurst(programs: FullVMSData): FullVMSData {
+    if (programsUsingBurst(programs).length === 0) {
+        return programs;
+    }
+    return programs.map((program) => ({
+        ...program,
+        maps: program.maps.map((map) => ({
+            ...map,
+            blocks: map.blocks.map((block) => block.target === KnownValue.burstLength ?
+                {...block, target: KnownValue.pTime as unknown as AffectedValue} : block),
+        })),
+    }));
 }
 
 const PORTAMENTO_VALUES = [KnownValue.portamento, KnownValue.portamentoSpeed, KnownValue.CC_5];

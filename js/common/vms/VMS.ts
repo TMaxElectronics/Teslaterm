@@ -28,16 +28,24 @@ export enum KnownValue {
     portamentoSpeed,
     // Source: MIDI CC 5 (portamento time), range-mapped like CC_102..119
     CC_5,
+    // Target (UD3 firmware with vms_burst; older ones ignore it): the note fires this many pulses (×1,000,000 on the
+    // wire, like the HyperVoice count), then stays quiet. Every write starts a new burst, also during one; 0 = continuous
+    burstLength,
 }
 export type AffectedValue = KnownValue.onTime | KnownValue.volume | KnownValue.frequency | KnownValue.freqCurrent |
-    KnownValue.portamento | KnownValue.noise |
+    KnownValue.portamento | KnownValue.noise | KnownValue.burstLength |
     KnownValue.circ1 | KnownValue.circ2 | KnownValue.circ3 | KnownValue.circ4 | KnownValue.HyperVoice_Count |
     KnownValue.HyperVoice_Phase | KnownValue.HyperVoice_Volume;
 export const AFFECTED_VALUES: AffectedValue[] = [
     KnownValue.onTime, KnownValue.volume, KnownValue.frequency, KnownValue.freqCurrent, KnownValue.portamento,
-    KnownValue.noise, KnownValue.circ1, KnownValue.circ2, KnownValue.circ3, KnownValue.circ4, KnownValue.HyperVoice_Count,
-    KnownValue.HyperVoice_Phase, KnownValue.HyperVoice_Volume,
+    KnownValue.noise, KnownValue.burstLength, KnownValue.circ1, KnownValue.circ2, KnownValue.circ3, KnownValue.circ4,
+    KnownValue.HyperVoice_Count, KnownValue.HyperVoice_Phase, KnownValue.HyperVoice_Volume,
 ];
+
+/** Values a block can read as a variable. Not the burst length: the UD3 doesn't give it back (reads 0) */
+export function isReadableValue(value: KnownValue) {
+    return value !== KnownValue.burstLength;
+}
 export const KNOWN_VALUES = getEnumValues(KnownValue);
 
 export function vmsValueToString(value: KnownValue) {

@@ -1,5 +1,6 @@
 import {parseLegacyVMSFile, VMS_LEGACY_SUFFIX} from "./LegacyVMSParser";
 import {applyLayout} from "./VMSLayout";
+import {programsUsingBurst} from "./VMSRanges";
 import {
     Block,
     BlockMap,
@@ -34,8 +35,14 @@ const TCF_TYPE = 'tesla-config-file';
  * vms_delay_block). Version 1 .tcf files, .vms.json and .mcf files come from the time when a Jump first waited its
  * period: loading them turns those waits into Delay blocks (VMSDelays.convertOldJumps).
  */
-const TCF_VERSION = 2;
 const TCF_VERSION_INSTANT_JUMPS = 2;
+/*
+ * 3 (December 2026): written only by presets that set the burst length. A Teslaterm before it doesn't know that value:
+ * it would load such a block without a target and lose it on saving. With 3 it refuses the file instead. Presets
+ * without it stay version 2, so older Teslaterms can still open them.
+ */
+const TCF_VERSION_BURST = 3;
+const TCF_VERSION = TCF_VERSION_BURST;
 
 /** Extensions Teslaterm can open as VMS presets */
 export const VMS_OPEN_SUFFIXES = [TCF_SUFFIX, VMS_JSON_SUFFIX, VMS_LEGACY_SUFFIX];
@@ -87,7 +94,7 @@ export function tcfToVMS(fileContent: string): FullVMSData | undefined {
 export function vmsToTCF(vms: FullVMSData): string {
     return JSON.stringify({
         file_type: TCF_TYPE,
-        version: TCF_VERSION,
+        version: programsUsingBurst(vms).length > 0 ? TCF_VERSION_BURST : TCF_VERSION_INSTANT_JUMPS,
         vms: {programs: (vmsToJSON(vms) as any).programs},
     }, undefined, 2);
 }

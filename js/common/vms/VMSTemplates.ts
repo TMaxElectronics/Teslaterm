@@ -1,6 +1,7 @@
 import {AffectedValue, Block, BlockId, BlockMap, FullVMSData, KnownValue, MapOptions, Modulation, ModulationType,
     NoteOffBehavior} from "./VMS";
 import {retimeBlock, STANDARD_PERIOD_MS} from "./VMSOperations";
+import {fitRange} from "./VMSRanges";
 
 const constant = (value: number) => ({type: 'constant' as const, value});
 
@@ -126,6 +127,56 @@ export const TEMPLATES: Template[] = [
             block(id + 2, x + 240, y + 150, KnownValue.volume, JUMP, 0, 1, {offBehavior: NoteOffBehavior.INVERTED}),
         ],
         name: 'Pluck',
+    },
+    // Burst length (needs UD3 firmware with vms_burst): set before the volume, notes start silent
+    {
+        help: 'One pulse per key press: sets the burst length to 1, then turns the volume up. Best in a note range ' +
+            'with a fixed frequency (e.g. a drum), because the pulse length follows the pitch. Needs a current UD3 ' +
+            'firmware, older ones play a continuous tone',
+        make: (id, x, y) => [
+            block(id, x, y, KnownValue.burstLength, JUMP, 1, 1, {offBlock: id + 2, outputBlocks: [id + 1]}),
+            block(id + 1, x + 240, y, KnownValue.volume, JUMP, 1, STANDARD_PERIOD_MS,
+                {offBlock: id + 2, persistent: true}),
+            block(id + 2, x + 240, y + 150, KnownValue.volume, JUMP, 0, 1, {offBehavior: NoteOffBehavior.INVERTED}),
+        ],
+        name: 'Single click',
+    },
+    {
+        help: '5 pulses, then quiet, and again every 500 ms (120 BPM) while the key is held: a Delay of 500 ms and a ' +
+            'Jump that sets the burst length again (which starts a new burst) run in a loop. Set the Delay to your ' +
+            'beat. Needs a current UD3 firmware',
+        // A loop, not a sustain Jump with a period of 500 ms: a sustain block notices the key release only when it
+        // runs, so the bursts would go on for up to 500 ms after the release. A Delay checks every ms
+        make: (id, x, y) => [
+            block(id, x, y, KnownValue.burstLength, JUMP, 5, 1, {offBlock: id + 4, outputBlocks: [id + 1]}),
+            block(id + 1, x + 240, y, KnownValue.volume, JUMP, 1, 1, {offBlock: id + 4, outputBlocks: [id + 2]}),
+            // The first burst started above: the next one after a beat
+            block(id + 2, x + 480, y, KnownValue.volume, {type: ModulationType.delay}, 0, 500,
+                {offBlock: id + 4, outputBlocks: [id + 3]}),
+            block(id + 3, x + 720, y, KnownValue.burstLength, JUMP, 5, 1, {offBlock: id + 4, outputBlocks: [id + 2]}),
+            block(id + 4, x + 240, y + 150, KnownValue.volume, JUMP, 0, 1, {offBehavior: NoteOffBehavior.INVERTED}),
+        ],
+        name: '5 pulses every beat',
+    },
+    {
+        help: 'Every key press plays a short burst whose number of pulses comes from MIDI controller 102: 1 pulse at ' +
+            'CC 0 up to 16 at CC 127. Turn the controller for longer or shorter rolls (it counts at each key press). ' +
+            'Needs a current UD3 firmware',
+        make: (id, x, y) => {
+            // 1 to 16 pulses (×1,000,000 in the firmware), in the 12-bit range format
+            const {rangeStart, rangeEnd, rangeScale} = fitRange(1e6, 16e6);
+            return [
+                block(id, x, y, KnownValue.burstLength, JUMP, 0, 1, {
+                    offBlock: id + 2, outputBlocks: [id + 1],
+                    targetFactor: {rangeEnd, rangeScale, rangeStart, type: 'value', value: KnownValue.CC_102},
+                }),
+                block(id + 1, x + 240, y, KnownValue.volume, JUMP, 1, STANDARD_PERIOD_MS,
+                    {offBlock: id + 2, persistent: true}),
+                block(id + 2, x + 240, y + 150, KnownValue.volume, JUMP, 0, 1,
+                    {offBehavior: NoteOffBehavior.INVERTED}),
+            ];
+        },
+        name: 'Roll from CC',
     },
 ];
 

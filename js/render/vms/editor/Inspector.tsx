@@ -6,6 +6,7 @@ import {
     BlockId,
     BlockMap,
     ConstantOrValue,
+    isReadableValue,
     KNOWN_VALUES,
     KnownValue,
     Modulation,
@@ -219,7 +220,8 @@ function ValueField(props: {label: string, help: string, value: ConstantOrValue,
                         .map((k) => <option key={k} value={k}>{variableLabel(k)}</option>)}
                 </optgroup>
                 <optgroup label={'Values of the note'}>
-                    {KNOWN_VALUES.filter((k) => variableKind(k) === 'direct' || variableKind(k) === 'frequency')
+                    {KNOWN_VALUES.filter((k) => (variableKind(k) === 'direct' && isReadableValue(k)) ||
+                        variableKind(k) === 'frequency')
                         .map((k) => <option key={k} value={k}>{variableLabel(k)}</option>)}
                 </optgroup>
             </select>
@@ -510,7 +512,7 @@ export function Inspector(props: InspectorProps) {
                         <Hint hint={block.modulation.type === ModulationType.step ?
                             'How often the sustain Jump sets its value again while the key is held. Matters when ' +
                             'the value comes from a variable, e.g. a MIDI controller: that is how often it follows ' +
-                            'it.' :
+                            'it. It also notices the key release only then, so keep it short (5 ms is usual).' :
                             'How often the block updates the value. Rarely needs changing: the speed is usually ' +
                             'set with the values above.'}>
                             <span className={'tt-field-label'}>Period</span>

@@ -1,6 +1,7 @@
 import {Block, BlockId, BlockMap, ConstantOrValue, KnownValue, ModulationType, NoteOffBehavior, Program} from "./VMS";
 import {changesValue, isDelay} from "./VMSDelays";
-import {targetInfo} from "./VMSUnits";
+import {isMappedVariable, rangeFactor} from "./VMSRanges";
+import {isMidiCC, MODULATION_INFO, sourceName, targetInfo} from "./VMSUnits";
 
 /**
  * start: first block of the range. normal: runs while the key is held. inverted: release chain, starts when the key is
@@ -317,6 +318,126 @@ function checkStuckNotes(map: BlockMap, label: string, mapIndex: number): Issue[
     return issues;
 }
 
+// Firmware units of one pulse of the burst length (target values are ×1,000,000; the UD3 drops the decimals)
+const ONE_PULSE = 1e6;
+// A sustain Jump on the burst length that repeats faster than this hardly leaves a pause between the bursts
+const BURST_REPEAT_MIN_MS = 50;
+// A sustain block notices the key release only when it runs (VMS.c VMS_calculateValue): above this period that is
+// audibly late
+const SUSTAIN_RELEASE_LATE_MS = 100;
+
+function writesBurst(block: Block) {
+    return changesValue(block) && block.target === KnownValue.burstLength;
+}
+
+function raisesVolume(block: Block) {
+    return changesValue(block) && block.target === KnownValue.volume &&
+        !(block.targetFactor.type === 'constant' && block.targetFactor.value === 0);
+}
+
+/**
+ * Paths from the start block on which a block turns the volume up before any block has set the burst length, and a
+ * block later on sets it: [the burst block, the volume block], each burst block once
+ */
+function volumeBeforeBurst(map: BlockMap): Array<[Block, Block]> {
+    const found = new Map<BlockId, [Block, Block]>();
+    const seen = new Set<string>();
+    const todo: Array<{id: BlockId, burstSet: boolean, volume?: Block}> = [{burstSet: false, id: map.startBlock}];
+    while (todo.length > 0) {
+        const {id, burstSet, volume} = todo.pop();
+        const block = findIn(map, id);
+        const key = `${id}|${burstSet ? 'b' : volume ? 'v' : '-'}`;
+        if (!block || seen.has(key)) {
+            continue;
+        }
+        seen.add(key);
+        let state = {burstSet, volume};
+        if (writesBurst(block)) {
+            if (!burstSet && volume && !found.has(block.uid)) {
+                found.set(block.uid, [block, volume]);
+            }
+            state = {burstSet: true, volume};
+        } else if (raisesVolume(block) && !burstSet && !volume) {
+            state = {burstSet, volume: block};
+        }
+        if (!block.persistent) {
+            todo.push(...block.outputBlocks.map((next) => ({...state, id: next})));
+        }
+    }
+    return [...found.values()];
+}
+
+/** Burst length (KnownValue.burstLength): blocks that would make the note play continuously, and how it sounds */
+function checkBurst(map: BlockMap, label: string, mapIndex: number, roles: Map<BlockId, BlockRole>): Issue[] {
+    const issues: Issue[] = [];
+    let used = false;
+    for (const block of map.blocks) {
+        const role = roles.get(block.uid);
+        if (!writesBurst(block) || role === 'unconnected') {
+            continue;
+        }
+        used = true;
+        const where = {blockId: block.uid, mapIndex};
+        if (block.modulation.type !== ModulationType.step) {
+            issues.push({
+                ...where,
+                level: 'warning',
+                message: `Block #${block.uid} changes the burst length as a ${MODULATION_INFO[block.modulation.type]
+                    .name} block: it sets a new length every period, and every time a new burst starts. So the ` +
+                    'note plays almost continuously. Use a Jump (as a sustain block it starts a burst every period).',
+            });
+        } else if (block.persistent && block.periodMS < BURST_REPEAT_MIN_MS) {
+            issues.push({
+                ...where,
+                level: 'warning',
+                message: `Block #${block.uid} starts a new burst every ${block.periodMS} ms (a sustain Jump sets ` +
+                    'its value again every period, and every time a burst starts again). That close together it ' +
+                    'sounds almost continuous. For one burst per note untick "Sustain"; for a rhythm loop a Delay ' +
+                    '(the time between the bursts) and a burst length Jump (template "5 pulses every beat").',
+            });
+        }
+        const value = block.targetFactor;
+        if (value.type === 'value' && isMappedVariable(value)) {
+            const factor = rangeFactor(value);
+            const frequency = value.value === KnownValue.freqCurrent;
+            const ends = frequency ? ['0 Hz', '10 kHz'] : isMidiCC(value.value) ? ['CC 0', 'CC 127'] : ['0', '1'];
+            const low = value.rangeStart * factor;
+            const high = (frequency ? value.rangeStart + (value.rangeEnd - value.rangeStart) / 2 : value.rangeEnd) *
+                factor;
+            if (Math.min(low, high) < ONE_PULSE) {
+                issues.push({
+                    ...where,
+                    level: 'warning',
+                    message: `Block #${block.uid} takes the burst length from ${sourceName(value.value)}, and at ` +
+                        `${low <= high ? ends[0] : ends[1]} that gives less than 1 pulse. The UD3 reads that as 0, ` +
+                        'which means no burst: the note plays continuously there. Let the range start at 1 pulse ' +
+                        'or more.',
+                });
+            }
+        }
+    }
+    for (const [burst, volume] of volumeBeforeBurst(map)) {
+        issues.push({
+            blockId: burst.uid,
+            level: 'warning',
+            mapIndex,
+            message: `Block #${burst.uid} sets the burst length after block #${volume.uid} turned the volume up: ` +
+                'until then the note plays continuously. Put the burst length Jump first and the volume after it ' +
+                '(notes start silent, like with noise).',
+        });
+    }
+    if (used && map.options.noteFrequency.type === 'offset') {
+        issues.push({
+            level: 'info',
+            mapIndex,
+            message: `${label} plays bursts at the note's pitch. The UD3 keeps the duty cycle the same at every pitch, ` +
+                'so the pulses are longer (stronger) on low notes and shorter on high ones. For a click that is ' +
+                'equally strong on every key, give the range a fixed frequency.',
+        });
+    }
+    return issues;
+}
+
 export function validateProgram(program: Program): Issue[] {
     const issues: Issue[] = [];
     if (program.maps.length === 0) {
@@ -387,6 +508,16 @@ export function validateProgram(program: Program): Issue[] {
                         'it has no effect. Tick "Glide" in the note range options.',
                 });
             }
+            if (block.persistent && block.periodMS > SUSTAIN_RELEASE_LATE_MS && (role === 'start' || role === 'normal')) {
+                issues.push({
+                    ...where,
+                    level: 'warning',
+                    message: `Block #${block.uid} is a sustain block with a period of ${block.periodMS} ms: it ` +
+                        'notices the key release only when it runs, so the release can start up to ' +
+                        `${block.periodMS} ms late. Give it a shorter period (5 ms is usual). To repeat something ` +
+                        'slowly, loop a Delay and a Jump instead (like the template "5 pulses every beat").',
+                });
+            }
             if (block.modulation.type === ModulationType.sine && block.outputBlocks.length > 0 && !block.persistent) {
                 issues.push({
                     ...where,
@@ -395,6 +526,7 @@ export function validateProgram(program: Program): Issue[] {
                 });
             }
         }
+        issues.push(...checkBurst(map, label, mapIndex, roles));
         if (!broken) {
             issues.push(...checkStuckNotes(map, label, mapIndex));
         }

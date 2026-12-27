@@ -78,6 +78,21 @@ const TARGETS: {[value: number]: UnitInfo} = {
         toDisplay: (m) => Math.floor(m + 1e-9),
         unit: '',
     },
+    [KnownValue.burstLength]: {
+        decimals: 0,
+        // The UD3 drops the decimals (length / 1,000,000)
+        fromDisplay: (d) => Math.max(0, Math.round(d)),
+        help: 'Plays only this many pulses, then the note stays quiet (it is still held, its other blocks keep ' +
+            'running). Setting it again starts a new burst, also in the middle of one: a Delay of 500 ms and a Jump ' +
+            'on the burst length in a loop give a burst every 500 ms (template "5 pulses every beat"). 0 = no ' +
+            'burst, the note plays continuously (as without this ' +
+            'block). Set it before the volume, like noise. For a single click use a note range with a fixed ' +
+            'frequency: the pulse length follows the pitch, so the click would be stronger on low notes. Needs a ' +
+            'current UD3 firmware; older ones play the note continuously.',
+        name: 'Burst length',
+        toDisplay: (m) => Math.floor(m + 1e-9),
+        unit: 'pulses',
+    },
     [KnownValue.HyperVoice_Phase]: {
         decimals: 0,
         fromDisplay: (d) => d / PHASE_SCALE,
@@ -185,6 +200,8 @@ export function formatDisplay(info: UnitInfo, model: number) {
     const text = Number.isInteger(shown) ? shown.toString() : shown.toFixed(info.decimals);
     if (info.unit === '×') {
         return '×' + text;
+    } else if (info.unit === 'pulses') {
+        return shown === 0 ? '0 (continuous)' : shown === 1 ? '1 pulse' : `${text} pulses`;
     } else if (info.unit === '°') {
         return text + '°';
     }
