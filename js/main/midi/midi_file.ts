@@ -527,6 +527,30 @@ function warnAndCleanMultivalues<K, T>(map: Map<K, T[]>, message: (key: K, count
     return result;
 }
 
+// Songs whose channels with several volumes were already pointed out (once per song and session)
+const warnedVolumes = new Set<string>();
+
+/**
+ * Channels with several different volumes (CC 7): file tracks that share the channel, or a volume that changes during
+ * the song. The mixer has one volume per channel, which replaces them all (MidiRedirector.ts); it starts at 100 %.
+ */
+function warnSeveralVolumes(volumesByChannel: Map<ChannelID, number[]>) {
+    const withNotes = firstNoteTicks(currentMidiFile);
+    const channels = channelsOf(currentMidiFile)
+        .filter(({id}) => volumesByChannel.get(id)?.length > 1 && withNotes.has(id))
+        .map(({id, name}) => name ? `${id + 1} "${name}"` : `${id + 1}`);
+    if (channels.length === 0 || warnedVolumes.has(media_state.settingsKey)) {
+        return;
+    }
+    warnedVolumes.add(media_state.settingsKey);
+    ipcs.misc.openGenericToast(
+        'Track volumes',
+        `The file has several volumes (CC 7) for channel ${channels.join(', ')}: only the mixer's volume is used.`,
+        ToastSeverity.warning,
+        'several-volumes',
+    );
+}
+
 function updateMixerState(mixer: SavedMixerState): LoadedMixerState {
     // TODO which data should have priority over what? Also probably add a reset button
     try {
@@ -567,7 +591,8 @@ function updateMixerState(mixer: SavedMixerState): LoadedMixerState {
     const nameByTrack = warnAndCleanMultivalues(namesByTrack, (t, n) => `Have ${n} names for track ${t}`);
     const trackByChannel = warnAndCleanMultivalues(tracksByChannel, (k, n) => `${n} tracks access channel ${k}`);
     const programByChannel = warnAndCleanMultivalues(programsByChannel, (k, n) => `Channel ${k} has ${n} programs`);
-    const volumeByChannel = warnAndCleanMultivalues(volumesByChannel, (k, n) => `Channel ${k} has ${n} preset volumes`);
+    warnSeveralVolumes(volumesByChannel);
+    const volumeByChannel = new Map([...volumesByChannel].filter(([, v]) => v.length === 1).map(([k, v]) => [k, v[0]]));
     uniqueChannels.sort((a, b) => a - b);
 
     const result: LoadedMixerState = {
