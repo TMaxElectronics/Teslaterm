@@ -111,6 +111,21 @@ const FILE_FILTERS: {[kind in FirmwareKind]: Electron.FileFilter} = {
     ud3: {extensions: ['cyacd'], name: 'UD3 firmware (.cyacd)'},
 };
 
+/**
+ * Where the file dialog opens first: Documents\Teslaterm\Firmware, the folder scripts/build-firmware.ps1 puts its
+ * builds into. If it isn't there, the system chooses (usually the folder used last).
+ */
+function firmwareFolder(): string | undefined {
+    try {
+        const folder = path.join(app.getPath('documents'), 'Teslaterm', 'Firmware');
+        return fs.existsSync(folder) ? folder : undefined;
+    } catch (e) {
+        return undefined;
+    }
+}
+// The folder a firmware file was last chosen from in this run: the dialog opens there again
+let lastChosenFolder: string | undefined;
+
 class Cancelled extends Error {
     constructor() {
         super('Cancelled');
@@ -225,14 +240,16 @@ class FirmwareUpdater {
         }
         const parent = BrowserWindow.getFocusedWindow() || mainWindow;
         const result = await dialog.showOpenDialog(parent, {
+            defaultPath: lastChosenFolder ?? firmwareFolder(),
             filters: [FILE_FILTERS[kind], {extensions: ['*'], name: 'All files'}],
             properties: ['openFile'],
             title: kind === 'ud3' ? 'Choose the UD3 firmware' : 'Choose the Fibernet firmware',
         });
-        const path = result.filePaths?.[0];
-        if (!result.canceled && path) {
-            const bytes = [...await fs.promises.readFile(path)];
-            this.loadFile(kind, {bytes, name: path.replace(/^.*[\\/]/, ''), path});
+        const chosen = result.filePaths?.[0];
+        if (!result.canceled && chosen) {
+            lastChosenFolder = path.dirname(chosen);
+            const bytes = [...await fs.promises.readFile(chosen)];
+            this.loadFile(kind, {bytes, name: chosen.replace(/^.*[\\/]/, ''), path: chosen});
         }
     }
 
