@@ -1,7 +1,7 @@
 import React, {CSSProperties, useEffect, useRef, useState} from "react";
 import {Placement} from "react-bootstrap/types";
 import {Hint, Icon} from "../TTWidgets";
-import {useLinkLost} from "./CoilLink";
+import {useDataStale, useLinkLost} from "./CoilLink";
 import {CoilStatus, statusIcon} from "./CoilModel";
 
 /**
@@ -484,12 +484,14 @@ export function ArcGauge(props: ArcGaugeProps) {
     const range = props.max - props.min;
     const p = range > 0 ? clamp((props.value - props.min) / range * 100, 0, 100) : 0;
     const shown = props.value.toFixed(gaugeDecimals(props.value, props.decimals));
-    return <div className={'tt-arc-gauge'} style={{borderColor: props.color}}>
+    // No connection: the last value, greyed (CoilLink.tsx)
+    const stale = useDataStale();
+    return <div className={'tt-arc-gauge' + (stale ? ' tt-stale' : '')} style={{borderColor: props.color}}>
         <svg viewBox={'0 0 120 68'} role={'img'} aria-label={props.name}>
             <path d={'M10 62A50 50 0 0 1 110 62'} className={'tt-arc-bg'}/>
             <path
                 d={'M10 62A50 50 0 0 1 110 62'}
-                stroke={props.arcColor || props.color}
+                stroke={stale ? 'var(--tt-off)' : props.arcColor || props.color}
                 className={'tt-arc-value'}
                 pathLength={100}
                 strokeDasharray={`${p} 100`}

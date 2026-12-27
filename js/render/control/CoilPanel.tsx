@@ -5,7 +5,7 @@ import {PopOutBar} from "../PopOutControls";
 import {PopOutWindow, PoppedOutNote} from "../PopOutWindow";
 import {Hint, Icon} from "../TTWidgets";
 import {actions} from "./Actions";
-import {CoilLinkZone} from "./CoilLink";
+import {CoilDataZone, CoilLinkZone} from "./CoilLink";
 import {CoilInfo, coilColor, coilName, isArmed, isConnected} from "./CoilModel";
 import {StatusPill} from "./Controls";
 import {QCWControls} from "./qcw/QCWControls";
@@ -256,9 +256,12 @@ export function CoilPanel(props: CoilPanelProps) {
             </PopOutWindow>}
             {coil.ud.isQCW && sub === 'qcw' &&
                 <CoilLinkZone lost={!connected}><QCWControls coil={coil.id}/></CoilLinkZone>}
-            {sub === 'signals' && (isConnected(coil) ?
-                <SignalPanel coil={coil.id} active={props.visible}/> :
-                <div className={'tt-empty-note'}>Connect to {coilName(coil)} to see its signals.</div>)}
+            {/* Without link the last values stay, greyed */}
+            {sub === 'signals' && <CoilDataZone stale={!connected}><SignalPanel
+                coil={coil.id}
+                active={props.visible && connected}
+                offlineNote={`Connect to ${coilName(coil)} to see its signals.`}
+            /></CoilDataZone>}
             {sub === 'settings' && <SettingsTab
                 coil={coil}
                 visible={props.visible}

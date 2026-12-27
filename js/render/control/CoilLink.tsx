@@ -21,6 +21,26 @@ export function coilLinkLost(model: ScreenModel, coil: CoilInfo) {
     return !isConnected(coil) && !model.preview.sync.simulated.includes(coil.id);
 }
 
+/*
+ * Readouts of coil data (gauges, LED meters, signal cards) keep their last values while the connection is lost, but
+ * are drawn greyed and without go / no-go colours: they sit inside a CoilDataZone (no element of its own) or a
+ * CoilLinkZone and read useDataStale().
+ */
+const DataStale = React.createContext(false);
+
+/** True inside a CoilDataZone or CoilLinkZone of a coil without connection: show the last values greyed */
+export function useDataStale() {
+    const stale = useContext(DataStale);
+    const lost = useContext(LinkLost);
+    return stale || lost;
+}
+
+/** Wraps readouts of one coil's data */
+export function CoilDataZone(props: {stale: boolean, children: React.ReactNode}) {
+    const stale = useDataStale() || props.stale;
+    return <DataStale.Provider value={stale}>{props.children}</DataStale.Provider>;
+}
+
 /** Wraps controls that send to the coil; display: contents, so the layout doesn't change */
 export function CoilLinkZone(props: {lost: boolean, children: React.ReactNode}) {
     const lost = useLinkLost() || props.lost;

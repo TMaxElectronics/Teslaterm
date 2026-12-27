@@ -3,6 +3,7 @@ import {CoilID} from "../../common/constants";
 import {IPC_CONSTANTS_TO_RENDERER} from "../../common/IPCConstantsToRenderer";
 import {LevelMeterState} from "../../common/SurfaceTypes";
 import {processIPC} from "../ipc/IPCProvider";
+import {useDataStale} from "./CoilLink";
 
 /*
  * LED-style level meters, like the X-Touch's (main/media/mixer/LevelMeters.ts sends the levels when they change). Each
@@ -42,7 +43,10 @@ function Meter(props: {lit: number, label: string}) {
         const zone = i >= RED_FROM ? ' tt-led-red' : i >= YELLOW_FROM ? ' tt-led-yellow' : '';
         segments.push(<span key={i} className={'tt-led' + zone + (i < props.lit ? ' tt-led-on' : '')}/>);
     }
-    return <div className={'tt-led-meter'} role={'meter'} aria-label={props.label} aria-valuemin={0}
+    // No connection: the lit LEDs stay, greyed (CoilLink.tsx)
+    const stale = useDataStale();
+    return <div className={'tt-led-meter' + (stale ? ' tt-stale' : '')} role={'meter'} aria-label={props.label}
+        aria-valuemin={0}
         aria-valuemax={SEGMENTS} aria-valuenow={props.lit}>
         {segments}
     </div>;

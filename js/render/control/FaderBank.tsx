@@ -3,9 +3,9 @@ import {DEFAULT_VOLUME} from "../../common/MixerTypes";
 import {Hint, Icon, useStoredState} from "../TTWidgets";
 import {actions} from "./Actions";
 import {
-    busVoltage, CoilInfo, coilColor, coilName, findMeter, isArmed, isConnected, isHot, temperature,
+    busVoltage, CoilInfo, coilColor, coilName, findMeter, isArmed, isConnected, isHot, temperature, withLastMeters,
 } from "./CoilModel";
-import {CoilLinkZone, coilLinkLost} from "./CoilLink";
+import {CoilDataZone, CoilLinkZone, coilLinkLost} from "./CoilLink";
 import {FaderKnob, HoldButton, StatusPill, VFader} from "./Controls";
 import {CoilLevelMeter, LedMeter} from "./LevelMeter";
 import {coilDuty, formatDuty, ScreenModel, useOptimistic} from "./ScreenModel";
@@ -188,16 +188,16 @@ function CoilStrip(props: {model: ScreenModel, coil: CoilInfo, knobs: boolean}) 
     const realOntime = Math.min(ontime, model.masterOntime);
     const dutyInfo = coilDuty(model, coil);
     const [duty, setDuty] = useOptimistic(dutyInfo.value);
-    // The duty the UD3 measures (telemetry gauge "Dutycycle", in %), on the duty fader's scale
-    const measuredDuty = findMeter(coil, 'Dutycycle', 'Duty');
+    // Greys out what needs the coil (CoilLink.tsx); a simulated coil can be adjusted while offline (it plays on the PC)
+    const lost = coilLinkLost(model, coil);
+    // The duty the UD3 measures (telemetry gauge "Dutycycle", in %), on the duty fader's scale; the last one offline
+    const measuredDuty = findMeter(withLastMeters(coil, lost), 'Dutycycle', 'Duty');
     const dutyScale = dutyInfo.known ? dutyInfo.max : measuredDuty?.config.max || 100;
     const simulated = model.preview.sync.simulated.includes(coil.id);
     // A coil that plays on the PC doesn't fire: the duty cycle of its preview's pulses instead
     const twinDuty = useTwinDuty(coil.id);
     const playsOnPC = model.inPreview(coil.id) || simulated;
     const shownDuty = playsOnPC ? twinDuty ?? 0 : measuredDuty?.value ?? 0;
-    // Greys out what needs the coil (CoilLink.tsx); a simulated coil can be adjusted while offline (it plays on the PC)
-    const lost = coilLinkLost(model, coil);
     const previewOn = model.inPreview(coil.id) && !simulated;
     const muteButtons = <>
         <SquareToggle
@@ -230,7 +230,7 @@ function CoilStrip(props: {model: ScreenModel, coil: CoilInfo, knobs: boolean}) 
     // The frame goes around the whole strip (incl. its coloured top) to mark preview and simulated coils
     return <div className={'tt-strip-frame' + (previewOn ? ' tt-strip-frame-preview' : '') +
         (simulated ? ' tt-strip-frame-sim' : '')}>
-    <div
+    <CoilDataZone stale={lost}><div
         className={'tt-strip' + (lost ? ' tt-strip-offline' : '')}
         style={{borderTopColor: color}}
     >
@@ -266,7 +266,7 @@ function CoilStrip(props: {model: ScreenModel, coil: CoilInfo, knobs: boolean}) 
             </button>
         </Hint>
         <StatusPill status={status}/>
-        {telemetryLine(coil)}
+        {telemetryLine(withLastMeters(coil, lost))}
         {!knobs && <div className={'tt-strip-buttons'}>{muteButtons}</div>}
         <div className={'tt-strip-faders'}>
             <Control
@@ -328,7 +328,7 @@ function CoilStrip(props: {model: ScreenModel, coil: CoilInfo, knobs: boolean}) 
             />}</CoilLinkZone>
         </div>
         <div className={'tt-strip-buttons'}>{knobs && muteButtons}{armButtons}</div>
-    </div>
+    </div></CoilDataZone>
     </div>;
 }
 

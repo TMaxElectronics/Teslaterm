@@ -30,6 +30,8 @@ export interface CoilInfo {
     sliders?: ISliderState;
     // Telemetry by meter ID, as configured by the UD3
     meters: MeterValue[];
+    // The telemetry from before it was last reset (link lost): only shown, greyed, while the link is lost
+    lastMeters?: MeterValue[];
     // Stereo placement as the UD3 plays it; null: the UD3 has no stereo settings; undefined: not known yet
     stereo?: StereoSettings | null;
     // Max glide time in ms (UD3 setting porta_max: the glide at MIDI CC 5 = 127); null: the UD3 has no such setting
@@ -59,6 +61,11 @@ export function coilShort(coil: CoilInfo, all: CoilInfo[]) {
     const letter = coilName(coil).charAt(0).toUpperCase();
     const collides = all.some((other) => other !== coil && coilName(other).charAt(0).toUpperCase() === letter);
     return collides ? String(coil.index + 1) : letter;
+}
+
+/** The coil for showing its telemetry: a coil without link (lost) shows its last values (greyed by CoilDataZone) */
+export function withLastMeters(coil: CoilInfo, lost: boolean): CoilInfo {
+    return lost && !coil.meters.some(Boolean) && coil.lastMeters ? {...coil, meters: coil.lastMeters} : coil;
 }
 
 export function findMeter(coil: CoilInfo, ...names: string[]): MeterValue | undefined {
@@ -278,7 +285,10 @@ export function useCoilInfos(coilIDs: CoilID[]): CoilInfo[] {
     }));
     useIPCListeners<CoilID, undefined>(coilIDs, (coil) => ({
         channel: getToRenderIPCPerCoil(coil).meters.reset,
-        listener: () => updateCoil(setCoils, coil, index(coil), () => ({meters: []})),
+        listener: () => updateCoil(setCoils, coil, index(coil), (old) => ({
+            lastMeters: old.meters.some(Boolean) ? old.meters : old.lastMeters,
+            meters: [],
+        })),
     }));
     useIPCListeners<CoilID, SetMeters>(coilIDs, (coil) => ({
         channel: getToRenderIPCPerCoil(coil).meters.setValue,

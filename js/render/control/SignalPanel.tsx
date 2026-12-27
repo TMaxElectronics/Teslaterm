@@ -5,6 +5,7 @@ import {SignalMetadata, SignalStatePayload} from "../../common/SignalTypes";
 import {processIPC} from "../ipc/IPCProvider";
 import {useIPCListener} from "../TTComponent";
 import {Hint, Icon} from "../TTWidgets";
+import {useDataStale} from "./CoilLink";
 
 /*
  * Coil tab "Signals": the UD3's hardware signals (MIN id 45, newer firmware; main/ipc/signals.ts streams them while
@@ -155,7 +156,8 @@ function formatNumber(v: number) {
 function useSignals(coil: number, active: boolean) {
     const [state, setState] = useState<SignalStatePayload>();
     useIPCListener(IPC_CONSTANTS_TO_RENDERER.signals.state, (incoming: SignalStatePayload) => {
-        if (incoming.coil === coil) {
+        // Without link (not active) the last values stay as they were
+        if (incoming.coil === coil && active) {
             setState(incoming);
         }
     });
@@ -174,8 +176,10 @@ function useSignals(coil: number, active: boolean) {
 /** A small card with a go / no-go border */
 function SignalCard(props: {name: string, value: string, unit?: string, health: Health, hint: string,
     bar?: number}) {
+    // Coil without link: the last value stays, without its go / no-go colour
+    const stale = useDataStale();
     return <Hint hint={props.hint}>
-        <div className={'tt-sig-card tt-sig-' + props.health}>
+        <div className={'tt-sig-card tt-sig-' + (stale ? 'unknown tt-sig-stale' : props.health)}>
             <div className={'tt-sig-name'}>{props.name}</div>
             <div className={'tt-sig-value'}>
                 {props.value}{props.unit && <span className={'tt-sig-unit'}>{props.unit}</span>}
@@ -187,8 +191,12 @@ function SignalCard(props: {name: string, value: string, unit?: string, health: 
     </Hint>;
 }
 
-export function SignalPanel(props: {coil: number, active: boolean}) {
+export function SignalPanel(props: {coil: number, active: boolean, offlineNote: string}) {
     const state = useSignals(props.coil, props.active);
+    const stale = useDataStale();
+    if (stale && (!state || state.error || state.metadata.length === 0)) {
+        return <div className={'tt-empty-note'}>{props.offlineNote}</div>;
+    }
     if (state?.error) {
         const timedOut = /timed out/i.test(state.error);
         return <div className={'tt-empty-note'}>
@@ -215,7 +223,9 @@ export function SignalPanel(props: {coil: number, active: boolean}) {
     const errors = errorsMeta ? valueOf(errorsMeta) : undefined;
     const measurements = analog.filter((m) => m !== busMeta && m !== errorsMeta);
 
-    const summary = problems.length > 0 ?
+    const summary = stale ?
+        <span className={'tt-sig-summary tt-sig-summary-stale'}><Icon name={'plug'}/> No connection</span> :
+        problems.length > 0 ?
         <span className={'tt-sig-summary tt-sig-summary-bad'}>
             <Icon name={'exclamation-octagon-fill'}/> {problems.length === 1 ? '1 fault' : `${problems.length} faults`}
         </span> :
@@ -224,7 +234,7 @@ export function SignalPanel(props: {coil: number, active: boolean}) {
     return <div className={'tt-sig'}>
         <div className={'tt-sig-head'}>
             {summary}
-            <span className={'tt-note'}>{state.metadata.length} signals · live from the UD3</span>
+            <span className={'tt-note'}>{state.metadata.length} signals · {stale ? 'last values' : 'live from the UD3'}</span>
         </div>
 
         <section className={'tt-sig-section'}>
@@ -254,7 +264,7 @@ export function SignalPanel(props: {coil: number, active: boolean}) {
                 <span className={'tt-sig-chips-label'}>OK</span>
                 {fine.map(({meta, health}) => <Hint key={meta.id} hint={hintFor(meta, health === 'unknown' ?
                     'no value yet' : ONE_IS_OK.has(meta.id) ? 'high (1), ok' : 'not set (0), ok')}>
-                    <span className={'tt-sig-chip tt-sig-' + health}>{signalName(meta)}</span>
+                    <span className={'tt-sig-chip tt-sig-' + (stale ? 'unknown' : health)}>{signalName(meta)}</span>
                 </Hint>)}
             </div>}
         </section>

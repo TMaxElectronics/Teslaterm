@@ -15,8 +15,9 @@ import {
     isConnected,
     isHot,
     temperature,
+    withLastMeters,
 } from "./CoilModel";
-import {CoilLinkZone, coilLinkLost} from "./CoilLink";
+import {CoilDataZone, CoilLinkZone, coilLinkLost} from "./CoilLink";
 import {ArcGauge, HFader, HoldButton, isKeyboardClick, StatusPill} from "./Controls";
 import {Playlist, useFilePicker} from "./playback/MusicPanel";
 import {coilDuty, formatTime, isPaused, isPlaying, positionNow, ScreenModel, useOptimistic, useTicker} from "./ScreenModel";
@@ -217,7 +218,10 @@ function MasterCard(props: {model: ScreenModel}) {
 }
 
 function GaugeGroup(props: {model: ScreenModel, coil: CoilInfo}) {
-    const {model, coil} = props;
+    const {model} = props;
+    // Without link: the last values, greyed
+    const lost = coilLinkLost(model, props.coil);
+    const coil = withLastMeters(props.coil, lost);
     const color = coilColor(coil.index);
     const bus = busVoltage(coil);
     const temp = temperature(coil);
@@ -226,7 +230,7 @@ function GaugeGroup(props: {model: ScreenModel, coil: CoilInfo}) {
     const realOntime = Math.min(coil.sliders?.ontimeAbs || 0, model.masterOntime);
     return <div className={'tt-std-gauges'} style={{borderColor: color}}>
         <div className={'tt-std-gauges-title'} style={{color}}>{model.single ? 'Coil' : coilName(coil)}</div>
-        <div className={'tt-std-gauge-row'}>
+        <div className={'tt-std-gauge-row'}><CoilDataZone stale={lost}>
             <ArcGauge name={'Bus voltage'} unit={meterUnit(bus) ?? 'V'} decimals={meterDecimals(bus)} color={color}
                 value={bus?.value || 0} min={0} max={bus?.config.max || 400}/>
             <ArcGauge name={'Temperature'} unit={meterUnit(temp) ?? '°C'} decimals={meterDecimals(temp)} color={color}
@@ -239,7 +243,7 @@ function GaugeGroup(props: {model: ScreenModel, coil: CoilInfo}) {
                     value={power?.value || 0} min={0} max={power?.config.max || 1}/> :
                 <ArcGauge name={'Ontime'} unit={'µs'} decimals={0} color={color} value={realOntime} min={0}
                     max={coil.sliders?.maxOntime || 400}/>}
-        </div>
+        </CoilDataZone></div>
     </div>;
 }
 

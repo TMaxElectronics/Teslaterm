@@ -4,7 +4,8 @@ import {CoilID} from "../../common/constants";
 import {AlwaysOnTopButton} from "../PopOutControls";
 import {PopOutWindow} from "../PopOutWindow";
 import {Hint, Icon} from "../TTWidgets";
-import {CoilInfo, coilColor, coilName, MeterValue, meterDecimals, meterUnit} from "./CoilModel";
+import {CoilInfo, coilColor, coilName, MeterValue, meterDecimals, meterUnit, withLastMeters} from "./CoilModel";
+import {CoilDataZone, coilLinkLost} from "./CoilLink";
 import {ArcGauge} from "./Controls";
 import {AlarmEntry, AlarmLevel, ScreenModel} from "./ScreenModel";
 
@@ -240,7 +241,8 @@ function virtualMeter(name: string, value: number, max: number): MeterValue {
 
 /** The UD3's own meters plus the ones Teslaterm knows (what it sends as ontime, TR frequency and volume) */
 function metersOf(model: ScreenModel, coil: CoilInfo): MeterValue[] {
-    const result = coil.meters.filter((m) => m && m.config.name !== 'none');
+    // Without link: the last values (greyed)
+    const result = withLastMeters(coil, coilLinkLost(model, coil)).meters.filter((m) => m && m.config.name !== 'none');
     const sliders = coil.sliders;
     if (sliders) {
         result.push(virtualMeter(REAL_ONTIME, sliders.pw ?? 0, sliders.maxOntime || 1));
@@ -284,11 +286,12 @@ function virtualUnit(name: string) {
     }
 }
 
-function MeterGauge(props: {coil: CoilInfo, meter: MeterValue, showCoil: boolean}) {
+// A coil without link keeps its last values, greyed (CoilDataZone)
+function MeterGauge(props: {coil: CoilInfo, meter: MeterValue, showCoil: boolean, stale: boolean}) {
     const {meter, coil} = props;
     const temp = meter.config.name.startsWith('Temp');
     const hot = temp && meter.config.max > 0 && meter.value >= 0.9 * meter.config.max;
-    return <ArcGauge
+    return <CoilDataZone stale={props.stale}><ArcGauge
         name={displayName(meter.config.name)}
         value={meter.value}
         min={meter.config.min}
@@ -298,7 +301,7 @@ function MeterGauge(props: {coil: CoilInfo, meter: MeterValue, showCoil: boolean
         color={coilColor(coil.index)}
         arcColor={hot ? 'var(--tt-warn-strong)' : undefined}
         coilName={props.showCoil ? coilName(coil) : undefined}
-    />;
+    /></CoilDataZone>;
 }
 
 export function GaugeSidebar(props: {
@@ -441,7 +444,10 @@ export function GaugeSidebar(props: {
         </div>}
         {selectedCoil ? <div className={'tt-gauge-grid'}>
             {(meters.get(selectedCoil.id) || []).filter((m) => isShown(selectedCoil.id, gaugeKey(m))).map((meter) =>
-                <MeterGauge key={gaugeKey(meter)} coil={selectedCoil} meter={meter} showCoil={false}/>)}
+                <MeterGauge
+                    key={gaugeKey(meter)} coil={selectedCoil} meter={meter} showCoil={false}
+                    stale={coilLinkLost(model, selectedCoil)}
+                />)}
         </div> : <div className={'tt-gauge-groups'}>
             {shown.length === 0 && <div className={'tt-empty-note'}>No gauges picked. Use the gear to choose.</div>}
             {shown.map((name) => {
@@ -462,13 +468,14 @@ export function GaugeSidebar(props: {
                         {!open && entries.map(({coil, meter}) => <span
                             key={coil.id}
                             className={'tt-mono tt-small'}
-                            style={{color: coilColor(coil.index)}}
+                            style={{color: coilLinkLost(model, coil) ? 'var(--tt-muted)' : coilColor(coil.index)}}
                             title={coilName(coil)}
                         >{meter.value.toFixed(0)}</span>)}
                     </button>
                     {open && <div className={'tt-gauge-grid'}>
                         {entries.map(({coil, meter}) => <MeterGauge
                             key={coil.id} coil={coil} meter={meter} showCoil={model.coils.length > 1}
+                            stale={coilLinkLost(model, coil)}
                         />)}
                     </div>}
                 </div>;
