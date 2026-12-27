@@ -8,6 +8,7 @@ import {MainIPC} from "./IPCProvider";
 
 interface ActiveMonitor {
     count: number;
+    listener: (state: SignalStatePayload) => void;
     unsubscribe: () => void;
 }
 
@@ -37,10 +38,15 @@ async function startSignalMonitor(coil: CoilID) {
         sendError(coil, 'The coil is not connected with MIN');
         return;
     }
-    const unsubscribe = connection.onSignalState((state) => {
+    const listener = (state: SignalStatePayload) => {
         processIPC.send(IPC_CONSTANTS_TO_RENDERER.signals.state, state);
-    });
-    activeMonitors.set(coil, {count: 1, unsubscribe});
+    };
+    const unsubscribe = connection.onSignalState(listener);
+    activeMonitors.set(coil, {count: 1, listener, unsubscribe});
+    await requestSignals(coil, connection);
+}
+
+async function requestSignals(coil: CoilID, connection: MinConnection) {
     try {
         await connection.querySignals();
         await connection.setSignalStreaming(true);
@@ -48,6 +54,20 @@ async function startSignalMonitor(coil: CoilID) {
     } catch (e) {
         sendError(coil, String(e));
     }
+}
+
+/**
+ * The coil is connected again. A lost connection drops its listeners, so a signal view that stayed open through the
+ * outage is attached again here and the stream is asked for again (the same listener: it is never there twice).
+ */
+export function resumeSignalMonitor(coil: CoilID) {
+    const existing = activeMonitors.get(coil);
+    const connection = getOptionalUD3Connection(coil);
+    if (!existing || !(connection instanceof MinConnection)) {
+        return;
+    }
+    existing.unsubscribe = connection.onSignalState(existing.listener);
+    void requestSignals(coil, connection);
 }
 
 async function stopSignalMonitor(coil: CoilID) {

@@ -1,6 +1,7 @@
 import {resetMasterOntime} from "../ipc/sliders";
 import {getUD3State, setUD3State} from "./telemetry/UD3State";
 import {checkCoilVMS, coilDisconnected, startupFileChanged} from "../vms/SessionVMS";
+import {resumeSignalMonitor} from "../ipc/signals";
 import {resumeTelemetryStream, startTelemetryStream, stopTelemetryStream} from "../ipc/telemetry";
 import {getOfflineSimulatedCoils} from "../preview/PreviewState";
 import {CoilID} from "../../common/constants";
@@ -147,6 +148,7 @@ export async function startConf(coil: CoilID) {
     connectStep(coil, 'telemetry');
     await commands.startTelemetry();
     startTelemetryStream(coil);
+    resumeSignalMonitor(coil);
     getMixer()?.sendVolumesTo(coil);
     // Does the coil hold the session's VMS presets?
     checkCoilVMS(coil);
@@ -186,6 +188,7 @@ export async function resumeConf(coil: CoilID) {
         getUD3Connection(coil).setSynthByFiletype(media_state.type, false),
     ]);
     resumeTelemetryStream(coil);
+    resumeSignalMonitor(coil);
     getMixer()?.sendVolumesTo(coil);
     checkCoilVMS(coil, true);
 }
