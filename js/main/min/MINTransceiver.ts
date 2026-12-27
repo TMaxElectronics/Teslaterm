@@ -22,7 +22,9 @@ const TRANSPORT_IDLE_TIMEOUT_MS = 500;
 const TRANSPORT_ACK_RETRANSMIT_TIMEOUT_MS = 25;
 // While the other side is silent, the RESET is sent again this often. Over a network the first one can get lost (or
 // the bridge doesn't know us yet), and a UD3 that hears nothing says nothing: one lost RESET meant silence for good.
-const TRANSPORT_IDLE_RESET_REPEAT_MS = 1000;
+// It is also what a UD3 that is reachable again answers to (it sends what it has waiting as soon as it hears us), so
+// this is how long a reconnect waits at most once the link is back (1000 until the quick reconnect).
+const TRANSPORT_IDLE_RESET_REPEAT_MS = 250;
 // New frames sent per tick at most (see tick)
 const MAX_NEW_FRAMES_PER_TICK = 4;
 // A tick this late means Teslaterm itself did not run (its main process was blocked): what the other side sent
@@ -155,6 +157,14 @@ export class MINTransceiver {
                 // queued for when the other side answers
                 this.lastIdleResetMs = this.now;
                 this.send_reset();
+                // The first frame waiting goes with it: it was sent once, maybe into a dead link, and frames are only
+                // sent again while the other side is heard. A UD3 that has nothing to say (one that restarted) does
+                // not answer a RESET, only a frame, so without this it stayed silent for good.
+                const head = this.transport_fifo.getSentHead();
+                if (head) {
+                    head.last_send = this.now;
+                    this.sendFrame(head.min_id | 0x80, head.seq, head.payload);
+                }
             }
         } else {
             this.transportIdleResetSent = false;

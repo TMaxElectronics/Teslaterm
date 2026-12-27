@@ -62,6 +62,28 @@ export abstract class UD3Connection {
         }
     }
 
+    /**
+     * The connection was lost and will be opened again. As disconnect(), unless the connection can prove after
+     * reconnecting that the UD3 kept running (see sessionResumed): then the UD3 is told nothing, so it keeps its state.
+     */
+    public async suspend(): Promise<void> {
+        await this.disconnect();
+    }
+
+    /**
+     * After connect() on a connection that was suspended: the UD3 proved that it is still in the session it had
+     * before the connection was lost (it did not restart, its terminals are still open). Only then may the
+     * settings it holds be taken as known.
+     */
+    public sessionResumed(): boolean {
+        return false;
+    }
+
+    /** After sessionResumed() turned out wrong: opens the terminals and asks for the info as connect() does */
+    public async reopenSession(): Promise<void> {
+        // Only connections that can resume
+    }
+
     public abstract sendDisconnectData(): Promise<void>;
 
     public abstract releaseResources(): void;

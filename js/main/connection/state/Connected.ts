@@ -54,9 +54,10 @@ export class Connected implements IConnectionState {
     }
 
     public makeConnectionLostState() {
-        this.activeConnection.disconnect().catch((e) => console.error('During disconnect', e));
+        // Not disconnect(): a UD3 that is told nothing keeps its session, and a reconnect can go on with it
+        const released = this.activeConnection.suspend().catch((e) => console.error('During disconnect', e));
         ipcs.terminal(this.activeConnection.getCoil()).onConnectionClosed();
-        return new Reconnecting(this.activeConnection, this.idleState);
+        return new Reconnecting(this.activeConnection, this.idleState, released);
     }
 
     public tickFast(): IConnectionState {

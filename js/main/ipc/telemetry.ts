@@ -78,6 +78,22 @@ export function startTelemetryStream(coil: CoilID) {
     });
 }
 
+/**
+ * After a quick reconnect: the UD3 kept sending its telemetry and the connection still has its description, so the
+ * values are shown again without asking for the description anew. Without one this is startTelemetryStream.
+ */
+export function resumeTelemetryStream(coil: CoilID) {
+    const connection = getOptionalUD3Connection(coil);
+    if (!(connection instanceof MinConnection) || connection.getNewTelemetryState().metadata.length === 0) {
+        startTelemetryStream(coil);
+        return;
+    }
+    stopTelemetryStream(coil);
+    const unsubscribe = connection.onNewTelemetry((state) => publish(coil, state));
+    active.set(coil, {unsubscribe});
+    publish(coil, connection.getNewTelemetryState());
+}
+
 export function stopTelemetryStream(coil: CoilID) {
     const current = active.get(coil);
     if (current) {

@@ -116,6 +116,14 @@ export abstract class MinConnection extends BootloadableConnection {
     private handshakeResolve: (() => void) | undefined;
     private handshakeReject: ((error: Error) => void) | undefined;
     private handshakeTimer: NodeJS.Timeout | undefined;
+    // The handshake that stands: our number and the one the UD3 made up for it. The UD3 keeps both until it restarts
+    // or its last terminal is closed, and answers our number with its own again (tsk_min.c, CMD_HELLO_SYN)
+    private session: {peer: number, local: number} | undefined;
+    // Set by suspend(): the session the next connect() asks the UD3 for
+    private resumeCandidate: {peer: number, local: number} | undefined;
+    private resumed = false;
+    private receivedBytes = 0;
+    private synQueued = false;
     private vmsReadback?: {
         frames: Buffer[];
         resolve: (frames: Buffer[]) => void;
@@ -151,7 +159,13 @@ export abstract class MinConnection extends BootloadableConnection {
     }
 
     public async connect(): Promise<void> {
+        const candidate = this.resumeCandidate;
+        this.resumeCandidate = undefined;
+        this.resumed = false;
+        this.receivedBytes = 0;
+        this.synQueued = false;
         this.registerListener(data => {
+            this.receivedBytes += data.length;
             getFlightRecorder(this.getCoil()).addEvent(FlightEventType.data_from_ud3, data);
             if (this.isBootloading()) {
                 this.bootloaderCallback(data);
@@ -165,13 +179,52 @@ export abstract class MinConnection extends BootloadableConnection {
             await this.init_min_wrapper();
         }
         connectStep(this.getCoil(), 'handshake');
+        if (candidate) {
+            this.handshakeEstablished = false;
+            this.resumed = await this.resumeHandshake(candidate);
+            if (this.resumed) {
+                console.log(`Coil ${this.getCoil()}: the UD3 is still in the session it had, quick reconnect`);
+                return;
+            }
+        }
         await this.tryHandshake();
+        await this.openSession();
+    }
+
+    private async openSession() {
         connectStep(this.getCoil(), 'terminal');
         for (const handle of this.terminalCallbacks.keys()) {
             await this.sendTerminal(handle);
         }
         connectStep(this.getCoil(), 'info');
         await this.repeatedlySendFrame(UD3MinIDs.EVENT, [EVENT_GET_INFO]);
+    }
+
+    /**
+     * The connection was lost. With a handshake standing nothing is sent to the UD3 (closing its terminals would end
+     * its session): connect() then asks it whether it is still in that session.
+     */
+    public async suspend(): Promise<void> {
+        if (!this.session || this.isBootloading()) {
+            this.session = undefined;
+            await super.suspend();
+            return;
+        }
+        this.resumeCandidate = this.session;
+        try {
+            this.releaseResources();
+        } catch (e) {
+            console.log("While releasing connection resources: ", e);
+        }
+    }
+
+    public sessionResumed(): boolean {
+        return this.resumed;
+    }
+
+    public async reopenSession(): Promise<void> {
+        this.resumed = false;
+        await this.openSession();
     }
 
     /**
@@ -237,9 +290,14 @@ export abstract class MinConnection extends BootloadableConnection {
         this.newTelemetryListeners.clear();
         this.sidCommands.clear('Connection released');
         this.min_wrapper = undefined;
+        // A handshake still waiting ends (resumeHandshake waits without a limit)
+        this.handshakeReject?.(new Error('Connection released'));
     }
 
     public async sendDisconnectData() {
+        // The terminals are closed: the UD3 ends the session with the last one
+        this.session = undefined;
+        this.resumeCandidate = undefined;
         try {
             const toDisconnect = [];
             for (const id of this.terminalCallbacks.keys()) {
@@ -575,6 +633,8 @@ export abstract class MinConnection extends BootloadableConnection {
 
     public enterBootloaderMode(dataCallback: (data: Buffer) => void): void {
         super.enterBootloaderMode(dataCallback);
+        this.session = undefined;
+        this.resumeCandidate = undefined;
         this.min_wrapper = undefined;
         this.terminalCallbacks.clear();
         ipcs.terminal(this.getCoil()).onConnectionClosed();
@@ -824,6 +884,76 @@ export abstract class MinConnection extends BootloadableConnection {
         }
     }
 
+    /**
+     * Asks the UD3 for the session it had before the connection was lost, by sending the handshake with the number of
+     * that session. A UD3 that is still in it answers with the number it made up then; one that restarted (or ended
+     * the session) makes up a new one, which starts a new session as any handshake does. Waits as long as the UD3 is
+     * silent (the outage may last); a UD3 that sends but doesn't answer the handshake gets HANDSHAKE_ATTEMPTS tries.
+     * @return true if the UD3 is still in that session
+     */
+    private async resumeHandshake(candidate: {peer: number, local: number}): Promise<boolean> {
+        this.handshakeInProgress = true;
+        this.session = undefined;
+        let unanswered = 0;
+        try {
+            while (unanswered < HANDSHAKE_ATTEMPTS) {
+                if (!this.min_wrapper) {
+                    throw new Error('The connection was closed while waiting for the UD3');
+                }
+                const heardBefore = this.receivedBytes > 0;
+                const answered = await new Promise<boolean>((resolve) => {
+                    this.handshakeNonce = candidate.peer;
+                    this.handshakeResolve = () => resolve(true);
+                    this.handshakeReject = () => resolve(false);
+                    this.handshakeTimer = setTimeout(() => resolve(false), HANDSHAKE_TIMEOUT_MS);
+                    this.sendSyn(candidate.peer);
+                });
+                this.clearHandshakeRequest();
+                if (answered) {
+                    this.handshakeEstablished = true;
+                    return this.session?.local === candidate.local;
+                }
+                if (heardBefore) {
+                    ++unanswered;
+                }
+            }
+            return false;
+        } finally {
+            this.handshakeInProgress = false;
+            this.clearHandshakeRequest();
+        }
+    }
+
+    /** One handshake request on the link at a time; asked again at once when the transport starts over */
+    private sendSyn(nonce: number) {
+        if (this.synQueued || !this.min_wrapper) {
+            return;
+        }
+        this.synQueued = true;
+        this.min_wrapper.enqueueFrame(UD3MinIDs.COMMAND, [
+            CMD_HELLO_SYN,
+            MIN_HANDSHAKE_VERSION,
+            (nonce >>> 24) & 0xff,
+            (nonce >>> 16) & 0xff,
+            (nonce >>> 8) & 0xff,
+            nonce & 0xff,
+        ]).then(() => {
+            this.synQueued = false;
+        }, () => {
+            this.synQueued = false;
+            // Thrown away by a transport reset: that happens when the UD3 is heard again
+            setTimeout(() => {
+                if (this.handshakeResolve && this.handshakeNonce === nonce && this.resumeWaiting()) {
+                    this.sendSyn(nonce);
+                }
+            }, 20);
+        });
+    }
+
+    private resumeWaiting() {
+        return this.handshakeInProgress && !this.handshakeEstablished && this.min_wrapper !== undefined;
+    }
+
     private clearHandshakeRequest() {
         if (this.handshakeTimer) {
             clearTimeout(this.handshakeTimer);
@@ -849,6 +979,7 @@ export abstract class MinConnection extends BootloadableConnection {
                 }
                 const resolve = this.handshakeResolve;
                 const reject = this.handshakeReject;
+                this.session = {local: serverNonce, peer: peerNonce};
                 if (this.handshakeTimer) {
                     clearTimeout(this.handshakeTimer);
                     this.handshakeTimer = undefined;
@@ -883,6 +1014,7 @@ export abstract class MinConnection extends BootloadableConnection {
                 // connection broke down again and again.
                 if (!this.handshakeInProgress) {
                     this.handshakeEstablished = false;
+                    this.session = undefined;
                     void this.performHandshake().then(async () => {
                         // The device threw away what it got before the handshake, the terminals' socket frames
                         // among them: open them again (opening an open socket changes nothing), or the device

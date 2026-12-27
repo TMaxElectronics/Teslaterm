@@ -446,8 +446,11 @@ export function coilDisconnected(coil: CoilID) {
     setUploadProblem(coil, undefined);
 }
 
-/** A coil connected: ask if it may hold other presets than Teslaterm's */
-export function checkCoilVMS(coil: CoilID) {
+/**
+ * A coil connected: ask if it may hold other presets than Teslaterm's. hashOnly (quick reconnect, the UD3 did not
+ * restart): only what Teslaterm last sent is compared, the UD3's memory is not read
+ */
+export function checkCoilVMS(coil: CoilID, hashOnly: boolean = false) {
     // Keep the editor's coil dropdowns current when a coil connects
     sendSessionState();
     const connection = getOptionalUD3Connection(coil);
@@ -460,7 +463,9 @@ export function checkCoilVMS(coil: CoilID) {
         return;
     }
     // The hash only says what Teslaterm last sent to this UD3: its memory may have been erased since (reflash)
-    void checkCoilVMSEmpty(coil, connection, name);
+    if (!hashOnly) {
+        void checkCoilVMSEmpty(coil, connection, name);
+    }
 }
 
 /** Reads the coil's presets back (MIN) and asks to send them if it holds no blocks at all */

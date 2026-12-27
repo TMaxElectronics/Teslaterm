@@ -1,7 +1,7 @@
 import {resetMasterOntime} from "../ipc/sliders";
 import {getUD3State, setUD3State} from "./telemetry/UD3State";
 import {checkCoilVMS, coilDisconnected, startupFileChanged} from "../vms/SessionVMS";
-import {startTelemetryStream, stopTelemetryStream} from "../ipc/telemetry";
+import {resumeTelemetryStream, startTelemetryStream, stopTelemetryStream} from "../ipc/telemetry";
 import {getOfflineSimulatedCoils} from "../preview/PreviewState";
 import {CoilID} from "../../common/constants";
 import {FlightEventType} from "../../common/FlightRecorderTypes";
@@ -161,6 +161,33 @@ export async function startConf(coil: CoilID) {
         // Teslaterm's stereo placement of the coil, if its firmware has the settings
         sendStereoToUD3(coil, config);
     });
+}
+
+/**
+ * After a quick reconnect (the UD3 proved that it kept running in the session it had, see
+ * UD3Connection.sessionResumed): what startConf does, without what the UD3 still has. Sent again is what the faders
+ * and settings here may have changed while the coil was away, and the synth of the file that is loaded now.
+ * Not done: switching the bus off and resetting the kill bit. The coil keeps the state it is in (its watchdog has
+ * usually set the kill bit meanwhile), and its telemetry, which kept running, shows that state at once. Resetting the
+ * kill bit here could start an armed coil again without anybody asking for it.
+ */
+export async function resumeConf(coil: CoilID) {
+    const commands = getCoilCommands(coil);
+    const sliderIPC = ipcs.sliders(coil);
+    connectStep(coil, 'settings');
+    // All queued at once (they go out in this order): waiting for the answer to each one took 15 ms per command
+    await Promise.all([
+        sliderIPC.resetOntimeOnConnect(),
+        commands.setBPS(sliderIPC.bps),
+        ipcs.qcw(coil).syncAllParameters(),
+        commands.setBurstOntime(sliderIPC.burstOntime),
+        commands.setBurstOfftime(sliderIPC.burstOfftime),
+        // Also ends notes whose end the coil missed (the UD3 resets its MIDI and SID players when the synth is set)
+        getUD3Connection(coil).setSynthByFiletype(media_state.type, false),
+    ]);
+    resumeTelemetryStream(coil);
+    getMixer()?.sendVolumesTo(coil);
+    checkCoilVMS(coil, true);
 }
 
 export async function disconnectFrom(coil: CoilID) {
