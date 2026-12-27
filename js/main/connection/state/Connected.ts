@@ -10,6 +10,8 @@ import {Idle} from "./Idle";
 import {Reconnecting} from "./Reconnecting";
 
 const TIMEOUT = 1000;
+// A tick this late means Teslaterm itself did not run: what the UD3 sent meanwhile is still waiting to be read
+const LATE_TICK_MS = 250;
 const lastResponseTime = new Map<CoilID, number>();
 
 export function resetResponseTimeout(coil: CoilID) {
@@ -26,6 +28,7 @@ export function getResponseTime(coil: CoilID) {
 export class Connected implements IConnectionState {
     private readonly activeConnection: UD3Connection;
     private readonly idleState: Idle;
+    private lastTick: number | undefined;
 
     public constructor(conn: UD3Connection, idleState: Idle) {
         this.activeConnection = conn;
@@ -57,6 +60,14 @@ export class Connected implements IConnectionState {
     }
 
     public tickFast(): IConnectionState {
+        const now = Date.now();
+        const sinceLastTick = this.lastTick === undefined ? 0 : now - this.lastTick;
+        this.lastTick = now;
+        if (sinceLastTick > LATE_TICK_MS) {
+            // Teslaterm was blocked: that time doesn't count as silence of the UD3
+            const coil = this.activeConnection.getCoil();
+            lastResponseTime.set(coil, Math.min(now, getResponseTime(coil) + sinceLastTick));
+        }
         this.activeConnection.tick();
 
         if (this.isConnectionLost()) {

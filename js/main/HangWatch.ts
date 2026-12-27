@@ -15,6 +15,13 @@ const SILENT_MS = 5000;
 const LONG_TASK_MS = 1000;
 const SOURCE = 'window hang';
 
+// The main process itself: a timer that comes this late means it was blocked (nothing is sent to or read from the
+// coils meanwhile)
+const MAIN_CHECK_MS = 100;
+const MAIN_BLOCKED_MS = 500;
+// Longer than this was the computer asleep, not a hang
+const MAIN_ASLEEP_MS = 60_000;
+
 let lastBeat = Date.now();
 let lastVisible = true;
 let silentSince: number | undefined;
@@ -51,7 +58,22 @@ function checkSilence(window: BrowserWindow) {
     }
 }
 
+/** Writes into the error log when the main process was blocked (found by a timer that comes late) */
+function watchMainProcess() {
+    let last = Date.now();
+    setInterval(() => {
+        const now = Date.now();
+        const late = now - last - MAIN_CHECK_MS;
+        if (late > MAIN_BLOCKED_MS && late < MAIN_ASLEEP_MS) {
+            logError('main process hang', `Teslaterm's main process was blocked for ${seconds(late)} (from ` +
+                `${new Date(last + MAIN_CHECK_MS).toISOString()}): nothing was sent to or read from the coils meanwhile`);
+        }
+        last = now;
+    }, MAIN_CHECK_MS);
+}
+
 export function watchWindow(window: BrowserWindow) {
+    watchMainProcess();
     processIPC.on(IPC_CONSTANTS_TO_MAIN.windowHeartbeat, onBeat);
     const timer = setInterval(() => checkSilence(window), 1000);
     window.on('closed', () => clearInterval(timer));

@@ -25,6 +25,13 @@ const TRANSPORT_ACK_RETRANSMIT_TIMEOUT_MS = 25;
 const TRANSPORT_IDLE_RESET_REPEAT_MS = 1000;
 // New frames sent per tick at most (see tick)
 const MAX_NEW_FRAMES_PER_TICK = 4;
+// A tick this late means Teslaterm itself did not run (its main process was blocked): what the other side sent
+// meanwhile is still waiting to be read, so that time is no silence of the other side
+const TRANSPORT_LATE_TICK_MS = 250;
+// After a RESET was sent, frames of the old session keep arriving until the other side has read it. They are no
+// reason for another RESET this soon (it was one RESET per 12 such frames: nine within 0.8 s in a black box, and
+// every one that arrives resets the other side again)
+const TRANSPORT_RESET_SETTLE_MS = 500;
 
 export class MINTransceiver {
     private readonly sendBytesNow: MinByteSender;
@@ -45,6 +52,8 @@ export class MINTransceiver {
     private resetsReceived: number = 0;
     private transportIdleResetSent: boolean = false;
     private lastIdleResetMs: number = 0;
+    private lastTickMs: number = 0;
+    private lastResetSentMs: number = 0;
     // Frames (wire bytes) of the running tick(), sent at its end; undefined outside of tick()
     private sendBuffer: number[][] | undefined;
     // Sequence number of the last frame sent again by fast retransmit: once per frame, so it can't storm
@@ -118,6 +127,16 @@ export class MINTransceiver {
     public tick() {
         this.sendBuffer = [];
         this.now = Date.now();
+        const sinceLastTick = this.lastTickMs > 0 ? this.now - this.lastTickMs : 0;
+        this.lastTickMs = this.now;
+        if (sinceLastTick > TRANSPORT_LATE_TICK_MS) {
+            // We were not running: don't count that time as silence
+            const fifo = this.transport_fifo;
+            fifo.last_received_anything_ms = Math.min(this.now, fifo.last_received_anything_ms + sinceLastTick);
+            if (fifo.last_received_frame_ms > 0) {
+                fifo.last_received_frame_ms = Math.min(this.now, fifo.last_received_frame_ms + sinceLastTick);
+            }
+        }
 
         const sinceAnyReceive = this.now - this.transport_fifo.last_received_anything_ms;
         const sinceFrameReceive = this.now - this.transport_fifo.last_received_frame_ms;
@@ -190,8 +209,10 @@ export class MINTransceiver {
         if (!(frame.id_control & 0x80) && this.plainHandler?.(frame.id_control & 0x3f, frame.payload)) {
             return;
         }
-        // When we receive anything we know the other end is still active and won't shut down
-        this.transport_fifo.last_received_anything_ms = this.now;
+        // When we receive anything we know the other end is still active and won't shut down. The time of the
+        // reception, not of the last tick: after Teslaterm was blocked for a while the last tick is long ago, and
+        // the next tick took frames read just before it for old ones and reset a working session
+        this.transport_fifo.last_received_anything_ms = Date.now();
         this.transportIdleResetSent = false;
 
         switch (frame.id_control) {
@@ -284,7 +305,7 @@ export class MINTransceiver {
     private handleApplicationFrame(frame: ReceivedMINFrame) {
         const seq = frame.seq;
         // Reset the activity time (an idle connection will be stalled)
-        this.transport_fifo.last_received_frame_ms = this.now;
+        this.transport_fifo.last_received_frame_ms = Date.now();
 
         if (seq === this.nextReceiveSeq) {
             // Accept this frame as matching the sequence number we were looking for
@@ -314,7 +335,7 @@ export class MINTransceiver {
 
             // check if we are lagging behind for some reason, but give the UD3 a few chances to re-transmit
             // other frames
-            if (seq > this.nextReceiveSeq) {
+            if (seq > this.nextReceiveSeq && Date.now() - this.lastResetSentMs >= TRANSPORT_RESET_SETTLE_MS) {
                 if (MIN_DEBUG) {
                     console.log(`UD3 left us behind... didn't ack but got new package (${this.sequentialSequenceMismatchDrop})`);
                 }
@@ -393,6 +414,7 @@ export class MINTransceiver {
 
     private send_reset() {
         if (MIN_DEBUG) { console.log("send RESET"); }
+        this.lastResetSentMs = Date.now();
         this.sendFrame(RESET, 0, []);
     }
 
