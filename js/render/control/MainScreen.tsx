@@ -213,11 +213,11 @@ export function MainScreen(props: MainScreenProps) {
     });
     const [toasts, setToasts] = useState<ToastManager>({allToasts: [], nextIndex: 0});
     // What connecting coils wait for (status hover)
-    const [connectSteps, setConnectSteps] = useState(new Map<CoilID, string>());
-    useIPCListener(IPC_CONSTANTS_TO_RENDERER.connectStep, ({coil, text}) => setConnectSteps((old) => {
+    const [connectSteps, setConnectSteps] = useState(new Map<CoilID, {preparing: boolean, text: string}>());
+    useIPCListener(IPC_CONSTANTS_TO_RENDERER.connectStep, ({coil, preparing, text}) => setConnectSteps((old) => {
         const result = new Map(old);
         if (text) {
-            result.set(coil, text);
+            result.set(coil, {preparing, text});
         } else {
             result.delete(coil);
         }
@@ -475,6 +475,7 @@ export function MainScreen(props: MainScreenProps) {
         mixer,
         mode,
         openAssistant: setAssistantCoil,
+        preparing: (coil) => connectSteps.get(coil)?.preparing ?? false,
         setShowMode,
         showMode,
         openTab,
@@ -487,7 +488,11 @@ export function MainScreen(props: MainScreenProps) {
         preview,
         status: (coil) => {
             const status = getCoilStatus(coil, ui(coil.id), firing(coil), coilPreview(coil.id),
-                coil.ud.killBitSet ? killReasons(coil.id) : [], connectSteps.get(coil.id));
+                coil.ud.killBitSet ? killReasons(coil.id) : [], connectSteps.get(coil.id)?.text);
+            if (coil.connection === ConnectionStatus.IDLE && connectSteps.get(coil.id)?.preparing &&
+                !preview.sync.simulated.includes(coil.id)) {
+                return {...status, reason: 'Not connected yet: the simulated coil is still being prepared'};
+            }
             const fibernet = fibernetStates.find((state) => state.coil === coil.id);
             const silent = needsRecovery(fibernet) || fibernet?.ud3State === 'lost';
             if (coil.connection === ConnectionStatus.CONNECTING && silent && fibernet.open) {
@@ -919,7 +924,7 @@ export function MainScreen(props: MainScreenProps) {
         <div className={'tt-control-center'}>
             <VMSUploadBanner/>
             {allIdle && <div className={'tt-log-prompt tt-log-prompt-neutral'}>
-                {connectSteps.size > 0 ? 'The simulated coil is being prepared (only the first time).' :
+                {[...connectSteps.values()].some((step) => step.preparing) ? 'The simulated coil is being prepared (only the first time).' :
                     'All coils are disconnected.'}
                 <span className={'tt-spacer'}/>
                 <button type={'button'} className={'btn btn-primary btn-sm'} onClick={() => props.returnToConnect()}>

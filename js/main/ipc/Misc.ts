@@ -23,6 +23,7 @@ import {announceMediaKeyProblem, applyMediaKeys, sendMediaKeyState} from "../Med
 import {previewRouter} from "../preview/PreviewRouter";
 import {announceSettingsDamage, getUIConfig, setUIConfig} from "../UIConfigHandler";
 import {sendSessionState} from "../vms/SessionVMS";
+import {sendConnectStep} from "../connection/ConnectSteps";
 import {getCoilIdentity, getSessionCoil} from "../connection/SessionCoils";
 import {ipcs, MainIPC} from "./IPCProvider";
 import {stopAllSignalMonitors} from "./signals";
@@ -85,6 +86,7 @@ export class ByCoilMiscIPC {
             );
         }
         this.processIPC.send(this.renderIPCs.updateConnectionState, this.lastConnectionState);
+        sendConnectStep(this.coil);
     }
 
     public init() {

@@ -72,11 +72,22 @@ export function zigEnvironment(): NodeJS.ProcessEnv {
     return {...process.env, ZIG_GLOBAL_CACHE_DIR: cache, ZIG_LOCAL_CACHE_DIR: cache};
 }
 
-/** Not waited for by blocking: the first start takes over half a second on Windows, in which no coil was served */
+/**
+ * Does this compiler start? On Windows its first start takes over half a second (the virus scanner reads the program),
+ * and Node.js waits for that even in execFile: no coil was served meanwhile, which was reported as an internal error. So
+ * the command prompt starts it there; later starts are fast.
+ */
 function works(zig: string): Promise<boolean> {
     return new Promise<boolean>((resolve) => {
         try {
-            execFile(zig, ['version'], {timeout: 20_000, windowsHide: true}, (error) => resolve(!error));
+            const done = (error: Error | null) => resolve(!error);
+            // (only a full path: the command prompt looks for "zig" in other places, and it replaces %name%)
+            if (process.platform === 'win32' && path.isAbsolute(zig) && !/["%]/.test(zig)) {
+                execFile(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `""${zig}" version"`],
+                    {timeout: 20_000, windowsHide: true, windowsVerbatimArguments: true}, done);
+                return;
+            }
+            execFile(zig, ['version'], {timeout: 20_000, windowsHide: true}, done);
         } catch (e) {
             resolve(false);
         }

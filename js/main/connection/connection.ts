@@ -26,7 +26,7 @@ import {getFlightRecorder} from "./flightrecorder/FlightRecorder";
 import {IConnectionState} from "./state/IConnectionState";
 import {Idle} from "./state/Idle";
 import {resetAllAlarms} from "./telemetry/Alarms";
-import {connectStep} from "./ConnectSteps";
+import {clearConnectSteps, connectStep} from "./ConnectSteps";
 import {clearFibernetLinks} from "./FibernetLink";
 import {checkSimulators} from "./simulator/SimBuild";
 import {stopAllSimulators} from "./simulator/Simulator";
@@ -136,6 +136,7 @@ export function clearCoils() {
     closeSessionCoils();
     warnedNames.clear();
     clearFibernetLinks();
+    clearConnectSteps();
     connectionState.clear();
     ipcs.clearCoils();
     if (extraConnections) {

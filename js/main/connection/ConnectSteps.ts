@@ -51,14 +51,30 @@ export function setConnectHint(coil: CoilID, hint: string | undefined) {
     }
 }
 
-function send(coil: CoilID, text: string | undefined) {
-    processIPC.send(IPC_CONSTANTS_TO_RENDERER.connectStep, {coil, text});
+function send(coil: CoilID, step: ConnectStep | undefined) {
+    processIPC.send(IPC_CONSTANTS_TO_RENDERER.connectStep, {
+        coil, preparing: step === 'simulator', text: step && STEP_TEXTS[step][0],
+    });
 }
 
 /** A connecting coil goes on with this step */
 export function connectStep(coil: CoilID, step: ConnectStep) {
     current.set(coil, {since: Date.now(), step, warned: false});
-    send(coil, STEP_TEXTS[step][0]);
+    send(coil, step);
+}
+
+/** A window that was reloaded, or whose main screen comes back from the VMS editor, is told again */
+export function sendConnectStep(coil: CoilID) {
+    const step = current.get(coil);
+    if (step) {
+        send(coil, step.step);
+    }
+}
+
+/** The coils were closed, their numbers go to other coils */
+export function clearConnectSteps() {
+    current.clear();
+    hints.clear();
 }
 
 /** Connected, failed or given up: no step any more */

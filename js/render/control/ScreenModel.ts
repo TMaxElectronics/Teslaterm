@@ -35,6 +35,8 @@ export interface ScreenModel {
     ui: (coil: CoilID) => CoilUIState;
     setUI: (coil: CoilID, patch: Partial<CoilUIState>) => any;
     status: (coil: CoilInfo) => CoilStatus;
+    // Its simulator is being downloaded or built (Simulated Coil): it connects by itself afterwards
+    preparing: (coil: CoilID) => boolean;
     firing: (coil: CoilInfo) => boolean;
     mode: PlayMode;
     media: MediaState;

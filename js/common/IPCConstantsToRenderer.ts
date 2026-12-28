@@ -80,7 +80,8 @@ export const IPC_CONSTANTS_TO_RENDERER = {
     },
     openToastOn: makeKey<[ToastData, CoilID?]>('open-toast-coil'),
     // What a connecting coil is waiting for (main/connection/ConnectSteps.ts); undefined once done
-    connectStep: makeKey<{coil: CoilID, text: string | undefined}>('connect-step'),
+    // preparing: the coil's simulator is being downloaded or built, before the coil connects
+    connectStep: makeKey<{coil: CoilID, text: string | undefined, preparing: boolean}>('connect-step'),
     preview: {
         engineInfo: makeKey<PreviewEngineInfo>('preview-engine-info'),
         state: makeKey<PreviewSyncState>('preview-state'),

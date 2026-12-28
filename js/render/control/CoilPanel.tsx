@@ -67,6 +67,7 @@ export function CoilPanel(props: CoilPanelProps) {
     const [tuneOut, setTuneOut] = useState(false);
     const ui = model.ui(coil.id);
     const connected = isConnected(coil);
+    const preparing = model.preparing(coil.id);
     const scope = <Oscilloscope
         coil={coil.id}
         isQCW={coil.ud.isQCW}
@@ -105,8 +106,10 @@ export function CoilPanel(props: CoilPanelProps) {
     const connectionButton = (() => {
         switch (coil.connection) {
             case ConnectionStatus.IDLE:
-                return <Hint hint={'Try to connect to this coil again'}>
-                    <button type={'button'} className={'btn btn-outline-secondary'} onClick={() => actions.reconnect(coil.id)}>
+                return <Hint hint={preparing ? 'The simulated coil is still being prepared and connects by itself.' :
+                    'Try to connect to this coil again'}>
+                    <button type={'button'} className={'btn btn-outline-secondary'} disabled={preparing}
+                            onClick={() => actions.reconnect(coil.id)}>
                         <Icon name={'arrow-repeat'}/> Reconnect
                     </button>
                 </Hint>;
