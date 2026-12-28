@@ -41,8 +41,10 @@ export function VMSSyncDialog() {
                 </p>
             </Modal.Body>
             <Modal.Footer>
-                <Hint hint={'Use the presets stored on the coil as Teslaterm\'s presets.'}>
-                    <button type={'button'} className={'btn btn-outline-secondary'} onClick={() => answer('load')}>
+                <Hint hint={current.empty ? 'The UD3 holds no presets to load.' :
+                    'Use the presets stored on the coil as Teslaterm\'s presets.'}>
+                    <button type={'button'} className={'btn btn-outline-secondary'} disabled={current.empty}
+                        onClick={() => answer('load')}>
                         <Icon name={'download'}/> Load from the UD3
                     </button>
                 </Hint>

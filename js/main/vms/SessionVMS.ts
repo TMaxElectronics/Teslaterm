@@ -509,7 +509,11 @@ export async function loadVMSFromCoil(coil: CoilID) {
         const programs = parseVMSFrames(frames);
         if (programs.length === 0) {
             foundEmpty.add(coil);
-            throw new Error('the coil did not return any VMS programs');
+            ipcs.misc.sendVMSProgress({
+                current: 0, operation: 'download', state: 'done', target: coilName, total: 0,
+            });
+            ipcs.coilMisc(coil).openToast('VMS', `${coilName} holds no VMS presets to load`, ToastSeverity.info);
+            return;
         }
         // Older firmware: its Jumps wait their period first. As Delay blocks, as Teslaterm has them now
         const support = vmsSupportOf(coil);
