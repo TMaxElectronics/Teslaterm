@@ -102,6 +102,8 @@ export class IPCCollection {
     private readonly miscByCoil: Map<CoilID, ByCoilMiscIPC> = new Map<CoilID, ByCoilMiscIPC>();
     private readonly ipcScopeByCoil: Map<CoilID, TemporaryIPC> = new Map<CoilID, TemporaryIPC>();
     private readonly qcwByCoil: Map<CoilID, QCWIPC> = new Map<CoilID, QCWIPC>();
+    // Coils the main window shows (not those of the firmware updater)
+    private shownCoils: CoilID[] = [];
     private readonly processIPC: MainIPC;
 
     constructor(process: MainIPC) {
@@ -162,12 +164,23 @@ export class IPCCollection {
         registerTuneIPC(tempIPC, coil);
         initAlarms(coil);
         if (announce) {
+            this.shownCoils.push(coil);
             this.processIPC.send(IPC_CONSTANTS_TO_RENDERER.registerCoil, [coil, isMulticoil()]);
             sendCoilSync(coil);
         }
     }
 
+    /** The window was loaded again: it doesn't know the open coils any more (it then asks for their state) */
+    public announceOpenCoils() {
+        if (this.shownCoils.length > 0) {
+            this.processIPC.send(
+                IPC_CONSTANTS_TO_RENDERER.openCoils, {coils: this.shownCoils, multicoil: isMulticoil()},
+            );
+        }
+    }
+
     public clearCoils() {
+        this.shownCoils = [];
         this.ipcScopeByCoil.forEach((ipc) => ipc.clear());
         this.ipcScopeByCoil.clear();
         this.slidersByCoil.clear();

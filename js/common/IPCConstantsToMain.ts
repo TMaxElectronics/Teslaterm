@@ -234,6 +234,8 @@ export const IPC_CONSTANTS_TO_MAIN = {
         twinLevels: makeKey<Array<[CoilID, number]>>('preview-twin-levels'),
     },
     requestFullSync: makeKey<undefined>('request-full-sync'),
+    // The window was loaded, at the start or again: coils that are open are announced to it (openCoils)
+    windowLoaded: makeKey<undefined>('window-loaded'),
     // Asks for the state of the media keys (answer: mediaKeyState)
     requestMediaKeyState: makeKey<undefined>('request-media-key-state'),
     // Mute, solo and preview of the coils and tracks for the control surface (X-Touch)

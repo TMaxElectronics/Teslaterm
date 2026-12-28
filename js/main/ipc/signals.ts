@@ -70,6 +70,14 @@ export function resumeSignalMonitor(coil: CoilID) {
     void requestSignals(coil, connection);
 }
 
+/** The window was loaded again: its views attach anew (without this their old count kept the stream on for good) */
+export function stopAllSignalMonitors() {
+    for (const [coil, monitor] of activeMonitors) {
+        monitor.count = 1;
+        void stopSignalMonitor(coil);
+    }
+}
+
 async function stopSignalMonitor(coil: CoilID) {
     const existing = activeMonitors.get(coil);
     if (!existing) {

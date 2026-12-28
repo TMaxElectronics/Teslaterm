@@ -17,12 +17,14 @@ import {config} from "../init";
 import {media_state} from "../media/media_player";
 import {playLiveMidi} from "../midi/MidiComms";
 import {midiPresetProblem, sendSongTimeline} from "../midi/midi_file";
+import {editState} from "../midi/MidiEdits";
 import {MediaFileType} from "../../common/MediaTypes";
 import {announceMediaKeyProblem, applyMediaKeys, sendMediaKeyState} from "../MediaKeys";
 import {previewRouter} from "../preview/PreviewRouter";
 import {getUIConfig, setUIConfig} from "../UIConfigHandler";
 import {sendSessionState} from "../vms/SessionVMS";
 import {ipcs, MainIPC} from "./IPCProvider";
+import {stopAllSignalMonitors} from "./signals";
 import {TemporaryIPC} from "./TemporaryIPC";
 
 export function sendCoilSync(coil: CoilID) {
@@ -86,6 +88,12 @@ export class CommonMiscIPC {
 
     constructor(processIPC: MainIPC) {
         this.processIPC = processIPC;
+        this.processIPC.on(IPC_CONSTANTS_TO_MAIN.windowLoaded, () => {
+            // Views of a window that was reloaded are gone without having said so
+            stopAllSignalMonitors();
+            previewRouter.windowLoaded();
+            ipcs.announceOpenCoils();
+        });
         this.processIPC.on(IPC_CONSTANTS_TO_MAIN.requestFullSync, () => {
             ipcs.menu.sendFullState();
             this.syncUIConfig();
@@ -94,6 +102,7 @@ export class CommonMiscIPC {
             forEachCoil(sendCoilSync);
             getMixer()?.sendFullState();
             sendSongTimeline();
+            this.processIPC.send(IPC_CONSTANTS_TO_RENDERER.midiEditState, editState());
             this.updateMediaInfo();
         });
         // MIDI input of this computer: plays in Live mode only (songs and the input don't mix)

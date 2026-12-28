@@ -115,6 +115,8 @@ export const IPC_CONSTANTS_TO_RENDERER = {
     // Level meters of coils and tracks (only sent when they changed)
     levelMeters: makeKey<LevelMeterState>('level-meters'),
     registerCoil: makeKey<[coil: CoilID, multicoil: boolean]>('register-coil'),
+    // The window was loaded again while these coils are open: back to the main screen
+    openCoils: makeKey<{coils: CoilID[], multicoil: boolean}>('open-coils'),
     script: {
         requestConfirm: makeKey<ConfirmationRequest>('script-request-confirm'),
     },

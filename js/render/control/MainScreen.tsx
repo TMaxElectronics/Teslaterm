@@ -54,6 +54,7 @@ import {FibernetCoilState, FibernetRecoveryTarget, needsRecovery} from "../../co
 import {FibernetLostNotice, FibernetRecoveryDialog} from "../fibernet/FibernetNotices";
 import {showFibernetTab, useFibernetStates} from "../fibernet/FibernetStore";
 import {killReasons, useKillReasonWatch} from "./KillReasons";
+import {loadReloadState, ReloadState, saveReloadState} from "./ReloadState";
 import {SetupAssistant} from "./SetupAssistant";
 import {getTuneStore} from "./tune/TuneStore";
 import {TopBar} from "./TopBar";
@@ -98,11 +99,20 @@ export function isTyping(target: EventTarget | null) {
 
 let lastPlayMode: PlayMode = 'music';
 let lastShowMode = false;
+// Set while the main screen comes back after a reload of the window
+let restored: ReloadState | undefined;
 const CLOSE_NOTE_MS = 4000;
 
 /** The play mode of the main screen (also while another screen, e.g. the VMS editor, is shown) */
 export function currentPlayMode() {
     return lastPlayMode;
+}
+
+/** The window was reloaded while coils are open: the main screen starts as it was (ReloadState.ts) */
+export function restoreMainScreen() {
+    restored = loadReloadState();
+    lastPlayMode = restored?.mode ?? lastPlayMode;
+    lastShowMode = restored?.showMode ?? lastShowMode;
 }
 
 export function MainScreen(props: MainScreenProps) {
@@ -112,7 +122,7 @@ export function MainScreen(props: MainScreenProps) {
     useEffect(() => props.coils.forEach((coil) => getScopeStore(coil)), [props.coils]);
 
     // UI-only state per coil (keep off, mute, solo)
-    const [uiStates, setUIStates] = useState(new Map<CoilID, CoilUIState>());
+    const [uiStates, setUIStates] = useState(() => new Map<CoilID, CoilUIState>(restored?.coilUI));
     const ui = (coil: CoilID) => uiStates.get(coil) || DEFAULT_COIL_UI;
     const setUI = (coil: CoilID, patch: Partial<CoilUIState>) => setUIStates((old) => {
         const result = new Map(old);
@@ -177,7 +187,7 @@ export function MainScreen(props: MainScreenProps) {
     };
 
     // Alarm log (left sidebar) and toasts
-    const [alarms, setAlarms] = useState<AlarmEntry[]>([]);
+    const [alarms, setAlarms] = useState<AlarmEntry[]>(() => restored?.alarms ?? []);
     const log = (level: AlarmLevel, message: string, coil?: CoilID, mergeKey?: string) => setAlarms((old) => {
         const entry: AlarmEntry = {coil, level, mergeKey, message, time: new Date()};
         // A progress message (e.g. "Transmitting frame 20 of 235") replaces the previous one of the same kind
@@ -255,7 +265,10 @@ export function MainScreen(props: MainScreenProps) {
             const muted = ui(coil).muted || (anyCoilSolo && !ui(coil).solo);
             if (sentCoilMute.current.get(coil) !== muted) {
                 sentCoilMute.current.set(coil, muted);
-                actions.setVolume({coil}, {muted});
+                // After a reload the coils have it already (sending it again would stop running TR)
+                if (!restored) {
+                    actions.setVolume({coil}, {muted});
+                }
             }
         }
     }, [uiStates, props.coils]);
@@ -325,12 +338,13 @@ export function MainScreen(props: MainScreenProps) {
     }, [trackUI]);
 
     // TR targets: all coils by default
-    const [trTargets, setTrTargets] = useState(new Set<CoilID>(props.coils));
-    useEffect(() => setTrTargets((old) => {
-        const result = new Set(old);
-        props.coils.forEach((c) => result.add(c));
-        return result;
-    }), [props.coils]);
+    const [trTargets, setTrTargets] = useState(() => new Set<CoilID>(restored?.trTargets ?? props.coils));
+    const trCoilsSeen = useRef<CoilID[]>(restored ? props.coils : []);
+    useEffect(() => {
+        const added = props.coils.filter((c) => !trCoilsSeen.current.includes(c));
+        trCoilsSeen.current = props.coils;
+        setTrTargets((old) => new Set([...old, ...added]));
+    }, [props.coils]);
     // PC preview: coils in preview play on the PC (their TR too) and never count as firing
     const preview = usePreview();
     const inPreview = (coil: CoilID) => preview.sync.coils.includes(coil) || preview.sync.simulated.includes(coil);
@@ -724,9 +738,25 @@ export function MainScreen(props: MainScreenProps) {
     const standard = view === 'standard';
     // Standard view: a MIDI file's VMS presets are kept when they fit the loaded presets; otherwise (and for anything
     // that isn't a MIDI file) all tracks play the first preset ("plain square wave"). Live mode has its own presets.
-    const forceDefault = standard && mode !== 'live' &&
-        (media.type !== MediaFileType.midi || media.presetProblem !== undefined);
-    useEffect(() => actions.setForcedProgram(forceDefault ? 0 : undefined), [forceDefault]);
+    // After a reload it stays as it was until the media state is here, and only a change is sent: sending it resets the
+    // tracks to their first programs and stops running TR.
+    const forcedBefore = useRef(restored?.forceDefault);
+    const forceDefault = media === EMPTY_MEDIA && forcedBefore.current !== undefined ? forcedBefore.current :
+        standard && mode !== 'live' && (media.type !== MediaFileType.midi || media.presetProblem !== undefined);
+    const sentForceDefault = useRef(restored?.forceDefault);
+    useEffect(() => {
+        if (sentForceDefault.current !== forceDefault) {
+            sentForceDefault.current = forceDefault;
+            actions.setForcedProgram(forceDefault ? 0 : undefined);
+        }
+    }, [forceDefault]);
+    // For a reload of the window
+    useEffect(() => saveReloadState({
+        alarms, coilUI: [...uiStates], forceDefault, mode, showMode, trTargets: [...trTargets],
+    }), [alarms, uiStates, forceDefault, mode, showMode, trTargets]);
+    useEffect(() => {
+        restored = undefined;
+    }, []);
     const clearInfo = () => setAlarms((old) => old.filter((a) => a.level !== 'info'));
     const clearAll = () => setAlarms([]);
 

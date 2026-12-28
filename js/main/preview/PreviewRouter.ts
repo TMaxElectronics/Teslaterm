@@ -664,6 +664,11 @@ class PreviewRouter implements PreviewHooks {
         this.syncState();
     }
 
+    /** The window was loaded again: the engines ran in it, so every twin starts anew */
+    public windowLoaded() {
+        [...this.twins.keys()].forEach((coil) => this.restartTwin(coil));
+    }
+
     private restartTwin(coil: CoilID) {
         const tr = this.twins.get(coil)?.tr;
         this.twins.delete(coil);

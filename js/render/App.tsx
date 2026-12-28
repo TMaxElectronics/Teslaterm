@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from "react";
+import React, {useEffect, useRef, useState} from "react";
 import ReactDOM from "react-dom/client";
 import {CoilID} from "../common/constants";
 import {IPC_CONSTANTS_TO_MAIN} from "../common/IPCConstantsToMain";
@@ -14,7 +14,7 @@ import {processIPC} from "./ipc/IPCProvider";
 import {useIPCListener} from "./TTComponent";
 import {VmsEditorScreen} from "./vms/editor/VmsEditorScreen";
 import {AppQuestionHost} from "./AppQuestionHost";
-import {currentPlayMode} from "./control/MainScreen";
+import {currentPlayMode, restoreMainScreen} from "./control/MainScreen";
 import {initHangWatch} from "./HangWatch";
 
 export enum TopScreen {
@@ -57,7 +57,22 @@ export function App() {
         });
         setScreen(TopScreen.control);
     });
-    useEffect(() => processIPC.send(IPC_CONSTANTS_TO_MAIN.requestFullSync, undefined), []);
+    // The window was reloaded while coils are open: back to them (Connect would be ignored)
+    const reopened = useRef(false);
+    useIPCListener(IPC_CONSTANTS_TO_RENDERER.openCoils, ({coils: openCoils, multicoil: openMulticoil}) => {
+        if (reopened.current) {
+            return;
+        }
+        reopened.current = true;
+        restoreMainScreen();
+        setMulticoil(openMulticoil);
+        setCoils(openCoils);
+        setScreen(TopScreen.control);
+    });
+    useEffect(() => {
+        processIPC.send(IPC_CONSTANTS_TO_MAIN.windowLoaded, undefined);
+        processIPC.send(IPC_CONSTANTS_TO_MAIN.requestFullSync, undefined);
+    }, []);
     const setDarkMode = (dark: boolean) => processIPC.send(IPC_CONSTANTS_TO_MAIN.setUIConfig, {darkMode: dark});
     const setColorPalette = (colorPalette: ColorPalette) =>
         processIPC.send(IPC_CONSTANTS_TO_MAIN.setUIConfig, {colorPalette});
