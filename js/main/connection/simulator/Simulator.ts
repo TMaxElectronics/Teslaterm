@@ -87,6 +87,8 @@ class SimulatorProcess {
     private readonly output: string[] = [];
     private linuxPID?: number;
     private missing = false;
+    // Ended by a signal (a crash) before it listened
+    private crashedAtStart = false;
     private exited = false;
     private stopped = false;
 
@@ -140,17 +142,23 @@ class SimulatorProcess {
                         'the PC, then connect again.') :
                     new Error(`Could not start the simulator: ${err.message}`));
             });
-            this.child.on('exit', (code) => {
+            this.child.on('exit', (code, signal) => {
                 clearTimeout(timeout);
                 this.exited = true;
+                // (a shell or WSL reports a signal as 128 + its number)
+                this.crashedAtStart = !this.stopped && this.readyAt === undefined && (code === null || code > 128);
                 reject(wslDistro !== undefined && !this.linuxPID && !this.missing ?
                     new Error('WSL didn\'t start a Linux system: enter "wsl --install" in a terminal, restart the ' +
                         'PC, then connect again.' + this.lastOutput()) :
-                    new Error(`The simulator stopped (exit code ${code}).` + this.lastOutput()));
+                    new Error(`The simulator stopped (exit code ${code ?? signal}).` + this.lastOutput()));
             });
         });
         // Nobody waits once it is running
         this.ready.catch(() => undefined);
+    }
+
+    public get crashed() {
+        return this.crashedAtStart;
     }
 
     public get running() {
@@ -379,10 +387,19 @@ export async function ensureSimulator(
             }
         }
         const fibernet = type === UD3ConnectionType.sim_fibernet;
-        const started = start(key, options, ownBuild, fibernet);
+        let started: SimulatorProcess;
+        // Older simulators crash now and then while they start: tried again. Any other failure is reported by whoever
+        // connects
+        for (let crashes = 0; ; ++crashes) {
+            started = start(key, options, ownBuild, fibernet);
+            simulators.set(coil, started);
+            await started.ready.catch(() => undefined);
+            if (!started.crashed || crashes + 1 >= MAX_QUICK_STOPS || stops !== stopsBefore) {
+                break;
+            }
+            console.warn(`Coil ${coil}: the simulator crashed while starting, starting it again`);
+        }
         simulator = started;
-        simulators.set(coil, started);
-        // A simulator that doesn't even start the first time is reported by whoever connects
         started.ready.then(
             ({port}) => keepRunning(
                 coil, started, (folder) => start(key, options, ownBuild, fibernet, {folder, port}),
