@@ -44,7 +44,6 @@ import {
     useDownloadedFirmware,
 } from "../connection/firmware/FirmwareUpdater";
 import {MainIPC} from "../ipc/IPCProvider";
-import {buildSimulator, getSimUpdate} from "../connection/simulator/SimBuild";
 import {getUIConfig, getUpdateMemory, setUpdateMemory} from "../UIConfigHandler";
 import {
     canInstallApp,
@@ -116,7 +115,6 @@ let checking = false;
 let lastError: string | undefined;
 let lastManualCheck = 0;
 let appLater = false;
-let simLater = false;
 let download: FirmwareDownloadState = {phase: 'idle'};
 let fibernetDownload: FirmwareDownloadState = {phase: 'idle'};
 let lastSent = '';
@@ -168,8 +166,6 @@ function buildState(): UpdateState {
     const appPending = enabled && (!appLater || getAppInstallState().phase !== 'idle') && appLatest &&
         isNewer(appLatest.version, appVersion) &&
         !(memory.skippedApp || []).includes(appLatest.version);
-    // The simulator Teslaterm built from a release, and a newer release exists
-    const simUpdate = enabled && !simLater ? getSimUpdate() : undefined;
     return {
         appCanInstall: canInstallApp(appLatest),
         appInstall: getAppInstallState(),
@@ -201,8 +197,6 @@ function buildState(): UpdateState {
         skippedApp: memory.skippedApp || [],
         skippedFibernet: memory.skippedFibernet || [],
         skippedFirmware: memory.skippedFirmware || [],
-        simNotice: simUpdate && !(memory.skippedSim || []).includes(simUpdate.latest) ? simUpdate : undefined,
-        skippedSim: memory.skippedSim || [],
     };
 }
 
@@ -571,9 +565,6 @@ function forget(request: ForgetRequest) {
                 dismissedFibernet: (memory.dismissedFibernet || []).filter((e) => e.key !== request.value),
             });
             break;
-        case 'simVersion':
-            setUpdateMemory({skippedSim: (memory.skippedSim || []).filter((v) => v !== request.value)});
-            break;
         case 'fibernetNoVersion':
             setUpdateMemory({
                 fibernetNoVersionShown: (memory.fibernetNoVersionShown || []).filter((e) => e.key !== request.value),
@@ -815,24 +806,6 @@ export function registerUpdateIPC(ipc: MainIPC) {
         sendState();
     });
     ipc.on(channels.downloadFibernet, () => guarded('Fibernet firmware download', downloadFibernet));
-    // The notice about a newer release for Teslaterm's own simulator. Building tells its progress and problems
-    // where the simulator is set up (the coil's settings on the connect screen)
-    ipc.on(channels.updateSim, () => {
-        simLater = true;
-        buildSimulator('release').catch(() => undefined).then(() => sendState());
-        sendState();
-    });
-    ipc.on(channels.skipSim, () => {
-        const latest = getSimUpdate()?.latest;
-        if (latest) {
-            setUpdateMemory({skippedSim: [...new Set([...(getUpdateMemory().skippedSim || []), latest])]});
-        }
-        sendState();
-    });
-    ipc.on(channels.simLater, () => {
-        simLater = true;
-        sendState();
-    });
     ipc.on(channels.downloadFirmware, (target: FirmwareTarget) =>
         guarded('Firmware download', () => downloadFirmware(target)));
     setInterval(tick, 1000);

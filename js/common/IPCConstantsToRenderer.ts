@@ -6,7 +6,7 @@ import {MediaFileType, PlayerActivity} from './MediaTypes';
 import {AllFaders, EndOfSongMode, MixerLayer, MixerSnapshot} from "./MixerTypes";
 import {PreviewEngineInfo} from "./PreviewEngines";
 import {PreviewSyncState, TwinMessage} from "./PreviewTypes";
-import {SimBuildState} from "./SimProgram";
+import {SimState} from "./SimProgram";
 import {SongTimeline} from "./SongTimeline";
 import {TTConfig} from "./TTConfig";
 import {MediaKeyMode, SyncedUIConfig} from "./UIConfig";
@@ -60,8 +60,10 @@ export const IPC_CONSTANTS_TO_RENDERER = {
         simProgramChosen: makeKey<{requestId: string, path: string}>('sim-program-chosen'),
         // The simulator program chosen last: new simulated coils start with it
         setLastSimProgram: makeKey<string>('suggest-sim-program'),
-        // Teslaterm's own simulator: source folder, whether it is built, build progress and failure
-        simBuildState: makeKey<SimBuildState>('sim-build-state'),
+        // The UD3 source folder chosen in the file dialog (for the form that asked)
+        simSourceChosen: makeKey<{requestId: string, path: string}>('sim-source-chosen'),
+        // The simulators Teslaterm has or can get, build progress and failures
+        simState: makeKey<SimState>('sim-state'),
         // Simulated coils can't run on this computer: Windows without WSL
         simNeedsWSL: makeKey<boolean>('sim-needs-wsl'),
         // Opening the coils failed before the first one was set up (the connect screen stays): why

@@ -9,9 +9,9 @@ import {
     IUDPConnectionSuggestion,
     ToastSeverity,
 } from "../../common/IPCConstantsToRenderer";
-import {SimBuildState} from "../../common/SimProgram";
+import {SimState} from "../../common/SimProgram";
 import {clearCoils, connectToCoils} from "../connection/connection";
-import {buildSimulator, chooseSimSource, requestSimBuildState} from "../connection/simulator/SimBuild";
+import {makeSimulator, requestSimState} from "../connection/simulator/SimBuild";
 import {checkSimulatorPlatform} from "../connection/simulator/WSL";
 import {sendConnectionSuggestions} from "../connection/types/Suggestions";
 import {mainWindow} from "../main_electron";
@@ -31,18 +31,18 @@ export class ConnectionUIIPC {
             sendConnectionSuggestions();
             this.suggestCachedCoils();
             this.processIPC.send(IPC_CONSTANTS_TO_RENDERER.connect.setLastSimProgram, getLastSimProgram());
-            requestSimBuildState();
         });
         this.processIPC.on(IPC_CONSTANTS_TO_MAIN.connect.checkSimPlatform, () => {
             checkSimulatorPlatform().then((usable) =>
                 this.processIPC.send(IPC_CONSTANTS_TO_RENDERER.connect.simNeedsWSL, usable === false));
         });
-        this.processIPC.onAsync(IPC_CONSTANTS_TO_MAIN.connect.chooseSimSource, () => this.chooseSimSource());
-        // A failure is shown from the build state
-        this.processIPC.on(IPC_CONSTANTS_TO_MAIN.connect.buildSim, () =>
-            buildSimulator('folder').catch(() => undefined));
-        this.processIPC.on(IPC_CONSTANTS_TO_MAIN.connect.buildSimRelease, () =>
-            buildSimulator('release').catch(() => undefined));
+        this.processIPC.onAsync(
+            IPC_CONSTANTS_TO_MAIN.connect.chooseSimSource, ({requestId, current}) => this.chooseSimSource(requestId, current),
+        );
+        // A failure is shown from the state
+        this.processIPC.on(IPC_CONSTANTS_TO_MAIN.connect.buildSim, (folder) =>
+            makeSimulator({folder: folder.trim(), kind: 'folder'}).catch(() => undefined));
+        this.processIPC.on(IPC_CONSTANTS_TO_MAIN.connect.requestSimState, requestSimState);
         this.processIPC.onAsync(IPC_CONSTANTS_TO_MAIN.connect.chooseSimConfigFile, (requestId) => this.chooseSimConfig(requestId));
         this.processIPC.onAsync(
             IPC_CONSTANTS_TO_MAIN.connect.chooseSimProgram, ({requestId, current}) => this.chooseSimProgram(requestId, current),
@@ -68,18 +68,19 @@ export class ConnectionUIIPC {
         );
     }
 
-    public sendSimBuildState(state: SimBuildState) {
-        this.processIPC.send(IPC_CONSTANTS_TO_RENDERER.connect.simBuildState, state);
+    public sendSimState(state: SimState) {
+        this.processIPC.send(IPC_CONSTANTS_TO_RENDERER.connect.simState, state);
     }
 
-    private async chooseSimSource() {
+    private async chooseSimSource(requestId: string, current: string) {
         const result = await dialog.showOpenDialog(mainWindow, {
+            defaultPath: current.trim() && fs.existsSync(current.trim()) ? current.trim() : undefined,
             properties: ['openDirectory'],
-            title: 'Folder of the UD3 firmware source (with the folders "common" and "simulator")',
+            title: 'Top folder of the UD3 repository (with the folders "common" and "simulator")',
         });
         const chosen = result.filePaths?.[0];
         if (!result.canceled && chosen) {
-            chooseSimSource(chosen);
+            this.processIPC.send(IPC_CONSTANTS_TO_RENDERER.connect.simSourceChosen, {path: chosen, requestId});
         }
     }
 

@@ -928,36 +928,34 @@ body {
     grid-column: 1 / -1;
 }
 
-/* Simulated Coil: the simulator Teslaterm builds itself (state, source folder, build buttons) */
-.tt-sim-build {
-    grid-column: 1 / -1;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 8px 10px;
-    border: 1px solid var(--tt-border);
-    border-radius: var(--tt-radius-sm);
-    background: var(--tt-surface-2);
-    font-size: 12.5px;
-}
-
-.tt-sim-build-status { color: var(--tt-text); }
-.tt-sim-build-changed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.tt-sim-build-problem { color: var(--tt-warn-text); }
-
-.tt-sim-build-error {
-    color: var(--tt-fault-text);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
-
-.tt-sim-build .tt-field-note { margin-top: 0; overflow-wrap: anywhere; }
-.tt-sim-build-path { font-family: var(--tt-font-mono); }
-
-.tt-sim-build-buttons {
+/* Simulated Coil: the simulator's dropdown with the path field next to it (below it where it is narrow) */
+.tt-sim-choice {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+}
+
+.tt-sim-choice > .form-select { flex: 1 1 180px; min-width: 0; }
+.tt-sim-path { flex: 2 1 220px; min-width: 0; }
+
+.tt-sim-rebuild {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    margin-top: 6px;
+    color: var(--tt-warn-text);
+    font-size: 12.5px;
+}
+
+.tt-field-note.tt-sim-problem { color: var(--tt-warn-text); }
+
+.tt-sim-error {
+    margin-top: 4px;
+    color: var(--tt-fault-text);
+    font-size: 12.5px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 
 /* Explanation under a field (what the chosen option does) */
@@ -965,6 +963,7 @@ body {
     margin-top: 4px;
     color: var(--tt-muted);
     font-size: 11.5px;
+    overflow-wrap: anywhere;
 }
 
 .tt-field-label,

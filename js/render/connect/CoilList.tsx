@@ -8,7 +8,7 @@ import {
     targetsEqual,
 } from "../../common/ConnectionConfig";
 import {Hint, Icon, IconButton} from "../TTWidgets";
-import {connectionTypeIcon, DeviceSuggestions, TargetForm} from "./TargetForm";
+import {connectionTypeIcon, DeviceSuggestions, getSimTargetProblem, TargetForm} from "./TargetForm";
 
 export interface CoilEntry {
     // Stable identity for React and selection; not saved
@@ -44,7 +44,7 @@ function CoilListItem(props: CoilListProps & {entry: CoilEntry, index: number}) 
     const selected = entry.key === props.selectedKey;
     const favourite = findFavourite(favourites, entry.target);
     const typeInfo = getConnectionTypeInfo(entry.target.type);
-    const problem = getTargetProblem(entry.target);
+    const problem = getTargetProblem(entry.target) ?? getSimTargetProblem(entry.target, props.suggestions);
     const subtitle = favourite ? `${typeInfo.label} · ${describeTarget(entry.target)}` : typeInfo.label;
     const header = <div
         className={'tt-coil-header'}

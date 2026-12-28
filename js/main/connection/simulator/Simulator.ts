@@ -12,18 +12,19 @@ import {ipcs} from "../../ipc/IPCProvider";
 import {getCoilCache, setLastSimProgram} from "../../UIConfigHandler";
 import {disconnectFrom} from "../connection";
 import {connectStep} from "../ConnectSteps";
-import {autoSimProgram, ensureAutoSimulator} from "./SimBuild";
+import {ensureSimulatorProgram, resolveSimulator} from "./SimBuild";
+import {choiceProgram} from "./SimStore";
 
 /*
  * UD3 simulators started for the connection "Simulated Coil" (with or without a simulated Fibernet): the UD3 firmware
- * built for the PC (UD3/simulator; Teslaterm builds it itself if the coil doesn't name a program, see SimBuild.ts).
- * It is POSIX only, so on Windows it runs in WSL (Teslaterm's own build is a Linux program in a Windows folder: it
- * is copied into the simulator's working folder in WSL and started there). Each coil gets its own simulator
+ * built for the PC (UD3/simulator): a program of the user's own, or one Teslaterm gets or builds (SimBuild.ts).
+ * It is POSIX only, so on Windows it runs in WSL (Teslaterm's simulators are Linux programs in a Windows folder: they
+ * are copied into the simulator's working folder in WSL and started there). Each coil gets its own simulator
  * in a fresh working folder (its EEPROM files), on a UDP port the system picks (the simulator prints
  * "UD3SIM_PORT=<n>"); Teslaterm then connects to it like to a network UD3. A simulator keeps running while its coil
  * reconnects and is stopped when the coils are closed (back to the connect screen) or Teslaterm quits. One that stops by
- * itself is started again in the same folder (what was saved to its EEPROM is still there) and on the same port, so the
- * coil's reconnect finds it.
+ * itself is started again in the same folder and on the same port, so the coil's reconnect finds it. It gets the coil's
+ * chosen settings again at every start.
  *
  * If Teslaterm crashes or is killed, it can't stop its simulators: they end by themselves when their stdin closes
  * (UD3SIM_EXIT_ON_STDIN_CLOSE; simulators that don't know the variable ignore it).
@@ -101,7 +102,7 @@ class SimulatorProcess {
         let address = wslDistro === undefined ? '127.0.0.1' : undefined;
         this.ready = new Promise<SimulatorAddress>((resolve, reject) => {
             const timeout = setTimeout(() => {
-                reject(new Error('The simulator didn\'t report its UDP port, so it may be too old: rebuild it.' +
+                reject(new Error('The simulator didn\'t report its UDP port, so it may be too old: choose a newer one.' +
                     this.lastOutput()));
                 this.stop();
             }, START_TIMEOUT_MS);
@@ -121,7 +122,7 @@ class SimulatorProcess {
                 } else if (name === 'UD3SIM_MISSING') {
                     clearTimeout(timeout);
                     reject(new Error(`The simulator program ${value} was not found: choose another one in the ` +
-                        `coil's settings, or "Built by Teslaterm".`));
+                        `coil's settings.`));
                     this.missing = true;
                 } else if (name === 'UD3SIM_PORT' && address) {
                     clearTimeout(timeout);
@@ -223,11 +224,24 @@ function simulatorFolder() {
     return folder;
 }
 
-/** The settings Teslaterm cached for a coil as a settings file (the format of the settings export) */
+/**
+ * Settings that come with Teslaterm (assets/sim-presets, the format of the settings export). The simulator can't read
+ * them inside Teslaterm's program archive, so it gets a copy. What a file doesn't name keeps the firmware's default;
+ * "simulator-default" names nothing, but with a settings file the EEPROM is valid (an empty one is a fault that keeps
+ * the coil killed).
+ */
+function writePreset(name: 'simulator-default' | 'small-coil'): string {
+    const file = path.join(simulatorFolder(), `preset-${name}.json`);
+    fs.writeFileSync(file, fs.readFileSync(path.join(app.getAppPath(), 'assets', 'sim-presets', `${name}.json`)));
+    return file;
+}
+
+/** The settings Teslaterm cached for a coil as a settings file */
 function writeCachedSettings(coilName: string): string {
     const cache = getCoilCache(coilName);
     if (!cache) {
-        throw new Error(`Teslaterm has no settings of the coil "${coilName}" (they are kept from its last connect)`);
+        console.warn(`No settings of the coil "${coilName}" are kept any more: the simulated coil gets the defaults`);
+        return writePreset('simulator-default');
     }
     const settings: {[name: string]: string} = {};
     for (const [name, value] of cache.config) {
@@ -240,9 +254,12 @@ function writeCachedSettings(coilName: string): string {
     return file;
 }
 
-/** again: port and working folder of the simulator this one replaces */
+/**
+ * ownBuild: the program, unless the options name one; again: port and working folder of the simulator this one replaces
+ */
 function start(
-    key: string, options: SimConnectionOptions, fibernet: boolean, again?: {port: number, folder?: string},
+    key: string, options: SimConnectionOptions, ownBuild: string | undefined, fibernet: boolean,
+    again?: {port: number, folder?: string},
 ): SimulatorProcess {
     const args = ['--port', String(again?.port ?? 0), '--no-pty'];
     if (fibernet) {
@@ -257,11 +274,14 @@ function start(
         if (!options.writeBack) {
             args.push('--config-readonly');
         }
+    } else if (options.configSource !== 'empty') {
+        settingsFile = writePreset(options.configSource === 'small' ? 'small-coil' : 'simulator-default');
+        args.push('--config-readonly');
     }
-    // Teslaterm's own build runs in WSL's default distribution
-    const location = options.ownProgram ?
-        locateSimProgram(options.program, process.platform === 'win32', options.wslDistro) :
-        locateSimProgram(autoSimProgram(), process.platform === 'win32');
+    // Teslaterm's own simulators run in WSL's default distribution
+    const windows = process.platform === 'win32';
+    const location = ownBuild ? locateSimProgram(ownBuild, windows) :
+        locateSimProgram(options.program, windows, options.wslDistro);
     const program = location.path;
     if (location.wsl) {
         return new SimulatorProcess(key, 'wsl.exe', [
@@ -313,7 +333,7 @@ function giveUp(coil: CoilID) {
     simulators.delete(coil);
     ipcs.coilMisc(coil).openToast(
         'Simulated Coil',
-        'The simulator keeps stopping: build it again or choose another one in the coil\'s settings, then connect.',
+        'The simulator keeps stopping: choose another one in the coil\'s settings, then connect.',
         ToastSeverity.error,
     );
     disconnectFrom(coil).catch((e) => console.error('Disconnecting from the simulator', e));
@@ -333,10 +353,13 @@ export async function ensureSimulator(
     if (!simulator || !simulator.running || simulator.key !== key) {
         simulator?.stop();
         const stopsBefore = stops;
+        let ownBuild: string | undefined;
         if (!options.ownProgram) {
-            // First use: build it. Several coils connecting at once wait for the same build
+            const choice = await resolveSimulator(options);
+            ownBuild = choiceProgram(choice);
+            // First use: get or build it. Several coils connecting at once wait for the same build
             // (said again with every step: the first one can come before the coil's screen is there)
-            const built = await ensureAutoSimulator((progress) => {
+            const built = await ensureSimulatorProgram(choice, (progress) => {
                 if (stops === stopsBefore) {
                     connectStep(coil, 'simulator');
                     ipcs.coilMisc(coil).openToast(
@@ -356,12 +379,14 @@ export async function ensureSimulator(
             }
         }
         const fibernet = type === UD3ConnectionType.sim_fibernet;
-        const started = start(key, options, fibernet);
+        const started = start(key, options, ownBuild, fibernet);
         simulator = started;
         simulators.set(coil, started);
         // A simulator that doesn't even start the first time is reported by whoever connects
         started.ready.then(
-            ({port}) => keepRunning(coil, started, (folder) => start(key, options, fibernet, {folder, port})),
+            ({port}) => keepRunning(
+                coil, started, (folder) => start(key, options, ownBuild, fibernet, {folder, port}),
+            ),
             () => undefined,
         );
     }

@@ -16,21 +16,32 @@ export interface UDPConnectionOptions {
     udpMinPort: number;
 }
 
-/** Where a simulated UD3 gets its settings (EEPROM) from */
-export type SimConfigSource = 'default' | 'cached' | 'file';
+/**
+ * Where a simulated UD3 gets its settings (EEPROM) from. Older Teslaterm versions only know default (an empty EEPROM for
+ * them), cached and file, and treat the others like default.
+ */
+export type SimConfigSource = 'default' | 'small' | 'cached' | 'file' | 'empty';
 
 export interface SimConnectionOptions {
-    // default: the firmware's defaults (a fresh EEPROM each start); cached: the settings Teslaterm cached at the last
-    // connect of a real coil (by its name, read only); file: a settings file (Export JSON of the UD3 settings)
+    // default: the firmware's default settings, saved in the EEPROM; small: the demo settings of a small coil (both
+    // assets/sim-presets); cached: the settings Teslaterm cached at the last connect of a real coil (by its name, read
+    // only; default if there are none any more); file: a settings file (Export JSON of the UD3 settings); empty: an empty
+    // EEPROM like a new UD3 (reports an EEPROM fault)
     configSource: SimConfigSource;
     cachedCoil: string;
     configFile: string;
     // Settings file only: "Save to EEPROM" on the simulated UD3 writes into the file
     writeBack: boolean;
-    // false: Teslaterm's own simulator, which it builds from the UD3 firmware source when it is missing
-    // (main/connection/simulator/SimBuild.ts); true: the program below. Targets saved before this existed have a
-    // program and count as true (ConnectionConfig.fixTarget)
+    // The simulator: true: the program below ("Custom executable"); false: one Teslaterm gets or builds, see simSource.
+    // Targets saved before this existed have a program and count as true (ConnectionConfig.fixTarget)
     ownProgram: boolean;
+    // Unless ownProgram: a UD3 firmware release, or built from a UD3 source folder (main/connection/simulator/
+    // SimBuild.ts). Older Teslaterm versions ignore the next three and use the one simulator they have
+    simSource: 'release' | 'folder';
+    // The release's version (without "v"); '' = the newest one that has a simulator
+    release: string;
+    // The top folder of the UD3 source
+    sourceFolder: string;
     // The simulator program (ud3sim) if ownProgram. On Windows a path in WSL, see common/SimProgram.ts
     program: string;
     // Windows, for a program given as a Linux path: the WSL distribution ('' = the default one). Not shown any more:

@@ -188,40 +188,6 @@ export function AppUpdateNotice(props: {hidden?: boolean, closeSessionAndUpdate?
     </StickyToast>;
 }
 
-/**
- * "A newer UD3 release is out for the simulator": only for a simulator Teslaterm built from a release, and only on
- * the connect screen (no simulated coil is running there)
- */
-export function SimUpdateNotice() {
-    const state = useUpdateState();
-    const notice = state?.simNotice;
-    if (!notice) {
-        return null;
-    }
-    return <StickyToast
-        title={'Simulator update available'}
-        icon={'arrow-up-circle-fill'}
-        actions={[
-            {
-                hint: `Gets the simulator of UD3 firmware ${notice.latest} from GitHub.`,
-                icon: 'download',
-                label: 'Update the simulator',
-                onClick: updateActions.updateSim,
-                primary: true,
-            },
-            {hint: 'Closes this until Teslaterm is started again', label: 'Later', onClick: updateActions.simLater},
-            {
-                hint: `No more simulator notices for release ${notice.latest}${WHERE_TO_UNDO}`,
-                label: 'Skip this version',
-                onClick: updateActions.skipSim,
-            },
-        ]}
-    >
-        The simulator for "Simulated Coil" is from UD3 firmware {notice.built}; release {notice.latest} is
-        out.
-    </StickyToast>;
-}
-
 /** Hover explanation with what a coil's UD3 reports about its firmware and hardware (around the coil's name) */
 export function CoilVersionHint(props: {coil: CoilID, children: React.ReactNode}) {
     const state = useUpdateState();

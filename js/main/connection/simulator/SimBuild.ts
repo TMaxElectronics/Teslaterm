@@ -1,43 +1,49 @@
 import {execFile, spawn} from "child_process";
 import {createHash} from "crypto";
-import {app} from "electron";
 import fs from "fs";
 import JSZip from "jszip";
 import os from "os";
 import path from "path";
-import {SimBuildInfo, SimBuildState} from "../../../common/SimProgram";
-import {cleanVersion, FIRMWARE_REPO, isNewer, parseRepo, ReleaseInfo, RepoName, repoText} from "../../../common/UpdateTypes";
-import {userDataFolder} from "../../DataFolder";
+import {
+    describeReleaseList, getSimProblem, SimBuildInfo, SimChoice, simChoiceKey, SimFolderState, SimState,
+} from "../../../common/SimProgram";
+import {sleep} from "../../../common/helper";
+import {SimConnectionOptions} from "../../../common/SingleConnectionOptions";
+import {FIRMWARE_REPO, isNewer, parseRepo, ReleaseInfo, RepoName, repoText} from "../../../common/UpdateTypes";
 import {ipcs} from "../../ipc/IPCProvider";
-import {getSimSourceFolder, getUpdateMemory, setSimSourceFolder, setUpdateMemory} from "../../UIConfigHandler";
+import {getSimSourceFolder, getUpdateMemory, setSimSourceFolder} from "../../UIConfigHandler";
 import {
     downloadSourceZip,
-    fetchLatestRelease,
+    fetchReleases,
     fetchRepoTree,
     parseGitHubRepoURL,
     UpdateRequestError,
 } from "../../updates/GitHub";
 import {downloadSimulator, simulatorArch} from "./SimDownload";
+import {
+    adoptOldSimulator, choiceFolder, choiceProgram, downloadedReleases, findSourceFolder, infoFile, isUD3Source, readInfo,
+} from "./SimStore";
 import {findZig, zigArch, zigEnvironment} from "./ZigCompiler";
 
 /*
- * Teslaterm's own UD3 simulator ("Simulated Coil" with the simulator "Built by Teslaterm"): the UD3 firmware built
- * as a program for the PC, so nobody has to build and choose it by hand. Two sources:
+ * The simulators Teslaterm gets or builds for "Simulated Coil": the UD3 firmware built as a program for the PC. The coil's
+ * settings choose one (common/SimProgram.ts, SimChoice):
  *
- * - "release": the newest release of the UD3 firmware on GitHub (the repository the firmware update check uses; https
- *   only). If the release has a ready simulator for this kind of computer, that is downloaded, checked and used
- *   (SimDownload.ts). Otherwise it is built from the release's source code (the release's own files plus the three
- *   small repositories it includes, each at exactly the version the release names).
- * - "folder": a UD3 source folder on this PC: the one the user chose, or a UD3 clone next to (or in) the Teslaterm
- *   folder when Teslaterm runs from its source folder. The folder is only read.
+ * - A UD3 firmware release on GitHub (the repository the firmware update check uses; https only). It is fetched when a
+ *   coil with it connects and it isn't here yet: if the release has a ready simulator for this kind of computer, that is
+ *   downloaded and checked (SimDownload.ts), otherwise it is built from the release's source code (the release's own
+ *   files plus the small repositories it includes, each at exactly the version the release names).
+ *   Only releases that have a simulator are offered (hasSimulator).
+ * - A UD3 source folder on this PC. It is only read. Built when a coil with it connects and it wasn't built yet, and with
+ *   the button "Rebuild".
  *
- * Building happens in Teslaterm's user data folder (simulator/build): the source is copied or unpacked there and
- * compiled with Zig (ZigCompiler.ts; downloaded once, nothing has to be installed). No make and no shell: the list
- * of files and the compiler options are read from the simulator's Makefile. The simulator is a POSIX program, so
- * on Windows a Linux program is built, which Simulator.ts starts in WSL (WSL itself has to be installed there; it
- * needs no compiler or other tools inside). build-info.json next to the program says what it was built from; a
- * failed build leaves the simulator that was there untouched. For a folder it also has a fingerprint of the source
- * files: when they change, the coil's settings offer to build again (it never happens by itself).
+ * Building happens in Teslaterm's user data folder (SimStore.ts): the source is copied or unpacked there and compiled
+ * with Zig (ZigCompiler.ts; downloaded once, nothing has to be installed). No make and no shell: the list of files and
+ * the compiler options are read from the simulator's Makefile. The simulator is a POSIX program, so on Windows a Linux
+ * program is built, which Simulator.ts starts in WSL (WSL itself has to be installed there; it needs no compiler or other
+ * tools inside). build-info.json next to the program says what it was built from; a failed build leaves the simulator
+ * that was there untouched. For a folder it also has a fingerprint of the source files: when they change, the coil's
+ * settings say so (it is never rebuilt by itself).
  */
 
 const MAX_SOURCE_ZIP_BYTES = 200 * 1024 * 1024;
@@ -46,39 +52,30 @@ const MAX_UNPACKED_FILES = 6000;
 const MAX_SUBMODULES = 12;
 // The simulator options this Teslaterm starts it with came with this file
 const NEEDED_FILE = 'simulator/sim_config.h';
-
-type SourceKind = 'release' | 'folder';
-
-function buildFolder() {
-    return userDataFolder('simulator', 'build');
-}
-
-/** The program Teslaterm builds, as a path for Simulator.ts (on Windows a Linux program that runs in WSL) */
-export function autoSimProgram() {
-    return path.join(buildFolder(), 'ud3sim');
-}
-
-function infoFile() {
-    return path.join(buildFolder(), 'build-info.json');
-}
+// The last UD3 release without that file: older ones never have a simulator for Teslaterm
+const LAST_WITHOUT_SIMULATOR = '3.0.1';
+// The list of releases is looked up again after this time; after a failure, and after one that is not just "offline"
+const LIST_MS = 60 * 60 * 1000;
+const RETRY_MS = 60 * 1000;
+const RETRY_LIMITED_MS = 15 * 60 * 1000;
+// Releases without a ready simulator whose list of files is looked at (one request each, once)
+const MAX_TREE_CHECKS = 5;
 
 function firmwareRepo(): RepoName {
     return parseRepo(getUpdateMemory().firmwareRepo, FIRMWARE_REPO);
 }
 
-let state: SimBuildState = {built: undefined, source: ''};
-let running: Promise<void> | undefined;
-let checked = false;
+type Say = (text: string) => void;
 
-// Told what a running build is doing (coils that wait for it)
-const progressListeners = new Set<(text: string) => void>();
+const state: SimState = {defaultFolder: '', folders: {}, jobs: {}, loading: true, releases: []};
+// What is being made ready, by simChoiceKey
+const jobs = new Map<string, Promise<void>>();
+let lastJob: Promise<void> = Promise.resolve();
+// Told what a running build is doing (coils that wait for it), by simChoiceKey
+const progressListeners = new Map<string, Set<Say>>();
 
-function setState(patch: Partial<SimBuildState>) {
-    state = {...state, ...patch, latestRelease: cleanVersion(getUpdateMemory().firmwareLatest?.version)};
-    if (patch.building) {
-        progressListeners.forEach((listener) => listener(patch.building));
-    }
-    ipcs?.connectionUI?.sendSimBuildState(state);
+function sendState() {
+    ipcs?.connectionUI?.sendSimState(state);
 }
 
 /** A build problem with a text for the user */
@@ -87,34 +84,18 @@ class BuildError extends Error {
 
 // ---- The source folder on this PC ----
 
-function isUD3Source(folder: string) {
-    return fs.existsSync(path.join(folder, 'simulator', 'Makefile'));
-}
-
-/** The UD3 firmware source folder to build from: the chosen one, else a UD3 clone next to (or in) the source folder */
-function findSource(): {source: string, sourceProblem?: string} {
-    const candidates = [getSimSourceFolder()];
-    if (!app.isPackaged) {
-        const appFolder = app.getAppPath();
-        candidates.push(path.join(appFolder, '..', 'UD3'), path.join(appFolder, 'UD3'));
+function sourceProblem(folder: string): string | undefined {
+    if (!folder || !isUD3Source(folder)) {
+        return 'This is not a UD3 source folder: choose the top folder of the UD3 repository.';
     }
-    const source = candidates.filter((f) => f).find(isUD3Source);
-    if (!source) {
-        return {source: ''};
-    }
-    if (!fs.existsSync(path.join(source, ...NEEDED_FILE.split('/')))) {
-        return {
-            source: path.resolve(source),
-            sourceProblem: 'This UD3 firmware source is too old for Teslaterm\'s simulator (no sim_config.h): ' +
-                'update it or choose a newer one.',
-        };
-    }
-    return {source: path.resolve(source)};
+    return fs.existsSync(path.join(folder, ...NEEDED_FILE.split('/'))) ? undefined :
+        'This UD3 source is too old for Teslaterm\'s simulator: update it or choose a newer one.';
 }
 
 function git(folder: string, args: string[]): Promise<string | undefined> {
     return new Promise((resolve) => {
-        execFile('git', ['-C', folder, ...args], {timeout: 15_000, windowsHide: true}, (error, stdout) =>
+        // ("git status" would otherwise write to the repository)
+        execFile('git', ['--no-optional-locks', '-C', folder, ...args], {timeout: 15_000, windowsHide: true}, (error, stdout) =>
             resolve(error ? undefined : stdout.toString().trim()));
     });
 }
@@ -306,32 +287,106 @@ function readGitModules(text: string): Map<string, string> {
     return result;
 }
 
-async function findRelease(): Promise<ReleaseInfo> {
-    if (getUpdateMemory().enabled === false) {
-        throw new BuildError('Online checks are off: switch them on ("Updates and versions" in the top bar menu) ' +
-            'or build the simulator from a folder.');
+// The releases with a simulator, as last loaded from GitHub
+let known: ReleaseInfo[] = [];
+let nextListAt = 0;
+let listing: Promise<void> | undefined;
+// Release tag -> its source has the simulator (looked up once)
+const sourceChecked = new Map<string, boolean>();
+
+const onlineChecks = () => getUpdateMemory().enabled !== false;
+
+/** Can the simulator of this release be used? A ready program says so; else the list of files of its source */
+async function hasSimulator(release: ReleaseInfo, repo: RepoName, mayAsk: () => boolean): Promise<boolean> {
+    if (release.assets.some((asset) => /^ud3sim-[\w-]+\.json$/.test(asset.name))) {
+        return true;
+    } else if (!isNewer(release.version, LAST_WITHOUT_SIMULATOR)) {
+        return false;
     }
-    const repo = firmwareRepo();
-    setState({building: 'Looking up the newest UD3 firmware release…'});
-    const release = await fetchLatestRelease(repo);
-    if (!release) {
-        throw new BuildError(`${repoText(repo)} has no release yet.`);
+    const key = `${repoText(repo)} ${release.tag}`;
+    if (!sourceChecked.has(key) && mayAsk()) {
+        const tree = await fetchRepoTree(repo, release.tag);
+        sourceChecked.set(key, tree.paths.has('simulator/Makefile') && tree.paths.has(NEEDED_FILE));
     }
-    setUpdateMemory({firmwareLatest: release});
-    return release;
+    return !!sourceChecked.get(key);
 }
 
-async function fetchReleaseSource(release: ReleaseInfo, target: string): Promise<SourceVersion> {
+function updateReleases() {
+    const downloaded = downloadedReleases();
+    const versions = [...new Set([...known.map((release) => release.version), ...downloaded])];
+    state.releases = versions.sort((a, b) => isNewer(a, b) ? -1 : 1)
+        .map((version) => ({downloaded: downloaded.includes(version), version}));
+}
+
+async function loadList(): Promise<void> {
+    if (!onlineChecks()) {
+        state.listProblem = 'off';
+        state.loading = false;
+        nextListAt = 0;
+        return;
+    }
+    try {
+        const repo = firmwareRepo();
+        const found: ReleaseInfo[] = [];
+        let asked = 0;
+        for (const release of await fetchReleases(repo)) {
+            if (await hasSimulator(release, repo, () => ++asked <= MAX_TREE_CHECKS)) {
+                found.push(release);
+            }
+        }
+        known = found;
+        state.listProblem = undefined;
+        nextListAt = Date.now() + LIST_MS;
+    } catch (e) {
+        console.warn('List of UD3 releases', e);
+        const offline = e instanceof UpdateRequestError && e.kind === 'offline';
+        nextListAt = Date.now() + (offline ? RETRY_MS : RETRY_LIMITED_MS);
+        if (known.length === 0) {
+            state.listProblem = 'offline';
+        }
+    }
+    state.loading = false;
+}
+
+/** Loads the list of releases if it is due; never rejects */
+function ensureList(): Promise<void> {
+    if (!listing && (onlineChecks() ? Date.now() >= nextListAt : true)) {
+        listing = loadList().then(() => {
+            listing = undefined;
+            updateReleases();
+            sendState();
+        });
+    }
+    return listing ?? Promise.resolve();
+}
+
+async function findRelease(version: string): Promise<ReleaseInfo> {
+    if (!onlineChecks()) {
+        throw new BuildError('Online checks are off: switch them on ("Updates…" on the connect screen) or choose ' +
+            'another simulator.');
+    }
+    const find = () => known.find((release) => release.version === version);
+    if (!find()) {
+        // Says why, if GitHub can't be reached
+        const release = (await fetchReleases(firmwareRepo())).find((candidate) => candidate.version === version);
+        if (!release) {
+            throw new BuildError(`UD3 release ${version} is not on GitHub any more: choose another simulator.`);
+        }
+        return release;
+    }
+    return find();
+}
+
+async function fetchReleaseSource(release: ReleaseInfo, target: string, say: Say): Promise<SourceVersion> {
     const repo = firmwareRepo();
     const tree = await fetchRepoTree(repo, release.tag);
     if (!tree.paths.has('simulator/Makefile') || !tree.paths.has(NEEDED_FILE)) {
-        throw new BuildError(`UD3 release ${release.version} has no simulator for Teslaterm yet; use "Build from a ` +
-            'folder…".');
+        throw new BuildError(`UD3 release ${release.version} has no simulator for Teslaterm: choose another one.`);
     }
-    setState({building: `Downloading the source of release ${release.version}…`});
+    say(`Downloading the source of release ${release.version}…`);
     const budget = {bytes: MAX_UNPACKED_BYTES, files: MAX_UNPACKED_FILES};
     const data = await downloadSourceZip(repo, `refs/tags/${release.tag}`, MAX_SOURCE_ZIP_BYTES);
-    setState({building: 'Unpacking the source…'});
+    say('Unpacking the source…');
     const wanted = (relative: string) => (relative.startsWith('common/') && !relative.startsWith('common/binary/')) ||
         relative.startsWith('simulator/');
     const {top, zip} = await unpackSourceZip(data, target, wanted, budget);
@@ -348,7 +403,7 @@ async function fetchReleaseSource(release: ReleaseInfo, target: string): Promise
             throw new BuildError(`The release includes "${module.path}" from outside github.com, so nothing was ` +
                 'built.');
         }
-        setState({building: `Downloading ${repoText(moduleRepo)} (part of the firmware)…`});
+        say(`Downloading ${repoText(moduleRepo)} (part of the firmware)…`);
         const moduleData = await downloadSourceZip(moduleRepo, module.sha, MAX_SOURCE_ZIP_BYTES);
         await unpackSourceZip(moduleData, path.join(target, ...module.path.split('/')), () => true, budget);
     }
@@ -418,6 +473,12 @@ function readMakefile(simulatorFolder: string): {[name: string]: string} {
 function runZig(zig: string, args: string[]): Promise<void> {
     return new Promise<void>((resolve, reject) => {
         const child = spawn(zig, args, {env: zigEnvironment(), windowsHide: true});
+        try {
+            // Coils may be connected already: talking to them goes first
+            os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
+        } catch (e) {
+            // It didn't start, or is over
+        }
         let output = '';
         child.stdout.on('data', (d) => output += d);
         child.stderr.on('data', (d) => output += d);
@@ -444,7 +505,7 @@ async function compileTarget(): Promise<string[]> {
     return ['-target', `${arch}-linux-gnu.2.17`];
 }
 
-async function compile(root: string, work: string, program: string): Promise<void> {
+async function compile(root: string, work: string, program: string, say: Say): Promise<void> {
     const simulatorFolder = path.join(root, 'simulator');
     const split = (text: string | undefined) => (text || '').split(/\s+/).filter((part) => part);
     const variables = readMakefile(simulatorFolder);
@@ -459,15 +520,17 @@ async function compile(root: string, work: string, program: string): Promise<voi
     const noDebug = (flag: string) => !/^-g/.test(flag);
     const target = await compileTarget();
     const flags = [...target, ...split(variables.CFLAGS).filter(noDebug), '-w', ...includes];
-    const zig = await findZig((text) => setState({building: text}));
+    const zig = await findZig(say);
     const objectFolder = path.join(work, 'obj');
     await fs.promises.mkdir(objectFolder, {recursive: true});
     const objects = sources.map((file, i) => path.join(objectFolder, `${i}_${path.basename(file, '.c')}.o`));
     let next = 0;
     let done = 0;
     const failures: string[] = [];
-    setState({building: `Compiling… (0 of ${sources.length} files)`});
-    const worker = async () => {
+    say(`Compiling… (0 of ${sources.length} files)`);
+    const worker = async (_: unknown, index: number) => {
+        // Starting a program holds Teslaterm up for a moment: not all at once, connected coils would miss their watchdog
+        await sleep(index * 100);
         while (next < sources.length && failures.length === 0) {
             const i = next++;
             try {
@@ -482,15 +545,15 @@ async function compile(root: string, work: string, program: string): Promise<voi
             }
             done++;
             if (done % 4 === 0 || done === sources.length) {
-                setState({building: `Compiling… (${done} of ${sources.length} files)`});
+                say(`Compiling… (${done} of ${sources.length} files)`);
             }
         }
     };
-    await Promise.all(Array.from({length: Math.max(1, Math.min(8, os.cpus().length))}, worker));
+    await Promise.all(Array.from({length: Math.max(1, Math.min(8, os.cpus().length - 2))}, worker));
     if (failures.length > 0) {
         throw new BuildError('The UD3 firmware source did not compile.\n' + failures.slice(0, 3).join('\n'));
     }
-    setState({building: 'Putting the simulator together…'});
+    say('Putting the simulator together…');
     try {
         await runZig(zig, ['cc', ...target, ...objects, ...split(variables.LDFLAGS).filter(noDebug),
             '-o', program]);
@@ -501,33 +564,16 @@ async function compile(root: string, work: string, program: string): Promise<voi
     }
 }
 
-// ---- Building ----
+// ---- Getting or building one ----
 
-function readInfo(): SimBuildInfo | undefined {
-    try {
-        const info = JSON.parse(fs.readFileSync(infoFile(), 'utf8'));
-        return (info?.kind === 'release' || info?.kind === 'folder') && typeof info.version === 'string' &&
-            fs.existsSync(autoSimProgram()) ? info : undefined;
-    } catch (e) {
-        return undefined;
+async function make(choice: SimChoice, say: Say): Promise<void> {
+    if (choice.kind === 'folder') {
+        const problem = sourceProblem(choice.folder);
+        if (problem) {
+            throw new BuildError(problem);
+        }
     }
-}
-
-function refresh(patch: Partial<SimBuildState> = {}) {
-    const found = findSource();
-    const info = readInfo();
-    // Known only for this build and this folder (checkSourceChanged)
-    const sourceChanged = state.sourceChanged && info?.builtAt === state.info?.builtAt && info?.folder === found.source;
-    setState({...found, built: !!info, info, sourceChanged, sourceProblem: found.sourceProblem, ...patch});
-}
-
-async function build(kind: SourceKind): Promise<void> {
-    const found = findSource();
-    setState({...found, building: 'Starting…', error: undefined, sourceProblem: found.sourceProblem});
-    if (kind === 'folder' && (!found.source || found.sourceProblem)) {
-        throw new BuildError(found.sourceProblem || 'Choose the UD3 firmware source folder first.');
-    }
-    const work = path.join(buildFolder(), 'work');
+    const work = path.join(choiceFolder(choice), 'work');
     const root = path.join(work, 'src');
     await fs.promises.rm(work, {force: true, recursive: true});
     await fs.promises.mkdir(root, {recursive: true});
@@ -536,48 +582,54 @@ async function build(kind: SourceKind): Promise<void> {
         let downloaded = false;
         const program = path.join(work, 'ud3sim');
         let sourceHash: string | undefined;
-        if (kind === 'release') {
-            const release = await findRelease();
+        if (choice.kind === 'release') {
+            say(`Looking up UD3 release ${choice.version}…`);
+            const release = await findRelease(choice.version);
             const arch = await simulatorArch();
             const ready = arch && await downloadSimulator(release, firmwareRepo(),
-                `${arch}-${process.platform === 'darwin' ? 'macos' : 'linux'}`, (text) => setState({building: text}));
+                `${arch}-${process.platform === 'darwin' ? 'macos' : 'linux'}`, say);
             if (ready) {
                 await fs.promises.writeFile(program, ready.program);
                 version = releaseVersion(release, ready.commit);
                 downloaded = true;
             } else {
-                version = await fetchReleaseSource(release, root);
+                version = await fetchReleaseSource(release, root, say);
             }
         } else {
-            setState({building: 'Copying the firmware source…'});
-            version = await folderVersion(found.source);
+            say('Copying the source…');
+            version = await folderVersion(choice.folder);
             // Before copying: a file saved meanwhile rather counts as changed than goes unnoticed
-            sourceHash = await hashFolderSource(found.source);
-            await copyFolderSource(found.source, root);
+            sourceHash = await hashFolderSource(choice.folder);
+            await copyFolderSource(choice.folder, root);
         }
         if (!downloaded) {
             await writeVersionHeaders(root, version);
-            await compile(root, work, program);
+            await compile(root, work, program, say);
         }
         try {
-            await fs.promises.copyFile(program, autoSimProgram());
             if (process.platform !== 'win32') {
-                await fs.promises.chmod(autoSimProgram(), 0o755);
+                await fs.promises.chmod(program, 0o755);
             }
+            // (a simulator that is running keeps the old file)
+            await fs.promises.rename(program, choiceProgram(choice));
         } catch (e) {
-            throw new BuildError('The new simulator could not replace the old one, which is probably running: ' +
-                'close the simulated coils, then try again.');
+            console.error('Replacing the simulator', e);
+            throw new BuildError('The new simulator could not replace the old one: close the simulated coils, then ' +
+                'try again.');
         }
         const info: SimBuildInfo = {
             builtAt: new Date().toISOString(),
             description: version.description,
             downloaded: downloaded || undefined,
-            folder: kind === 'folder' ? found.source : undefined,
-            kind,
+            folder: choice.kind === 'folder' ? path.resolve(choice.folder) : undefined,
+            kind: choice.kind,
             sourceHash,
             version: version.version,
         };
-        await fs.promises.writeFile(infoFile(), JSON.stringify(info, null, 2));
+        await fs.promises.writeFile(infoFile(choiceFolder(choice)), JSON.stringify(info, null, 2));
+        if (choice.kind === 'folder') {
+            setSimSourceFolder(info.folder);
+        }
     } finally {
         await fs.promises.rm(work, {force: true, recursive: true}).catch(() => undefined);
     }
@@ -592,112 +644,145 @@ function messageOf(e: unknown): string {
 }
 
 /**
- * Gets (or updates) Teslaterm's own simulator from the newest release or builds it from the source folder; one at a
- * time (a second call waits for the running one). Rejects with a message for the user
+ * Gets or builds (again) this simulator. A second call for the same one waits for the running build, different ones are
+ * made one after the other. Rejects with a message for the user
  */
-export function buildSimulator(kind: SourceKind): Promise<void> {
-    running ??= build(kind).then(
+export function makeSimulator(choice: SimChoice): Promise<void> {
+    const key = simChoiceKey(choice);
+    const running = jobs.get(key);
+    if (running) {
+        return running;
+    }
+    const say = (text: string) => {
+        state.jobs[key] = {building: text};
+        progressListeners.get(key)?.forEach((listener) => listener(text));
+        sendState();
+    };
+    say(jobs.size > 0 ? 'Waiting for another simulator…' : 'Starting…');
+    const job = lastJob.then(() => make(choice, say)).then(
         () => {
-            running = undefined;
-            refresh({building: undefined, builtAt: new Date().toISOString(), error: undefined});
+            jobs.delete(key);
+            delete state.jobs[key];
+            refresh(choice);
         },
         (e) => {
-            running = undefined;
             const message = messageOf(e);
-            refresh({
-                building: undefined,
-                // A source folder that can't be used is said by the state already
-                error: message === state.sourceProblem ? undefined : message,
-            });
+            jobs.delete(key);
+            state.jobs[key] = {error: message};
+            refresh(choice);
             throw new Error('Simulator: ' + message);
         },
     );
-    return running;
+    jobs.set(key, job);
+    lastJob = job.catch(() => undefined);
+    return job;
+}
+
+function refresh(choice: SimChoice) {
+    if (choice.kind === 'folder') {
+        lookAtFolder(choice.folder);
+        state.folders[choice.folder].changed = false;
+        checkSourceChanged(choice.folder).catch((e) => console.warn('Comparing the simulator\'s source', e));
+    }
+    updateReleases();
+    sendState();
+}
+
+// ---- For connecting coils ----
+
+/** The simulator a coil's options choose (not for a program of the user's own). Rejects if there is none to choose */
+export async function resolveSimulator(options: SimConnectionOptions): Promise<SimChoice> {
+    adoptOldSimulator();
+    if (options.simSource === 'folder') {
+        return {folder: options.sourceFolder.trim(), kind: 'folder'};
+    } else if (options.release) {
+        return {kind: 'release', version: options.release};
+    }
+    await ensureList();
+    updateReleases();
+    if (state.releases.length === 0) {
+        throw new Error(describeReleaseList(state));
+    }
+    return {kind: 'release', version: state.releases[0].version};
+}
+
+/** Before coils are opened: rejects if one has a simulator that can't be used, instead of failing in a build */
+export async function checkSimulators(options: SimConnectionOptions[]) {
+    for (const option of options) {
+        const choice = option.ownProgram ? undefined : await resolveSimulator(option);
+        if (choice?.kind === 'folder') {
+            lookAtFolder(choice.folder);
+        }
+        const problem = getSimProblem(option, state, process.platform === 'win32');
+        if (problem) {
+            throw new Error(problem);
+        }
+    }
 }
 
 /**
- * For a connecting simulated coil: builds the simulator if it isn't built yet (from the source folder if there is
- * one, else from the newest release), telling onProgress what the build is doing. true if it had to be built
+ * For a connecting simulated coil: gets or builds the simulator if it isn't there yet, telling onProgress what is being
+ * done. true if it had to be made
  */
-export async function ensureAutoSimulator(onProgress: (text: string) => void): Promise<boolean> {
-    if (!running) {
-        refresh();
-        checked = true;
-        if (state.built) {
-            return false;
-        }
+export async function ensureSimulatorProgram(choice: SimChoice, onProgress: Say): Promise<boolean> {
+    const key = simChoiceKey(choice);
+    if (!jobs.has(key) && readInfo(choice)) {
+        return false;
     }
-    progressListeners.add(onProgress);
+    const listeners = progressListeners.get(key) ?? new Set<Say>();
+    progressListeners.set(key, listeners.add(onProgress));
     try {
-        onProgress(state.building || 'Starting…');
-        await buildSimulator(state.source && !state.sourceProblem ? 'folder' : 'release');
+        const job = makeSimulator(choice);
+        onProgress(state.jobs[key]?.building || 'Starting…');
+        await job;
     } finally {
-        progressListeners.delete(onProgress);
+        listeners.delete(onProgress);
     }
     return true;
 }
 
-/** For the connect screen (asks every few seconds) */
-export function requestSimBuildState() {
-    if (running) {
-        ipcs?.connectionUI?.sendSimBuildState(state);
-    } else {
-        checked = true;
-        refresh();
-        checkSourceChanged().catch((e) => console.warn('Comparing the simulator\'s source', e));
-    }
+// ---- For the connect screen ----
+
+function lookAtFolder(folder: string) {
+    const found: SimFolderState = {info: readInfo({folder, kind: 'folder'}), problem: sourceProblem(folder)};
+    // Known only for this build (checkSourceChanged)
+    const before = state.folders[folder];
+    found.changed = !found.problem && before?.info?.builtAt === found.info?.builtAt && before?.changed;
+    state.folders[folder] = found;
 }
 
-let comparing = false;
+/** The connect screen shows a simulated coil (asks every few seconds). folder: the source folder it has, or '' */
+export function requestSimState(folder: string) {
+    adoptOldSimulator();
+    state.defaultFolder = findSourceFolder(getSimSourceFolder());
+    folder = folder.trim();
+    if (folder) {
+        lookAtFolder(folder);
+        checkSourceChanged(folder).catch((e) => console.warn('Comparing the simulator\'s source', e));
+    }
+    updateReleases();
+    sendState();
+    ensureList();
+}
+
+const comparing = new Set<string>();
 
 /** Did the folder's source change since the simulator was built from it? */
-async function checkSourceChanged() {
-    const info = state.info;
-    const source = state.source;
-    if (comparing || info?.kind !== 'folder' || !info.sourceHash || info.folder !== source || state.sourceProblem) {
+async function checkSourceChanged(folder: string) {
+    const {info, problem} = state.folders[folder];
+    if (comparing.has(folder) || !info?.sourceHash || problem) {
         return;
     }
-    comparing = true;
+    comparing.add(folder);
     try {
-        const changed = await hashFolderSource(source) !== info.sourceHash;
-        // Not if a build started (or another folder was chosen) meanwhile
-        if (!running && state.info?.builtAt === info.builtAt && state.source === source &&
-            changed !== !!state.sourceChanged) {
-            setState({sourceChanged: changed});
+        const changed = await hashFolderSource(folder) !== info.sourceHash;
+        const now = state.folders[folder];
+        // Not if it was built again meanwhile
+        if (now.info?.builtAt === info.builtAt && changed !== !!now.changed) {
+            now.changed = changed;
+            sendState();
         }
     } finally {
-        comparing = false;
+        comparing.delete(folder);
     }
-}
-
-/** A source folder chosen by the user: remembered, and the simulator is built from it right away */
-export function chooseSimSource(folder: string) {
-    if (!isUD3Source(folder)) {
-        // The folder in use stays
-        setState({error: `${folder} has no "simulator" folder with a Makefile: choose the top folder of the UD3 ` +
-            'source.'});
-        return;
-    }
-    setSimSourceFolder(folder);
-    refresh({error: undefined});
-    if (!state.sourceProblem) {
-        buildSimulator('folder').catch(() => undefined);
-    }
-}
-
-/**
- * For the update notices: the simulator was built from a release and a newer release exists. undefined while a
- * build runs and for a simulator built from a folder (that one is the user's own to rebuild).
- */
-export function getSimUpdate(): {built: string, latest: string} | undefined {
-    if (!checked) {
-        checked = true;
-        refresh();
-    }
-    const latest = cleanVersion(getUpdateMemory().firmwareLatest?.version);
-    const info = state.info;
-    if (running || !info || info.kind !== 'release' || !latest || !isNewer(latest, info.version)) {
-        return undefined;
-    }
-    return {built: info.version, latest};
 }

@@ -168,8 +168,6 @@ export interface UpdateMemory {
     fibernetNoVersionShown?: RememberedUD3[];
     fibernetLatest?: ReleaseInfo;
     fibernetRepo?: string;
-    // Releases the user doesn't want the simulator built by Teslaterm updated to
-    skippedSim?: string[];
 }
 
 export interface LastSeenUD3 {
@@ -230,9 +228,6 @@ export interface UpdateState {
     fibernets: FibernetVersionState[];
     fibernetNotice?: FirmwareNotice;
     skippedFibernet: string[];
-    // The simulator Teslaterm built from a release is older than the newest release (and that one isn't skipped)
-    simNotice?: {built: string, latest: string};
-    skippedSim: string[];
     dismissedFibernet: RememberedUD3[];
     fibernetNoVersionShown: RememberedUD3[];
     fibernetDownload: FirmwareDownloadState;
@@ -245,8 +240,7 @@ export type ForgetRequest =
     | {kind: 'noVersion', value: string}
     | {kind: 'fibernetVersion', value: string}
     | {kind: 'fibernet', value: string}
-    | {kind: 'fibernetNoVersion', value: string}
-    | {kind: 'simVersion', value: string};
+    | {kind: 'fibernetNoVersion', value: string};
 
 // ---- Versions ----
 

@@ -74,11 +74,12 @@ export const IPC_CONSTANTS_TO_MAIN = {
         chooseSimConfigFile: makeKey<string>('choose-sim-config-file'),
         // Choose the simulator program with the file dialog (starting at the current one)
         chooseSimProgram: makeKey<{requestId: string, current: string}>('choose-sim-program'),
-        // Teslaterm's own simulator: choose the UD3 firmware source folder it is built from; build it (again)
-        chooseSimSource: makeKey<undefined>('choose-sim-source'),
-        buildSim: makeKey<undefined>('build-sim'),
-        // Teslaterm's own simulator: get it from the newest UD3 firmware release
-        buildSimRelease: makeKey<undefined>('build-sim-release'),
+        // Choose the UD3 source folder a simulator is built from with the file dialog (starting at the current one)
+        chooseSimSource: makeKey<{requestId: string, current: string}>('choose-sim-source'),
+        // Build the simulator from this UD3 source folder (again)
+        buildSim: makeKey<string>('build-sim'),
+        // The state of the simulators is sent back; a source folder is looked at if one is given
+        requestSimState: makeKey<string>('request-sim-state'),
     },
     loadFile: makeKey<DroppedFile[]>('load-file'),
     // Files dropped onto the window: songs are added to the playlist and the first one is loaded right away
@@ -196,10 +197,6 @@ export const IPC_CONSTANTS_TO_MAIN = {
         dismissFibernet: makeKey<string>('updates-dismiss-fibernet'),
         fibernetLater: makeKey<undefined>('updates-fn-later'),
         downloadFibernet: makeKey<undefined>('updates-download-fibernet'),
-        // Buttons of the notice about a newer release for the simulator Teslaterm built
-        updateSim: makeKey<undefined>('updates-sim-update'),
-        skipSim: makeKey<undefined>('updates-sim-skip'),
-        simLater: makeKey<undefined>('updates-sim-later'),
     },
     // Fibernet's own terminal and what it reports about its UD3 (common/FibernetTypes.ts)
     fibernet: {

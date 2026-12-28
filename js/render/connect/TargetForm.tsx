@@ -14,7 +14,7 @@ import {isSimulatorType, UD3ConnectionType} from "../../common/constants";
 import {IPC_CONSTANTS_TO_MAIN} from "../../common/IPCConstantsToMain";
 import {AvailableSerialPort, IPC_CONSTANTS_TO_RENDERER, IUDPConnectionSuggestion} from "../../common/IPCConstantsToRenderer";
 import {SerialConnectionOptions, SimConnectionOptions, UDPConnectionOptions} from "../../common/SingleConnectionOptions";
-import {describeSimProgram, SimBuildState} from "../../common/SimProgram";
+import {describeReleaseList, describeSimProgram, getSimProblem, SimChoice, simChoiceKey, SimState} from "../../common/SimProgram";
 import {isNewer} from "../../common/UpdateTypes";
 import {processIPC} from "../ipc/IPCProvider";
 import {useIPCListener} from "../TTComponent";
@@ -25,12 +25,12 @@ import {ConnectedDevices} from "./ConnectedDevices";
 export interface DeviceSuggestions {
     serialPorts: AvailableSerialPort[];
     udpDevices: IUDPConnectionSuggestion[];
-    // Coils Teslaterm cached the settings of (for a simulated coil)
-    cachedCoils: Array<{name: string, savedAt: string}>;
+    // Coils Teslaterm cached the settings of (for a simulated coil); undefined: not known yet
+    cachedCoils: Array<{name: string, savedAt: string}> | undefined;
     // The simulator program chosen last ('' if none yet): new simulated coils start with it
     lastSimProgram: string;
-    // The simulator Teslaterm builds itself
-    simBuild: SimBuildState;
+    // The simulators Teslaterm has or can get
+    simState: SimState;
     // Windows without WSL: simulated coils can't run
     simNeedsWSL: boolean;
     // Tells how to get WSL
@@ -71,6 +71,11 @@ function Field(props: {label: string, hint?: string, htmlFor: string, children: 
         </Form.Label>
         {props.children}
     </div>;
+}
+
+/** What is missing for a simulated coil, as far as known */
+export function getSimTargetProblem(target: ConnectionTarget, suggestions: DeviceSuggestions): string | undefined {
+    return isSimulatorType(target.type) ? getSimProblem(target.simOptions, suggestions.simState, IS_WINDOWS) : undefined;
 }
 
 /** Two-option switch, e.g. "find the coil by port / by USB ID" */
@@ -331,81 +336,173 @@ function formatCacheDate(iso: string) {
     return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(undefined, {dateStyle: 'medium'});
 }
 
-/** The simulator Teslaterm builds itself: what it was built from, and the buttons to get or build it */
-function SimBuildBox(props: {state: SimBuildState}) {
-    const {state} = props;
-    const chooseSource = () => processIPC.send(IPC_CONSTANTS_TO_MAIN.connect.chooseSimSource, undefined);
-    const buildFolder = () => processIPC.send(IPC_CONSTANTS_TO_MAIN.connect.buildSim, undefined);
-    const buildRelease = () => processIPC.send(IPC_CONSTANTS_TO_MAIN.connect.buildSimRelease, undefined);
-    const where = IS_WINDOWS ? ' On Windows it runs in WSL (Windows Subsystem for Linux), which has to be installed.' :
-        '';
-    const info = state.info;
-    const busy = !!state.building;
-    let status: React.ReactNode;
-    if (state.building) {
-        status = <><Icon name={'hammer'}/> Getting the simulator ready: {state.building}</>;
-    } else if (state.built === undefined) {
-        status = 'Looking for the simulator…';
-    } else if (state.built && info) {
-        status = <><Icon name={'check-circle'}/> The simulator is ready: UD3 firmware {info.description}.</>;
-    } else {
-        status = <>Not there yet: Teslaterm gets it on the first connect (needs the internet).{where}</>;
-    }
-    const newer = !busy && info?.kind === 'release' && state.latestRelease &&
-        isNewer(state.latestRelease, info.version);
-    return <div className={'tt-sim-build'}>
-        <div className={'tt-sim-build-status'} role={'status'}>{status}</div>
-        {!busy && info && <div className={'tt-field-note'}>
-            {info.downloaded ? `Downloaded with release ${info.version}` :
-                info.kind === 'release' ? `Built from release ${info.version}` : <>Built from the folder{' '}
-                <span className={'tt-sim-build-path'}>{info.folder}</span></>}
-            {formatCacheDate(info.builtAt) ? ` on ${formatCacheDate(info.builtAt)}.` : '.'}
-        </div>}
-        {newer && <div className={'tt-sim-build-status'}>
-            <Icon name={'arrow-up-circle-fill'}/> UD3 firmware release {state.latestRelease} is out: get it to
-            update the simulator.
-        </div>}
-        {state.sourceChanged && !busy && <div className={'tt-sim-build-status tt-sim-build-changed'}>
-            <span><Icon name={'arrow-repeat'}/> The source changed since this build.</span>
-            <Button variant={'outline-primary'} size={'sm'} onClick={buildFolder}>
-                <Icon name={'hammer'}/> Build again
-            </Button>
-        </div>}
-        {state.sourceProblem && !busy && <div className={'tt-sim-build-problem'}>
-            <Icon name={'exclamation-triangle'}/> {state.sourceProblem}
-            {state.built ? ' The simulator that is built already still works.' : ''}
-        </div>}
-        {state.error && !busy && <div className={'tt-sim-build-error'} role={'alert'}>{state.error}</div>}
-        {state.source && !busy && info?.folder !== state.source && <div className={'tt-field-note'}>
-            UD3 firmware source folder: <span className={'tt-sim-build-path'}>{state.source}</span>
-        </div>}
-        <div className={'tt-sim-build-buttons'}>
-            <Hint hint={'Gets the simulator of the newest UD3 firmware release from GitHub.'}>
-                <Button variant={'outline-secondary'} size={'sm'} onClick={buildRelease} disabled={busy}>
-                    <Icon name={'download'}/> Get the latest release
-                </Button>
-            </Hint>
-            <Hint hint={'Choose a UD3 firmware source folder on this PC and build the simulator from it.'}>
-                <Button variant={'outline-secondary'} size={'sm'} onClick={chooseSource} disabled={busy}>
-                    <Icon name={'folder2-open'}/> Build from a folder…
-                </Button>
-            </Hint>
-            {state.source && !state.sourceChanged && <Hint hint={'Build again from the source folder, e.g. after the source changed.'}>
-                <Button
-                    variant={'outline-secondary'}
-                    size={'sm'}
-                    onClick={buildFolder}
-                    disabled={busy || !!state.sourceProblem}
-                >
-                    <Icon name={'hammer'}/>{' '}
-                    {info?.folder === state.source ? 'Build again' : 'Build from the source folder'}
-                </Button>
-            </Hint>}
-        </div>
+// While the form is open: how often a source folder is compared with what was built from it
+const SIM_STATE_MS = 4000;
+
+/** Path field with a button for the file dialog, next to the dropdown it belongs to */
+function PathInput(props: {
+    id: string, label: string, hint: string, value: string, placeholder: string, onChange: (value: string) => any,
+    browse: () => any,
+}) {
+    return <div className={'tt-input-with-addon tt-sim-path'}>
+        <Form.Control
+            id={props.id}
+            value={props.value}
+            placeholder={props.placeholder}
+            aria-label={props.label}
+            onChange={(ev) => props.onChange(ev.target.value)}
+        />
+        <IconButton icon={'folder2-open'} hint={props.hint} onClick={props.browse} className={'tt-input-addon'}/>
     </div>;
 }
 
-/** Simulated Coil: which settings it starts with, behind a Fibernet or not, and which simulator program runs it */
+/** Which simulator runs the coil: a UD3 release, a program of the user's own, or one built from a source folder */
+function SimulatorField(props: {
+    id: string, sim: SimConnectionOptions, set: (update: Partial<SimConnectionOptions>) => any,
+    state: SimState, lastProgram: string,
+}) {
+    const {id, sim, set, state} = props;
+    const fromFolder = !sim.ownProgram && sim.simSource === 'folder';
+    const fromRelease = !sim.ownProgram && !fromFolder;
+    const sourceFolder = fromFolder ? sim.sourceFolder.trim() : '';
+    useEffect(() => {
+        const request = () => processIPC.send(IPC_CONSTANTS_TO_MAIN.connect.requestSimState, sourceFolder);
+        // (not for every letter of a path that is typed)
+        const first = setTimeout(request, sourceFolder ? 300 : 0);
+        const timer = setInterval(request, SIM_STATE_MS);
+        return () => {
+            clearTimeout(first);
+            clearInterval(timer);
+        };
+    }, [sourceFolder]);
+    useIPCListener(IPC_CONSTANTS_TO_RENDERER.connect.simProgramChosen, (chosen) => {
+        if (chosen.requestId === id) {
+            set({program: chosen.path});
+        }
+    });
+    useIPCListener(IPC_CONSTANTS_TO_RENDERER.connect.simSourceChosen, (chosen) => {
+        if (chosen.requestId === id) {
+            set({sourceFolder: chosen.path});
+        }
+    });
+
+    const newest = state.releases[0]?.version;
+    const release = sim.release || newest || '';
+    const listed = state.releases.find((r) => r.version === release);
+    const value = sim.ownProgram ? 'program' : fromFolder ? 'folder' : 'release:' + release;
+    const select = (chosen: string) => {
+        if (chosen === 'program') {
+            set({ownProgram: true, program: sim.program.trim() ? sim.program : props.lastProgram});
+        } else if (chosen === 'folder') {
+            set({ownProgram: false, simSource: 'folder',
+                sourceFolder: sim.sourceFolder.trim() ? sim.sourceFolder : state.defaultFolder});
+        } else {
+            set({ownProgram: false, release: chosen.substring('release:'.length), simSource: 'release'});
+        }
+    };
+    const choice: SimChoice | undefined = sourceFolder ? {folder: sourceFolder, kind: 'folder'} :
+        fromRelease && release ? {kind: 'release', version: release} : undefined;
+    const job = choice && state.jobs[simChoiceKey(choice)];
+    const folder = sourceFolder ? state.folders[sourceFolder] : undefined;
+
+    const notes: React.ReactNode[] = [];
+    const note = (text: React.ReactNode, kind = '') =>
+        notes.push(<div key={notes.length} className={'tt-field-note' + kind}>{text}</div>);
+    if (job?.building) {
+        notes.push(<div key={'building'} className={'tt-field-note'} role={'status'}>
+            <span className={'spinner-border spinner-border-sm'}/> {job.building}
+        </div>);
+    } else if (job?.error) {
+        notes.push(<div key={'error'} className={'tt-sim-error'} role={'alert'}>{job.error}</div>);
+    }
+    if (sim.ownProgram) {
+        note(sim.program.trim() ? describeSimProgram(sim.program, IS_WINDOWS, sim.wslDistro) :
+            'Choose the program ud3sim, built with "make" in the folder "simulator" of the UD3 source.');
+    } else if (fromFolder) {
+        if (folder?.problem) {
+            note(folder.problem, ' tt-sim-problem');
+        } else if (folder?.info && !job) {
+            note(`Built${formatCacheDate(folder.info.builtAt) && ` on ${formatCacheDate(folder.info.builtAt)}`}: ` +
+                `UD3 firmware ${folder.info.description}.`);
+        } else if (folder && !job) {
+            note('Built when you connect; the first build needs the internet.');
+        } else if (!sourceFolder) {
+            note('Choose the top folder of the UD3 repository.');
+        }
+    } else {
+        const listNote = describeReleaseList(state);
+        if (listNote) {
+            note(listNote);
+        }
+        if (newest && isNewer(newest, release)) {
+            note(<><Icon name={'arrow-up-circle'}/> Release {newest} is newer.</>);
+        }
+        if (listed && !listed.downloaded && !job) {
+            note('Downloaded when you connect.');
+        }
+    }
+
+    return <Field
+        label={'Simulator'}
+        htmlFor={`${id}-simulator`}
+        hint={'The real UD3 firmware, run as a program on this PC' + (IS_WINDOWS ? ' (in WSL).' : '.')}
+        wide
+    >
+        <div className={'tt-sim-choice'}>
+            <Form.Select id={`${id}-simulator`} value={value} onChange={(ev) => select(ev.target.value)}>
+                <optgroup label={'UD3 release'}>
+                    {state.releases.map((r) => <option key={r.version} value={'release:' + r.version}>
+                        {r.version}{r.downloaded ? ' (downloaded)' : ''}
+                    </option>)}
+                    {!listed && release && <option value={'release:' + release}>
+                        {release}{state.loading ? '' : state.listProblem ? ' (not downloaded)' : ' (not available)'}
+                    </option>}
+                    {!release && <option value={'release:'} disabled>
+                        {state.loading ? 'Loading the releases…' : 'No release available'}
+                    </option>}
+                </optgroup>
+                <optgroup label={'Your own'}>
+                    <option value={'program'}>Custom executable</option>
+                    <option value={'folder'}>Build from source</option>
+                </optgroup>
+            </Form.Select>
+            {sim.ownProgram && <PathInput
+                id={`${id}-simprog`}
+                label={'Simulator executable'}
+                hint={'Choose the simulator executable'}
+                value={sim.program}
+                placeholder={IS_WINDOWS ? '\\\\wsl.localhost\\Ubuntu\\home\\…\\ud3sim' : '…/simulator/build/ud3sim'}
+                onChange={(program) => set({program})}
+                browse={() => processIPC.send(IPC_CONSTANTS_TO_MAIN.connect.chooseSimProgram,
+                    {current: sim.program, requestId: id})}
+            />}
+            {fromFolder && <PathInput
+                id={`${id}-simsource`}
+                label={'UD3 source folder'}
+                hint={'Choose the UD3 source folder'}
+                value={sim.sourceFolder}
+                placeholder={'Top folder of the UD3 repository'}
+                onChange={(path) => set({sourceFolder: path})}
+                browse={() => processIPC.send(IPC_CONSTANTS_TO_MAIN.connect.chooseSimSource,
+                    {current: sim.sourceFolder, requestId: id})}
+            />}
+        </div>
+        {fromFolder && <div className={'tt-sim-rebuild'}>
+            <Button
+                variant={folder?.changed ? 'primary' : 'outline-secondary'}
+                size={'sm'}
+                disabled={!folder || !!folder.problem || !!job?.building}
+                onClick={() => processIPC.send(IPC_CONSTANTS_TO_MAIN.connect.buildSim, sourceFolder)}
+            >
+                <Icon name={'hammer'}/> {folder && !folder.info ? 'Build now' : 'Rebuild'}
+            </Button>
+            {folder?.changed && !job?.building && <span role={'status'}>Source changes detected</span>}
+        </div>}
+        {notes}
+    </Field>;
+}
+
+/** Simulated Coil: which settings it starts with, behind a Fibernet or not, and which simulator runs it */
 function SimFields(props: TargetFormProps) {
     const sim = props.target.simOptions;
     const set = (update: Partial<SimConnectionOptions>) => props.setTarget({
@@ -417,38 +514,30 @@ function SimFields(props: TargetFormProps) {
             set({configFile: chosen.path});
         }
     });
-    useIPCListener(IPC_CONSTANTS_TO_RENDERER.connect.simProgramChosen, (chosen) => {
-        if (chosen.requestId === id) {
-            set({program: chosen.path});
-        }
-    });
-    // A program of the user's own: start with the one that was used last
-    const lastProgram = props.suggestions.lastSimProgram;
-    useEffect(() => {
-        if (sim.ownProgram && !sim.program.trim() && lastProgram) {
-            set({program: lastProgram});
-        }
-    }, [sim.ownProgram, sim.program, lastProgram]);
-    const chooseProgram = () => processIPC.send(
-        IPC_CONSTANTS_TO_MAIN.connect.chooseSimProgram, {current: sim.program, requestId: id},
-    );
-    const programNote = sim.program.trim() ?
-        describeSimProgram(sim.program, IS_WINDOWS, sim.wslDistro) :
-        'Choose simulator/build/ud3sim, built with "make" in the folder "simulator" of the UD3 source' +
-        (IS_WINDOWS ? ' (in WSL on Windows).' : '.');
     const cached = props.suggestions.cachedCoils;
-    const sourceValue = sim.configSource === 'cached' ? 'cached:' + sim.cachedCoil : sim.configSource;
-    const unknownCoil = sim.configSource === 'cached' && !cached.some((coil) => coil.name === sim.cachedCoil);
+    const cachedCoil = sim.cachedCoil.trim();
+    // A coil whose settings are gone gets the defaults (main/connection/simulator/Simulator.ts)
+    const source = sim.configSource === 'cached' && cached && !cached.some((coil) => coil.name === cachedCoil) ?
+        'default' : sim.configSource;
     const chooseFile = () => processIPC.send(IPC_CONSTANTS_TO_MAIN.connect.chooseSimConfigFile, id);
     const sourceNote = {
         cached: 'Starts with this coil\'s settings from its last connection; "Save to EEPROM" keeps changes until ' +
             'the simulator stops.',
-        default: 'Starts with the firmware\'s default settings and, like a new UD3, reports an EEPROM fault.',
+        default: 'Starts with the firmware\'s default settings.',
+        empty: 'Reports an EEPROM fault and stays killed until "Save to EEPROM", like a new UD3.',
         file: sim.writeBack ?
             '"Save to EEPROM" on the simulated UD3 writes the settings into this file.' :
             'The file is only read: "Save to EEPROM" keeps changes until the simulator stops.',
-    }[sim.configSource];
+        small: 'Starts with the settings of a real small coil.',
+    }[source];
     return <>
+        <SimulatorField
+            id={id}
+            sim={sim}
+            set={set}
+            state={props.suggestions.simState}
+            lastProgram={props.suggestions.lastSimProgram}
+        />
         <Field
             label={'Settings'}
             htmlFor={`${id}-simconfig`}
@@ -457,7 +546,7 @@ function SimFields(props: TargetFormProps) {
         >
             <Form.Select
                 id={`${id}-simconfig`}
-                value={sourceValue}
+                value={source === 'cached' ? 'cached:' + cachedCoil : source}
                 onChange={(ev) => {
                     const value = ev.target.value;
                     if (value.startsWith('cached:')) {
@@ -467,16 +556,20 @@ function SimFields(props: TargetFormProps) {
                     }
                 }}
             >
-                <option value={'default'}>Default settings (fresh UD3)</option>
-                {(cached.length > 0 || unknownCoil) && <optgroup label={'Like a coil you connected before'}>
-                    {cached.map((coil) => <option key={coil.name} value={'cached:' + coil.name}>
+                <optgroup label={'Presets'}>
+                    <option value={'default'}>Simulator default</option>
+                    <option value={'small'}>Small coil (demo)</option>
+                </optgroup>
+                {(source === 'cached' || cached?.length > 0) && <optgroup label={'Like a coil you connected before'}>
+                    {cached?.map((coil) => <option key={coil.name} value={'cached:' + coil.name}>
                         {coil.name}{formatCacheDate(coil.savedAt) && ` (${formatCacheDate(coil.savedAt)})`}
                     </option>)}
-                    {unknownCoil && <option value={'cached:' + sim.cachedCoil}>
-                        {sim.cachedCoil || '(no coil)'} (no settings kept)
-                    </option>}
+                    {!cached && <option value={'cached:' + cachedCoil}>{cachedCoil}</option>}
                 </optgroup>}
-                <option value={'file'}>Settings file…</option>
+                <optgroup label={'Other'}>
+                    <option value={'file'}>Settings file…</option>
+                    <option value={'empty'}>Empty EEPROM (like a new UD3)</option>
+                </optgroup>
             </Form.Select>
             <div className={'tt-field-note'}>{sourceNote}</div>
         </Field>
@@ -523,53 +616,6 @@ function SimFields(props: TargetFormProps) {
                 label={'Behind a simulated Fibernet (slow link)'}
             />
         </Hint>
-        <Field
-            label={'Simulator'}
-            htmlFor={`${id}-simsource`}
-            hint={'The real UD3 firmware, run as a program on this PC' + (IS_WINDOWS ? ' (in WSL).' : '.')}
-            wide
-        >
-            <ModeSwitch
-                name={`${id}-simsource`}
-                value={sim.ownProgram ? 'own' : 'auto'}
-                onChange={(mode) => set({ownProgram: mode === 'own'})}
-                options={[
-                    {
-                        hint: 'Teslaterm gets or builds the simulator itself.',
-                        label: 'Built by Teslaterm',
-                        value: 'auto',
-                    },
-                    {
-                        hint: 'Use a simulator program you built yourself.',
-                        label: 'Own program',
-                        value: 'own',
-                    },
-                ]}
-            />
-        </Field>
-        {!sim.ownProgram && <SimBuildBox state={props.suggestions.simBuild}/>}
-        {sim.ownProgram && <Field
-            label={'Simulator program'}
-            htmlFor={`${id}-simprog`}
-            hint={'The simulator program (ud3sim) you built' + (IS_WINDOWS ? ' (runs in WSL).' : '.')}
-            wide
-        >
-            <div className={'tt-input-with-addon'}>
-                <Form.Control
-                    id={`${id}-simprog`}
-                    value={sim.program}
-                    placeholder={IS_WINDOWS ? '\\\\wsl.localhost\\Ubuntu\\home\\…\\ud3sim' : '…/simulator/build/ud3sim'}
-                    onChange={(ev) => set({program: ev.target.value})}
-                />
-                <IconButton
-                    icon={'folder2-open'}
-                    hint={'Choose the simulator program'}
-                    onClick={chooseProgram}
-                    className={'tt-input-addon'}
-                />
-            </div>
-            {programNote && <div className={'tt-field-note'}>{programNote}</div>}
-        </Field>}
     </>;
 }
 

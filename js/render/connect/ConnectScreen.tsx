@@ -15,7 +15,7 @@ import {
 import {IPC_CONSTANTS_TO_MAIN} from "../../common/IPCConstantsToMain";
 import {IPC_CONSTANTS_TO_RENDERER} from "../../common/IPCConstantsToRenderer";
 import {AdvancedOptions} from "../../common/Options";
-import {SimBuildState} from "../../common/SimProgram";
+import {SimState} from "../../common/SimProgram";
 import {SyncedUIConfig} from "../../common/UIConfig";
 import {isSimulatorType} from "../../common/constants";
 import {ExtraScreen, TopScreen} from "../App";
@@ -27,11 +27,11 @@ import {AdvancedOptionsForm} from "./AdvancedOptionsForm";
 import {CoilEntry, CoilList, entryDisplayName, findFavourite} from "./CoilList";
 import {Favourites} from "./Favourites";
 import {SetupPicker} from "./SetupPicker";
-import {DeviceSuggestions} from "./TargetForm";
+import {DeviceSuggestions, getSimTargetProblem} from "./TargetForm";
 import {FirmwareUpdate, isFirmwareUpdateRunning, useFirmwareState} from "./FirmwareUpdate";
 import {PopOutWindow} from "../PopOutWindow";
 import {Toasts} from "../control/Toasts";
-import {AppUpdateNotice, MacUntestedNotice, SimUpdateNotice} from "../updates/UpdateNotices";
+import {AppUpdateNotice, MacUntestedNotice} from "../updates/UpdateNotices";
 import {useUpdateState} from "../updates/UpdateStore";
 import {UpdateSettingsDialog} from "../updates/UpdateSettings";
 
@@ -78,14 +78,17 @@ function uniqueName(base: string, taken: string[]) {
 function useDeviceSuggestions(showWSLHelp: () => any): DeviceSuggestions {
     const [serialPorts, setSerialPorts] = useState([]);
     const [udpDevices, setUDPDevices] = useState([]);
-    const [cachedCoils, setCachedCoils] = useState([]);
+    const [cachedCoils, setCachedCoils] = useState<DeviceSuggestions['cachedCoils']>();
     const [lastSimProgram, setLastSimProgram] = useState('');
     useIPCListener(IPC_CONSTANTS_TO_RENDERER.connect.setSerialSuggestions, setSerialPorts);
     useIPCListener(IPC_CONSTANTS_TO_RENDERER.connect.setUDPSuggestions, setUDPDevices);
     useIPCListener(IPC_CONSTANTS_TO_RENDERER.connect.setCachedCoils, setCachedCoils);
     useIPCListener(IPC_CONSTANTS_TO_RENDERER.connect.setLastSimProgram, setLastSimProgram);
-    const [simBuild, setSimBuild] = useState<SimBuildState>({built: undefined, source: ''});
-    useIPCListener(IPC_CONSTANTS_TO_RENDERER.connect.simBuildState, setSimBuild);
+    // (asked for by the forms of simulated coils)
+    const [simState, setSimState] = useState<SimState>(
+        {defaultFolder: '', folders: {}, jobs: {}, loading: true, releases: []},
+    );
+    useIPCListener(IPC_CONSTANTS_TO_RENDERER.connect.simState, setSimState);
     const [simNeedsWSL, setSimNeedsWSL] = useState(false);
     useIPCListener(IPC_CONSTANTS_TO_RENDERER.connect.simNeedsWSL, setSimNeedsWSL);
     useEffect(() => {
@@ -97,8 +100,8 @@ function useDeviceSuggestions(showWSLHelp: () => any): DeviceSuggestions {
         return () => clearInterval(timer);
     }, []);
     return useMemo(
-        () => ({cachedCoils, lastSimProgram, serialPorts, showWSLHelp, simBuild, simNeedsWSL, udpDevices}),
-        [cachedCoils, lastSimProgram, serialPorts, showWSLHelp, simBuild, simNeedsWSL, udpDevices],
+        () => ({cachedCoils, lastSimProgram, serialPorts, showWSLHelp, simNeedsWSL, simState, udpDevices}),
+        [cachedCoils, lastSimProgram, serialPorts, showWSLHelp, simNeedsWSL, simState, udpDevices],
     );
 }
 
@@ -226,7 +229,8 @@ export function ConnectScreen(props: ConnectScreenProps) {
         firmwareOpen ? 'Close the firmware update window first' : undefined;
     const firstProblem = (() => {
         for (let i = 0; i < entries.length; ++i) {
-            const problem = getTargetProblem(entries[i].target);
+            const problem = getTargetProblem(entries[i].target) ??
+                getSimTargetProblem(entries[i].target, suggestions);
             if (problem) {
                 const which = entries.length > 1 ? `Coil ${i + 1} ("${entryDisplayName(config.favourites, entries[i].target)}")` : 'Coil';
                 return `${which}: ${problem.charAt(0).toLowerCase()}${problem.substring(1)}`;
@@ -449,7 +453,6 @@ export function ConnectScreen(props: ConnectScreenProps) {
                 onClose={() => saveConfig({macUntestedSeen: true})}
             />
             <AppUpdateNotice/>
-            <SimUpdateNotice/>
         </Toasts>
         {firmwareOpen && <PopOutWindow
             title={'Teslaterm – Firmware update'}

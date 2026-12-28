@@ -1,9 +1,10 @@
 import * as fs from "fs";
-import {UD3ConnectionType} from "../common/constants";
+import {isSimulatorType, UD3ConnectionType} from "../common/constants";
 import {
     ConnectionTarget,
     describeTarget,
     Favourite,
+    fixSimOptions,
     fixTarget,
     fromUD3Options,
     makeDefaultTarget,
@@ -22,6 +23,7 @@ import {CachedCoil, CoilMixerState, CoilSettings, FullUIConfig, SavedMixerState,
 import {UpdateMemory} from "../common/UpdateTypes";
 import {getOptionalUD3Connection} from "./connection/connection";
 import {getDefaultSerialPortForConfig} from "./connection/types/SerialCommon";
+import {choiceOfOlderVersion} from "./connection/simulator/SimStore";
 import {settingsFile} from "./DataFolder";
 import {ipcs} from "./ipc/IPCProvider";
 
@@ -88,8 +90,23 @@ function fixAdvancedOptions(config: Partial<AdvancedOptions>): AdvancedOptions {
     return fixed;
 }
 
-function fixSyncedConfig(object: Partial<SyncedUIConfig>) {
+/** Simulated coils saved before the simulator could be chosen: they keep the one they used (in place) */
+function migrateSimulatedCoils(object: Partial<SyncedUIConfig>, lastSourceFolder: string | undefined) {
+    const targets = [
+        ...(object.favourites || []).map((fav) => fav.target),
+        ...(object.setups || []).flatMap((setup) => setup.targets || []),
+        ...(object.connectionList || []),
+    ].filter((target) => target && isSimulatorType(target.type));
+    for (const target of targets) {
+        if (target.simOptions?.simSource === undefined && !fixSimOptions(target.simOptions).ownProgram) {
+            target.simOptions = {...fixSimOptions(target.simOptions), ...choiceOfOlderVersion(lastSourceFolder)};
+        }
+    }
+}
+
+function fixSyncedConfig(object: Partial<SyncedUIConfig>, lastSourceFolder?: string) {
     migrateLegacyConnectionConfig(object);
+    migrateSimulatedCoils(object, lastSourceFolder);
     object.advancedOptions = fixAdvancedOptions(object.advancedOptions);
     const serialPort = getDefaultSerialPortForConfig();
     object.favourites = (object.favourites || []).map((fav) => ({
@@ -164,7 +181,7 @@ function getFileData() {
     if (object.syncedConfig === undefined) {
         object = {syncedConfig: fixSyncedConfig(object as Partial<SyncedUIConfig>)};
     } else {
-        object.syncedConfig = fixSyncedConfig(object.syncedConfig);
+        object.syncedConfig = fixSyncedConfig(object.syncedConfig, object.simSourceFolder);
     }
     if (object.mixerStateBySong === undefined) {
         object.mixerStateBySong = {};

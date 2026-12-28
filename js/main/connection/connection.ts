@@ -4,11 +4,11 @@ import {checkCoilVMS, coilDisconnected, startupFileChanged} from "../vms/Session
 import {resumeSignalMonitor} from "../ipc/signals";
 import {resumeTelemetryStream, startTelemetryStream, stopTelemetryStream} from "../ipc/telemetry";
 import {getOfflineSimulatedCoils} from "../preview/PreviewState";
-import {CoilID} from "../../common/constants";
+import {CoilID, isSimulatorType} from "../../common/constants";
 import {FlightEventType} from "../../common/FlightRecorderTypes";
 import {ConnectionStatus, IPC_CONSTANTS_TO_RENDERER, ToastSeverity} from "../../common/IPCConstantsToRenderer";
 import {PlayerActivity} from "../../common/MediaTypes";
-import {ConnectRequest, toUD3Options} from "../../common/ConnectionConfig";
+import {ConnectRequest, fixSimOptions, toUD3Options} from "../../common/ConnectionConfig";
 import {AdvancedOptions} from "../../common/Options";
 import {MultiConnectionOptions, SingleConnectionOptions} from "../../common/SingleConnectionOptions";
 import {sleep} from "../../common/helper";
@@ -28,6 +28,7 @@ import {Idle} from "./state/Idle";
 import {resetAllAlarms} from "./telemetry/Alarms";
 import {connectStep} from "./ConnectSteps";
 import {clearFibernetLinks} from "./FibernetLink";
+import {checkSimulators} from "./simulator/SimBuild";
 import {stopAllSimulators} from "./simulator/Simulator";
 import {needsMissingWSL} from "./simulator/WSL";
 import {sendStereoToUD3} from "./StereoSync";
@@ -307,6 +308,13 @@ export async function connectToCoils(request: ConnectRequest) {
 }
 
 async function openCoils(request: ConnectRequest) {
+    // (can wait for the list of UD3 releases)
+    await checkSimulators(request.targets.filter((target) => isSimulatorType(target.type))
+        .map((target) => fixSimOptions(target.simOptions)));
+    if (!connectLocked) {
+        // Given up with "Back" meanwhile
+        return;
+    }
     resetMasterOntime();
     startupFileChanged(request.advanced?.vmsFile);
     if (request.targets.length === 0) {

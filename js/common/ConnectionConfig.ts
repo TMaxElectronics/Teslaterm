@@ -66,8 +66,8 @@ export function makeDefaultUDPOptions(): UDPConnectionOptions {
 
 export function makeDefaultSimOptions(): SimConnectionOptions {
     return {
-        cachedCoil: '', configFile: '', configSource: 'default', ownProgram: false, program: '', wslDistro: '',
-        writeBack: false,
+        cachedCoil: '', configFile: '', configSource: 'default', ownProgram: false, program: '', release: '',
+        simSource: 'release', sourceFolder: '', writeBack: false, wslDistro: '',
     };
 }
 
@@ -136,10 +136,10 @@ export function getTargetProblem(target: ConnectionTarget): string | undefined {
     } else if (isSimulatorType(target.type)) {
         const sim = target.simOptions;
         if (sim.ownProgram && isBlank(sim.program)) {
-            return 'Choose the simulator program (ud3sim), or let Teslaterm build it';
+            return 'Choose the simulator executable (ud3sim)';
         }
-        if (sim.configSource === 'cached' && isBlank(sim.cachedCoil)) {
-            return 'Choose the coil whose settings the simulator uses';
+        if (!sim.ownProgram && sim.simSource === 'folder' && isBlank(sim.sourceFolder)) {
+            return 'Choose the folder of the UD3 source';
         }
         if (sim.configSource === 'file' && isBlank(sim.configFile)) {
             return 'Choose the settings file';
@@ -171,7 +171,8 @@ export function describeTarget(target: ConnectionTarget): string {
         if (sim.configSource === 'file' && !isBlank(sim.configFile)) {
             return `${what}: ${sim.configFile.trim().split(/[\\/]/).pop()}`;
         }
-        return `${what}: default settings`;
+        return `${what}: ${sim.configSource === 'small' ? 'small coil (demo)' :
+            sim.configSource === 'empty' ? 'empty EEPROM' : 'default settings'}`;
     }
     if (target.type === UD3ConnectionType.udp_min) {
         const udp = target.udpOptions;
