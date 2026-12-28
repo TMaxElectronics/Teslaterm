@@ -1,6 +1,7 @@
 import * as crypto from "crypto";
-import {dialog} from "electron";
+import {app, dialog} from "electron";
 import * as fs from "fs";
+import * as path from "path";
 import {CoilID} from "../../common/constants";
 import {DroppedFile} from "../../common/IPCConstantsToMain";
 import {ToastSeverity, VMSSessionState, VMSUploadProblem} from "../../common/IPCConstantsToRenderer";
@@ -32,7 +33,7 @@ import {isDrumProgram} from "../../common/vms/GMDrums";
 
 /*
  * The VMS presets of this Teslaterm session (docs 04). Teslaterm starts with the file chosen in the advanced options
- * (or the built-in default); opening another file replaces it until Teslaterm is restarted. The coils are assumed to
+ * (or the example presets that come with it); opening another file replaces it until Teslaterm is restarted. The coils are assumed to
  * hold the same presets: the editor edits these, and leaving the editor sends changes to the coils.
  *
  * Teslaterm remembers per coil (UD3 name) a hash of what it last sent there, and asks on connect if that differs. The
@@ -46,16 +47,62 @@ interface Session {
     path?: string;
     // .tcf content at load / last save, to know about unsaved changes
     savedTcf: string;
+    // The presets that come with Teslaterm (the shipped example, or the code's default if it can't be read), also
+    // after edits until they are saved to a file. Never written back: saving asks for a new file
     builtIn: boolean;
 }
 
-let session: Session = defaultSession();
+// Set below, once the example file is known (initSessionVMS sets it again at startup)
+let session: Session;
 let loadId = 0;
 
-function defaultSession(): Session {
-    const programs = builtInDefaultMap();
-    return {builtIn: true, name: 'Built-in default', programs, savedTcf: vmsToTCF(programs)};
+/*
+ * The example presets that ship with Teslaterm (user 2026-12-28: "this should be the shipped default, and read only"):
+ * what a fresh Teslaterm starts with, and what it falls back to when the file from the advanced options can't be read.
+ * Inside app.asar in a packaged build (fs reads it there); from the source folder it is the file in assets.
+ */
+const EXAMPLE_FILE = path.join(app.getAppPath(), 'assets', 'vms-presets', 'Example VMS.tcf');
+let exampleCache: {name: string, programs: FullVMSData} | null | undefined;
+
+function loadExample() {
+    if (exampleCache === undefined) {
+        try {
+            const loaded = loadVMSFromFile(path.basename(EXAMPLE_FILE), fs.readFileSync(EXAMPLE_FILE).toString());
+            if (!loaded) {
+                throw new Error('not a VMS preset file');
+            }
+            const [name, programs, oldJumps] = loaded;
+            // As any other file (it loads without changes as shipped)
+            if (oldJumps) {
+                convertOldJumps(programs);
+            }
+            enforceMinPeriod(programs);
+            exampleCache = {name, programs};
+        } catch (e) {
+            console.error('Loading the example VMS presets', EXAMPLE_FILE, e);
+            exampleCache = null;
+        }
+    }
+    return exampleCache ? {name: exampleCache.name, programs: structuredClone(exampleCache.programs)} : undefined;
 }
+
+/** Is this the shipped example file (it is never written to) */
+function isExampleFile(file: string | undefined) {
+    if (!file) {
+        return false;
+    }
+    const norm = (f: string) => process.platform === 'win32' ? path.resolve(f).toLowerCase() : path.resolve(f);
+    return norm(file) === norm(EXAMPLE_FILE);
+}
+
+function defaultSession(): Session {
+    const example = loadExample();
+    const name = example?.name ?? 'Built-in default';
+    const programs = example?.programs ?? builtInDefaultMap();
+    return {builtIn: true, name, programs, savedTcf: vmsToTCF(programs)};
+}
+
+session = defaultSession();
 
 /**
  * What the coils get from these presets (positions in the editor don't matter). A coil whose firmware has no range
@@ -180,7 +227,14 @@ function sessionChanged(edited: boolean = false) {
     sendSessionState();
 }
 
-function loadFileIntoSession(name: string, content: string, path?: string) {
+function loadFileIntoSession(name: string, content: string, filePath?: string) {
+    if (isExampleFile(filePath)) {
+        // The shipped example opened as a file: the read-only example presets, without a file to save to
+        session = defaultSession();
+        ++loadId;
+        sessionChanged();
+        return;
+    }
     const loaded = loadVMSFromFile(name, content);
     if (!loaded) {
         throw new Error(`${name} is not a VMS preset file`);
@@ -191,9 +245,9 @@ function loadFileIntoSession(name: string, content: string, path?: string) {
     const savedTcf = vmsToTCF(programs);
     const jumps = oldJumps ? convertOldJumps(programs) : [];
     const changes = enforceMinPeriod(programs);
-    session = {builtIn: false, name: baseName, path, programs, savedTcf};
+    session = {builtIn: false, name: baseName, path: filePath, programs, savedTcf};
     ++loadId;
-    const shownKey = `${path || name}|${crypto.createHash('sha1').update(content).digest('hex')}`;
+    const shownKey = `${filePath || name}|${crypto.createHash('sha1').update(content).digest('hex')}`;
     if ((changes.length > 0 || jumps.length > 0) && !loadChangesShown.has(shownKey)) {
         loadChangesShown.add(shownKey);
         showLoadChanges(name, changes, jumps);
@@ -243,7 +297,7 @@ function showLoadChanges(file: string, changes: string[], jumps: JumpConversion[
     setTimeout(show, mainWindow ? 0 : 3000);
 }
 
-/** At startup: the file from the advanced options, or the built-in default */
+/** At startup: the file from the advanced options, or the example presets */
 export function initSessionVMS() {
     const file = getUIConfig().syncedConfig.advancedOptions?.vmsFile;
     if (file) {
@@ -253,7 +307,7 @@ export function initSessionVMS() {
         } catch (e) {
             console.error('Loading the VMS presets from the advanced options', e);
             setTimeout(() => ipcs.misc.openGenericToast(
-                'VMS', `Could not load the presets from ${file}, using the built-in default: ${e}`, ToastSeverity.warning,
+                'VMS', `Could not load the presets from ${file}, using the example presets: ${e}`, ToastSeverity.warning,
             ), 3000);
         }
     }
@@ -296,7 +350,8 @@ export function loadDroppedVMS(file: DroppedFile, upload: boolean) {
 
 /** The editor changed the presets (sent while editing, without uploading) */
 export function editSessionVMS(programs: FullVMSData) {
-    session = {...session, builtIn: false, programs};
+    // Edited example presets stay "built in" (no file to save to) until they are saved as a file
+    session = {...session, programs};
     sessionChanged(true);
 }
 
@@ -576,11 +631,13 @@ export async function loadVMSFromCoil(coil: CoilID) {
 
 /** Saves the presets; asks for a file name if `saveAs` or if they don't come from a .tcf file */
 export async function saveSessionVMS(programs: FullVMSData, saveAs: boolean): Promise<boolean> {
-    session = {...session, builtIn: false, programs};
+    session = {...session, programs};
     let target = !saveAs && session.path?.toLowerCase().endsWith(TCF_SUFFIX) ? session.path : undefined;
     if (!target) {
         const result = await dialog.showSaveDialog(mainWindow, {
-            defaultPath: (session.builtIn ? 'presets' : vmsBaseName(session.name)) + TCF_SUFFIX,
+            // The example presets: a new file next to the user's documents, never the shipped one
+            defaultPath: session.builtIn ? path.join(app.getPath('documents'), `My ${session.name}${TCF_SUFFIX}`) :
+                vmsBaseName(session.name) + TCF_SUFFIX,
             filters: [{extensions: ['tcf'], name: 'Teslaterm config file'}],
             title: 'Save the VMS presets',
         });
@@ -590,10 +647,16 @@ export async function saveSessionVMS(programs: FullVMSData, saveAs: boolean): Pr
         }
         target = result.filePath;
     }
+    if (isExampleFile(target)) {
+        ipcs.misc.openGenericToast('VMS', 'The example presets that come with Teslaterm can\'t be overwritten; ' +
+            'choose another file name.', ToastSeverity.warning);
+        sessionChanged();
+        return false;
+    }
     try {
         const content = vmsToTCF(programs);
         await fs.promises.writeFile(target, content);
-        session = {...session, name: vmsBaseName(target), path: target, savedTcf: content};
+        session = {...session, builtIn: false, name: vmsBaseName(target), path: target, savedTcf: content};
         ipcs.misc.openGenericToast('VMS', `Saved ${target}`, ToastSeverity.info);
         sessionChanged();
         return true;

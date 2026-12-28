@@ -1,2 +1,4 @@
 # Shell scripts run in WSL/Linux: keep LF line endings on every checkout
 *.sh text eol=lf
+# The shipped VMS presets: byte for byte as the user made them (no line ending conversion)
+assets/vms-presets/*.tcf -text

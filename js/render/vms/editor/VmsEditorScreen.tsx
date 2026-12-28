@@ -534,7 +534,8 @@ export function VmsEditorScreen(props: VmsEditorScreenProps) {
                     }
                 }}><Icon name={'folder2-open'}/> Open…</button>
             </Hint>
-            <Hint hint={session?.canSave ? `Save to ${session.path} (Ctrl+S)` :
+            <Hint hint={session?.canSave ? `Save to ${session.path} (Ctrl+S)` : session?.builtIn ?
+                'The example presets can\'t be overwritten; use "Save as".' :
                 'Only presets opened from a .tcf file can be saved; use "Save as".'} placement={'bottom'}>
                 <button type={'button'} className={'btn btn-outline-secondary btn-sm'} disabled={!session?.canSave}
                     onClick={() => save(false)}><Icon name={'save'}/> Save</button>
@@ -551,7 +552,7 @@ export function VmsEditorScreen(props: VmsEditorScreenProps) {
             </Hint>
         </div>
         {session?.builtIn && <div className={'tt-log-prompt tt-log-prompt-neutral'}>
-            These are the built-in default presets: use "Save as" to keep changes after Teslaterm is closed.
+            These are the example presets that come with Teslaterm: use "Save as" to keep your changes.
         </div>}
         <div className={'tt-vms-body'}>
             <div className={'tt-vms-programs'}>

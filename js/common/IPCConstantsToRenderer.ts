@@ -380,7 +380,7 @@ export interface VMSSessionState {
     canSave: boolean;
     // Changed since loading / the last save
     dirty: boolean;
-    // The built-in default presets (not changed yet)
+    // The presets that come with Teslaterm (the example), also edited, until saved as a file
     builtIn: boolean;
     // Changes when other presets are loaded (not on edits), so the editor knows to show them
     loadId: number;

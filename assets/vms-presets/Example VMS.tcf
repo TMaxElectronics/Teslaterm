@@ -1,0 +1,5287 @@
+{
+  "file_type": "tesla-config-file",
+  "version": 3,
+  "vms": {
+    "programs": [
+      {
+        "maps": [
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 3,
+                "outputBlocks": [
+                  2,
+                  4
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 1,
+                "visualX": 0,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 3,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 2,
+                "visualX": 260,
+                "visualY": 94,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 3,
+                "visualX": 124,
+                "visualY": 259
+              },
+              {
+                "modulation": {
+                  "type": "linear",
+                  "slope": {
+                    "type": "value",
+                    "value": "pTime",
+                    "rangeStart": 0,
+                    "rangeEnd": 0
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "frequency",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 4,
+                "visualX": 267,
+                "visualY": 5
+              }
+            ],
+            "options": {
+              "enablePortamento": true,
+              "enableDamper": true,
+              "enablePitchbend": true,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 127,
+              "noteFrequency": {
+                "type": "offset",
+                "midiNotes": 0
+              },
+              "startNote": 0,
+              "volumeScale": 1
+            },
+            "startBlock": 1
+          }
+        ],
+        "name": "default"
+      },
+      {
+        "maps": [
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 9,
+                "outputBlocks": [
+                  6,
+                  10
+                ],
+                "periodMS": 5,
+                "target": "noise",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 5,
+                "visualX": 0,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "linear",
+                  "slope": {
+                    "type": "constant",
+                    "value": 0.41500000000000004
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 9,
+                "outputBlocks": [
+                  7
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 6,
+                "visualX": 260,
+                "visualY": 94
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.999
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 9,
+                "outputBlocks": [
+                  8
+                ],
+                "periodMS": 10,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.7
+                },
+                "uid": 7,
+                "visualX": 520,
+                "visualY": 94
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 9,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.7
+                },
+                "uid": 8,
+                "visualX": 780,
+                "visualY": 0,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.97
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 9,
+                "visualX": 130,
+                "visualY": 260
+              },
+              {
+                "modulation": {
+                  "type": "linear",
+                  "slope": {
+                    "type": "value",
+                    "value": "pTime",
+                    "rangeStart": 0,
+                    "rangeEnd": 0
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  11
+                ],
+                "periodMS": 5,
+                "target": "frequency",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 10,
+                "visualX": 260,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "offset": {
+                    "type": "constant",
+                    "value": 1
+                  },
+                  "scale": {
+                    "type": "constant",
+                    "value": 0.0095
+                  },
+                  "timeIncrement": {
+                    "type": "constant",
+                    "value": 15
+                  },
+                  "type": "sine"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "frequency",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 11,
+                "visualX": 520,
+                "visualY": 0
+              }
+            ],
+            "options": {
+              "enablePortamento": true,
+              "enableDamper": true,
+              "enablePitchbend": true,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 127,
+              "noteFrequency": {
+                "type": "offset",
+                "midiNotes": 0
+              },
+              "startNote": 0,
+              "volumeScale": 1
+            },
+            "startBlock": 5
+          }
+        ],
+        "name": "Synthkeyboard"
+      },
+      {
+        "maps": [
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  13,
+                  17
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 12,
+                "visualX": 0,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "exp_inverse",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.659
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 16,
+                "outputBlocks": [
+                  14
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 13,
+                "visualX": 260,
+                "visualY": 94
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.97
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 16,
+                "outputBlocks": [
+                  15
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.7
+                },
+                "uid": 14,
+                "visualX": 520,
+                "visualY": 94
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 16,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.7
+                },
+                "uid": 15,
+                "visualX": 780,
+                "visualY": 0,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.59
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 16,
+                "visualX": 390,
+                "visualY": 260
+              },
+              {
+                "modulation": {
+                  "type": "linear",
+                  "slope": {
+                    "type": "value",
+                    "value": "pTime",
+                    "rangeStart": 0,
+                    "rangeEnd": 0
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  18
+                ],
+                "periodMS": 5,
+                "target": "frequency",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 17,
+                "visualX": 260,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "offset": {
+                    "type": "constant",
+                    "value": 1
+                  },
+                  "scale": {
+                    "type": "constant",
+                    "value": 0.0095
+                  },
+                  "timeIncrement": {
+                    "type": "constant",
+                    "value": 15
+                  },
+                  "type": "sine"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "frequency",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 18,
+                "visualX": 520,
+                "visualY": 0
+              }
+            ],
+            "options": {
+              "enablePortamento": true,
+              "enableDamper": true,
+              "enablePitchbend": true,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 127,
+              "noteFrequency": {
+                "type": "offset",
+                "midiNotes": 0
+              },
+              "startNote": 0,
+              "volumeScale": 1
+            },
+            "startBlock": 12
+          }
+        ],
+        "name": "SynthTrump"
+      },
+      {
+        "maps": [
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "linear",
+                  "slope": {
+                    "type": "constant",
+                    "value": 0.41500000000000004
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 22,
+                "outputBlocks": [
+                  20
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 19,
+                "visualX": 0,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.999
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 22,
+                "outputBlocks": [
+                  21
+                ],
+                "periodMS": 10,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.7
+                },
+                "uid": 20,
+                "visualX": 260,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 22,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.7
+                },
+                "uid": 21,
+                "visualX": 520,
+                "visualY": 0,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.97
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 22,
+                "visualX": 130,
+                "visualY": 166
+              }
+            ],
+            "options": {
+              "enablePortamento": false,
+              "enableDamper": true,
+              "enablePitchbend": true,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 127,
+              "noteFrequency": {
+                "type": "offset",
+                "midiNotes": 0
+              },
+              "startNote": 0,
+              "volumeScale": 1
+            },
+            "startBlock": 19
+          }
+        ],
+        "name": "piano"
+      },
+      {
+        "maps": [
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 27,
+                "outputBlocks": [
+                  24,
+                  28
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 23,
+                "visualX": 0,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "exp_inverse",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.859
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 27,
+                "outputBlocks": [
+                  25
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 24,
+                "visualX": 260,
+                "visualY": 94
+              },
+              {
+                "modulation": {
+                  "type": "linear",
+                  "slope": {
+                    "type": "constant",
+                    "value": -0.0025
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 27,
+                "outputBlocks": [
+                  26
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.6
+                },
+                "uid": 25,
+                "visualX": 520,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 27,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.6
+                },
+                "uid": 26,
+                "visualX": 780,
+                "visualY": 0,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "linear",
+                  "slope": {
+                    "type": "constant",
+                    "value": -0.049995
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 27,
+                "visualX": 130,
+                "visualY": 260
+              },
+              {
+                "modulation": {
+                  "type": "linear",
+                  "slope": {
+                    "type": "value",
+                    "value": "pTime",
+                    "rangeStart": 0,
+                    "rangeEnd": 0
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "frequency",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 28,
+                "visualX": 260,
+                "visualY": 0
+              }
+            ],
+            "options": {
+              "enablePortamento": true,
+              "enableDamper": false,
+              "enablePitchbend": true,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 127,
+              "noteFrequency": {
+                "type": "offset",
+                "midiNotes": 0
+              },
+              "startNote": 0,
+              "volumeScale": 1
+            },
+            "startBlock": 23
+          }
+        ],
+        "name": "Trumpo"
+      },
+      {
+        "maps": [
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 33,
+                "outputBlocks": [
+                  30
+                ],
+                "periodMS": 5,
+                "target": "noise",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 29,
+                "visualX": 0,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 33,
+                "outputBlocks": [
+                  31
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.1
+                },
+                "uid": 30,
+                "visualX": 260,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 1.005
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 33,
+                "outputBlocks": [
+                  32
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 31,
+                "visualX": 520,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "linear",
+                  "slope": {
+                    "type": "constant",
+                    "value": -0.001
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 33,
+                "outputBlocks": [
+                  31
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.15
+                },
+                "uid": 32,
+                "visualX": 780,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "linear",
+                  "slope": {
+                    "type": "constant",
+                    "value": -0.005
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 33,
+                "visualX": 130,
+                "visualY": 166
+              }
+            ],
+            "options": {
+              "enablePortamento": false,
+              "enableDamper": true,
+              "enablePitchbend": true,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 127,
+              "noteFrequency": {
+                "frequencyHz": 2000,
+                "type": "fixed"
+              },
+              "startNote": 0,
+              "volumeScale": 0.49019607843137253
+            },
+            "startBlock": 29
+          }
+        ],
+        "name": "Seashore"
+      },
+      {
+        "maps": [
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 36,
+                "outputBlocks": [
+                  35,
+                  37
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 34,
+                "visualX": 0,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.859
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 36,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 35,
+                "visualX": 260,
+                "visualY": 0,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.859
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 36,
+                "visualX": 130,
+                "visualY": 260
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.975
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 38,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "frequency",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 37,
+                "visualX": 260,
+                "visualY": 94,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.975
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "frequency",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 38,
+                "visualX": 390,
+                "visualY": 354
+              }
+            ],
+            "options": {
+              "enablePortamento": false,
+              "enableDamper": true,
+              "enablePitchbend": true,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 127,
+              "noteFrequency": {
+                "type": "offset",
+                "midiNotes": 0
+              },
+              "startNote": 0,
+              "volumeScale": 1
+            },
+            "startBlock": 34
+          }
+        ],
+        "name": "Synth Drum"
+      },
+      {
+        "maps": [
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  40
+                ],
+                "periodMS": 5,
+                "target": "noise",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 39,
+                "visualX": 0,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 43,
+                "outputBlocks": [
+                  41
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.05
+                },
+                "uid": 40,
+                "visualX": 260,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 1.104
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 43,
+                "outputBlocks": [
+                  42
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 41,
+                "visualX": 520,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 42,
+                "visualX": 780,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 43,
+                "visualX": 390,
+                "visualY": 166
+              }
+            ],
+            "options": {
+              "enablePortamento": false,
+              "enableDamper": true,
+              "enablePitchbend": true,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 127,
+              "noteFrequency": {
+                "frequencyHz": 2000,
+                "type": "fixed"
+              },
+              "startNote": 0,
+              "volumeScale": 1
+            },
+            "startBlock": 39
+          }
+        ],
+        "name": "reverse cymbal"
+      },
+      {
+        "maps": [
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  45
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 44,
+                "visualX": 0,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.927
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 47,
+                "outputBlocks": [
+                  46
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.65
+                },
+                "uid": 45,
+                "visualX": 260,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.985
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 47,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 46,
+                "visualX": 520,
+                "visualY": 0,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.975
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 47,
+                "visualX": 390,
+                "visualY": 166
+              }
+            ],
+            "options": {
+              "enablePortamento": false,
+              "enableDamper": true,
+              "enablePitchbend": true,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 127,
+              "noteFrequency": {
+                "type": "offset",
+                "midiNotes": 0
+              },
+              "startNote": 0,
+              "volumeScale": 1
+            },
+            "startBlock": 44
+          }
+        ],
+        "name": "Bells"
+      },
+      {
+        "maps": [
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 52,
+                "outputBlocks": [
+                  49,
+                  53
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 48,
+                "visualX": 0,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "linear",
+                  "slope": {
+                    "type": "constant",
+                    "value": -0.05
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 52,
+                "outputBlocks": [
+                  50
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.9
+                },
+                "uid": 49,
+                "visualX": 260,
+                "visualY": 94
+              },
+              {
+                "modulation": {
+                  "type": "linear",
+                  "slope": {
+                    "type": "constant",
+                    "value": -0.0025
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 52,
+                "outputBlocks": [
+                  51
+                ],
+                "periodMS": 10,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.1
+                },
+                "uid": 50,
+                "visualX": 520,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "linear",
+                  "slope": {
+                    "type": "constant",
+                    "value": -0.001
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 52,
+                "outputBlocks": [],
+                "periodMS": 10,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 51,
+                "visualX": 780,
+                "visualY": 0,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.59
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 52,
+                "visualX": 130,
+                "visualY": 260
+              },
+              {
+                "modulation": {
+                  "type": "linear",
+                  "slope": {
+                    "type": "value",
+                    "value": "pTime",
+                    "rangeStart": 0,
+                    "rangeEnd": 0
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "frequency",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 53,
+                "visualX": 260,
+                "visualY": 0
+              }
+            ],
+            "options": {
+              "enablePortamento": true,
+              "enableDamper": true,
+              "enablePitchbend": true,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 127,
+              "noteFrequency": {
+                "type": "offset",
+                "midiNotes": 0
+              },
+              "startNote": 0,
+              "volumeScale": 1
+            },
+            "startBlock": 48
+          }
+        ],
+        "name": "bad guitar"
+      },
+      {
+        "maps": [
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 206,
+                "visualX": 520,
+                "visualY": -124,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 1,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 207,
+                "visualX": 274,
+                "visualY": -8
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  206
+                ],
+                "periodMS": 1,
+                "target": "burstLength",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 208,
+                "visualX": 271,
+                "visualY": -127,
+                "offBlock": 207
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  212,
+                  211,
+                  208
+                ],
+                "periodMS": 1,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 209,
+                "visualX": 33,
+                "visualY": -150
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 1,
+                "target": "HyperVoice_Count",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 211,
+                "visualX": 274,
+                "visualY": -242
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 1,
+                "target": "HyperVoice_Phase",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.027790222222222223
+                },
+                "uid": 212,
+                "visualX": 277,
+                "visualY": -327
+              }
+            ],
+            "options": {
+              "enablePortamento": false,
+              "enableDamper": true,
+              "enablePitchbend": false,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 35,
+              "noteFrequency": {
+                "frequencyHz": 20,
+                "type": "fixed"
+              },
+              "startNote": 35,
+              "volumeScale": 1,
+              "drumMap": true
+            },
+            "startBlock": 209
+          },
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 64,
+                "outputBlocks": [
+                  63,
+                  65
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 62,
+                "visualX": 0,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.59
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 64,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 63,
+                "visualX": 260,
+                "visualY": 94,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.815
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 64,
+                "visualX": 130,
+                "visualY": 260
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "burstLength",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 65,
+                "visualX": 260,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  62,
+                  226,
+                  227
+                ],
+                "periodMS": 5,
+                "target": "onTime",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.08
+                },
+                "uid": 225,
+                "visualX": -240,
+                "visualY": -2
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "HyperVoice_Count",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 226,
+                "visualX": 12,
+                "visualY": -97
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "HyperVoice_Phase",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.055580444444444446
+                },
+                "uid": 227,
+                "visualX": 6,
+                "visualY": -191
+              }
+            ],
+            "options": {
+              "enablePortamento": false,
+              "enableDamper": true,
+              "enablePitchbend": false,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 37,
+              "noteFrequency": {
+                "frequencyHz": 35,
+                "type": "fixed"
+              },
+              "startNote": 37,
+              "volumeScale": 1,
+              "drumMap": true
+            },
+            "startBlock": 225
+          },
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.859
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 68,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 67,
+                "visualX": 470,
+                "visualY": -18,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.859
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 68,
+                "visualX": 473,
+                "visualY": 117
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  231,
+                  288
+                ],
+                "periodMS": 5,
+                "target": "noise",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 71,
+                "visualX": -37,
+                "visualY": -20
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  67,
+                  300
+                ],
+                "periodMS": 1,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 231,
+                "visualX": 229,
+                "visualY": -20
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "onTime",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.75
+                },
+                "uid": 288,
+                "visualX": 232,
+                "visualY": -108
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.859
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 301,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "onTime",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.3
+                },
+                "uid": 300,
+                "visualX": 474,
+                "visualY": -106,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.859
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "onTime",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.3
+                },
+                "uid": 301,
+                "visualX": 694,
+                "visualY": 103
+              }
+            ],
+            "options": {
+              "enablePortamento": false,
+              "enableDamper": true,
+              "enablePitchbend": false,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 39,
+              "noteFrequency": {
+                "frequencyHz": 1700,
+                "type": "fixed"
+              },
+              "startNote": 39,
+              "volumeScale": 1,
+              "drumMap": true
+            },
+            "startBlock": 71
+          },
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  237
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 232,
+                "visualX": -95,
+                "visualY": 128
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.731
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 234,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 233,
+                "visualX": 380,
+                "visualY": 214,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.859
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 234,
+                "visualX": 383,
+                "visualY": 327
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "noise",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 235,
+                "visualX": 380,
+                "visualY": 120
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "freqCurrent",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.035
+                },
+                "uid": 236,
+                "visualX": 374,
+                "visualY": 37
+              },
+              {
+                "modulation": {
+                  "type": "delay"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  238,
+                  236,
+                  235,
+                  233
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 237,
+                "visualX": 139,
+                "visualY": 120
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "HyperVoice_Count",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.035
+                },
+                "uid": 238,
+                "visualX": 375,
+                "visualY": -45
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "HyperVoice_Phase",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.036127288888888894
+                },
+                "uid": 239,
+                "visualX": -81,
+                "visualY": 28
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  232,
+                  239
+                ],
+                "periodMS": 5,
+                "target": "HyperVoice_Count",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 240,
+                "visualX": -319,
+                "visualY": 125
+              }
+            ],
+            "options": {
+              "enablePortamento": false,
+              "enableDamper": true,
+              "enablePitchbend": false,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 40,
+              "noteFrequency": {
+                "frequencyHz": 30,
+                "type": "fixed"
+              },
+              "startNote": 40,
+              "volumeScale": 1,
+              "drumMap": true
+            },
+            "startBlock": 240
+          },
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 241,
+                "visualX": 580,
+                "visualY": -64,
+                "offBlock": 242,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 1,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 242,
+                "visualX": 454,
+                "visualY": 56
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  241
+                ],
+                "periodMS": 1,
+                "target": "burstLength",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 243,
+                "visualX": 331,
+                "visualY": -67,
+                "offBlock": 242
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  246,
+                  245,
+                  243
+                ],
+                "periodMS": 1,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 244,
+                "visualX": 82,
+                "visualY": -66
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 1,
+                "target": "HyperVoice_Count",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 245,
+                "visualX": 330,
+                "visualY": -176
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 1,
+                "target": "HyperVoice_Phase",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.0500224
+                },
+                "uid": 246,
+                "visualX": 337,
+                "visualY": -267
+              }
+            ],
+            "options": {
+              "enablePortamento": false,
+              "enableDamper": true,
+              "enablePitchbend": false,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 41,
+              "noteFrequency": {
+                "frequencyHz": 20,
+                "type": "fixed"
+              },
+              "startNote": 41,
+              "volumeScale": 1,
+              "drumMap": true
+            },
+            "startBlock": 244
+          },
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 247,
+                "visualX": 608,
+                "visualY": -29,
+                "offBlock": 248,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 1,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 248,
+                "visualX": 482,
+                "visualY": 91
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  247
+                ],
+                "periodMS": 1,
+                "target": "burstLength",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 249,
+                "visualX": 359,
+                "visualY": -32,
+                "offBlock": 248
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  252,
+                  251,
+                  249
+                ],
+                "periodMS": 1,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 250,
+                "visualX": 110,
+                "visualY": -31
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 1,
+                "target": "HyperVoice_Count",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 251,
+                "visualX": 358,
+                "visualY": -141
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 1,
+                "target": "HyperVoice_Phase",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.04168533333333334
+                },
+                "uid": 252,
+                "visualX": 365,
+                "visualY": -232
+              }
+            ],
+            "options": {
+              "enablePortamento": false,
+              "enableDamper": true,
+              "enablePitchbend": false,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 43,
+              "noteFrequency": {
+                "frequencyHz": 20,
+                "type": "fixed"
+              },
+              "startNote": 43,
+              "volumeScale": 1,
+              "drumMap": true
+            },
+            "startBlock": 250
+          },
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 253,
+                "visualX": 520,
+                "visualY": 188,
+                "offBlock": 254,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 1,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 254,
+                "visualX": 130,
+                "visualY": 357.2
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  253
+                ],
+                "periodMS": 1,
+                "target": "burstLength",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 255,
+                "visualX": 260,
+                "visualY": 188,
+                "offBlock": 254
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  258,
+                  257,
+                  255
+                ],
+                "periodMS": 1,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 256,
+                "visualX": 0,
+                "visualY": 94
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 1,
+                "target": "HyperVoice_Count",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 257,
+                "visualX": 260,
+                "visualY": 94
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 1,
+                "target": "HyperVoice_Phase",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.03334826666666667
+                },
+                "uid": 258,
+                "visualX": 260,
+                "visualY": 0
+              }
+            ],
+            "options": {
+              "enablePortamento": false,
+              "enableDamper": true,
+              "enablePitchbend": false,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 45,
+              "noteFrequency": {
+                "frequencyHz": 20,
+                "type": "fixed"
+              },
+              "startNote": 45,
+              "volumeScale": 1,
+              "drumMap": true
+            },
+            "startBlock": 256
+          },
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 259,
+                "visualX": 668,
+                "visualY": 31,
+                "offBlock": 260,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 1,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 260,
+                "visualX": 542,
+                "visualY": 151
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  259
+                ],
+                "periodMS": 1,
+                "target": "burstLength",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 261,
+                "visualX": 419,
+                "visualY": 28,
+                "offBlock": 260
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  264,
+                  263,
+                  261
+                ],
+                "periodMS": 1,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 262,
+                "visualX": 170,
+                "visualY": 29
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 1,
+                "target": "HyperVoice_Count",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 263,
+                "visualX": 418,
+                "visualY": -81
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 1,
+                "target": "HyperVoice_Phase",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.03334826666666667
+                },
+                "uid": 264,
+                "visualX": 425,
+                "visualY": -172
+              }
+            ],
+            "options": {
+              "enablePortamento": false,
+              "enableDamper": true,
+              "enablePitchbend": false,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 47,
+              "noteFrequency": {
+                "frequencyHz": 22,
+                "type": "fixed"
+              },
+              "startNote": 47,
+              "volumeScale": 1,
+              "drumMap": true
+            },
+            "startBlock": 262
+          },
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 265,
+                "visualX": 698,
+                "visualY": 61,
+                "offBlock": 266,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 1,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 266,
+                "visualX": 572,
+                "visualY": 181
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  265
+                ],
+                "periodMS": 1,
+                "target": "burstLength",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 267,
+                "visualX": 449,
+                "visualY": 58,
+                "offBlock": 266
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  270,
+                  269,
+                  267
+                ],
+                "periodMS": 1,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 268,
+                "visualX": 200,
+                "visualY": 59
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 1,
+                "target": "HyperVoice_Count",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 269,
+                "visualX": 448,
+                "visualY": -51
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 1,
+                "target": "HyperVoice_Phase",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.030569244444444445
+                },
+                "uid": 270,
+                "visualX": 455,
+                "visualY": -142
+              }
+            ],
+            "options": {
+              "enablePortamento": false,
+              "enableDamper": true,
+              "enablePitchbend": false,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 48,
+              "noteFrequency": {
+                "frequencyHz": 25,
+                "type": "fixed"
+              },
+              "startNote": 48,
+              "volumeScale": 1,
+              "drumMap": true
+            },
+            "startBlock": 268
+          },
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 271,
+                "visualX": 728,
+                "visualY": 91,
+                "offBlock": 272,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 1,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 272,
+                "visualX": 602,
+                "visualY": 211
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  271
+                ],
+                "periodMS": 1,
+                "target": "burstLength",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 273,
+                "visualX": 479,
+                "visualY": 88,
+                "offBlock": 272
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  276,
+                  275,
+                  273
+                ],
+                "periodMS": 1,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 274,
+                "visualX": 230,
+                "visualY": 89
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 1,
+                "target": "HyperVoice_Count",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 275,
+                "visualX": 478,
+                "visualY": -21
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 1,
+                "target": "HyperVoice_Phase",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.030569244444444445
+                },
+                "uid": 276,
+                "visualX": 485,
+                "visualY": -112
+              }
+            ],
+            "options": {
+              "enablePortamento": false,
+              "enableDamper": true,
+              "enablePitchbend": false,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 50,
+              "noteFrequency": {
+                "frequencyHz": 30,
+                "type": "fixed"
+              },
+              "startNote": 50,
+              "volumeScale": 1,
+              "drumMap": true
+            },
+            "startBlock": 274
+          },
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 110,
+                "outputBlocks": [
+                  108,
+                  289
+                ],
+                "periodMS": 5,
+                "target": "noise",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 107,
+                "visualX": 0,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 110,
+                "outputBlocks": [
+                  109,
+                  298
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 108,
+                "visualX": 260,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.774
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 110,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 109,
+                "visualX": 520,
+                "visualY": 0,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.774
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 110,
+                "visualX": 130,
+                "visualY": 166
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "onTime",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.75
+                },
+                "uid": 289,
+                "visualX": 262,
+                "visualY": -78
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.819
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 299,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "onTime",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.3
+                },
+                "uid": 298,
+                "visualX": 521,
+                "visualY": -89,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.819
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "onTime",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 299,
+                "visualX": 378,
+                "visualY": 166
+              }
+            ],
+            "options": {
+              "enablePortamento": false,
+              "enableDamper": true,
+              "enablePitchbend": false,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 42,
+              "noteFrequency": {
+                "frequencyHz": 2000,
+                "type": "fixed"
+              },
+              "startNote": 42,
+              "volumeScale": 1,
+              "drumMap": true
+            },
+            "startBlock": 107
+          },
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 114,
+                "outputBlocks": [
+                  112,
+                  290
+                ],
+                "periodMS": 5,
+                "target": "noise",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 111,
+                "visualX": 0,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 2.011
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 114,
+                "outputBlocks": [
+                  113,
+                  303
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 112,
+                "visualX": 260,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.774
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 114,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 113,
+                "visualX": 520,
+                "visualY": 0,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.774
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 114,
+                "visualX": 130,
+                "visualY": 166
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "onTime",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.75
+                },
+                "uid": 290,
+                "visualX": 263,
+                "visualY": -98
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.774
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "onTime",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.4
+                },
+                "uid": 302,
+                "visualX": 502,
+                "visualY": 147
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.774
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 302,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "onTime",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.4
+                },
+                "uid": 303,
+                "visualX": 524,
+                "visualY": -97,
+                "persistent": true
+              }
+            ],
+            "options": {
+              "enablePortamento": false,
+              "enableDamper": true,
+              "enablePitchbend": false,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 44,
+              "noteFrequency": {
+                "frequencyHz": 2000,
+                "type": "fixed"
+              },
+              "startNote": 44,
+              "volumeScale": 1,
+              "drumMap": true
+            },
+            "startBlock": 111
+          },
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 118,
+                "outputBlocks": [
+                  116,
+                  291
+                ],
+                "periodMS": 5,
+                "target": "noise",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 115,
+                "visualX": 0,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 118,
+                "outputBlocks": [
+                  117,
+                  304
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 116,
+                "visualX": 260,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.975
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 118,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 117,
+                "visualX": 509,
+                "visualY": -5,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.975
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 118,
+                "visualX": 130,
+                "visualY": 166
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "onTime",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.75
+                },
+                "uid": 291,
+                "visualX": 268,
+                "visualY": -88
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.975
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 305,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "onTime",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 304,
+                "visualX": 504,
+                "visualY": -89,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.975
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "onTime",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 305,
+                "visualX": 534,
+                "visualY": 163
+              }
+            ],
+            "options": {
+              "enablePortamento": false,
+              "enableDamper": true,
+              "enablePitchbend": false,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 46,
+              "noteFrequency": {
+                "frequencyHz": 3000,
+                "type": "fixed"
+              },
+              "startNote": 46,
+              "volumeScale": 1,
+              "drumMap": true
+            },
+            "startBlock": 115
+          },
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  120,
+                  122,
+                  292
+                ],
+                "periodMS": 5,
+                "target": "noise",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.5
+                },
+                "uid": 119,
+                "visualX": 0,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  121
+                ],
+                "periodMS": 5,
+                "target": "circ1",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.7
+                },
+                "uid": 120,
+                "visualX": 260,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.975
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "circ1",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 121,
+                "visualX": 520,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "offset": {
+                    "type": "value",
+                    "value": "circ1",
+                    "rangeStart": 0,
+                    "rangeEnd": 0
+                  },
+                  "scale": {
+                    "type": "constant",
+                    "value": 0.02
+                  },
+                  "timeIncrement": {
+                    "type": "constant",
+                    "value": 25
+                  },
+                  "type": "sine"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 123,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 122,
+                "visualX": 260,
+                "visualY": 94,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.975
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 123,
+                "visualX": 390,
+                "visualY": 260
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "onTime",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.75
+                },
+                "uid": 292,
+                "visualX": 263,
+                "visualY": -97
+              }
+            ],
+            "options": {
+              "enablePortamento": false,
+              "enableDamper": true,
+              "enablePitchbend": false,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 49,
+              "noteFrequency": {
+                "frequencyHz": 1500,
+                "type": "fixed"
+              },
+              "startNote": 49,
+              "volumeScale": 1,
+              "drumMap": true
+            },
+            "startBlock": 119
+          },
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  125,
+                  293
+                ],
+                "periodMS": 5,
+                "target": "noise",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.75
+                },
+                "uid": 124,
+                "visualX": 0,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "exp_inverse",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.766
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 127,
+                "outputBlocks": [
+                  126
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 125,
+                "visualX": 260,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.975
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 127,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 126,
+                "visualX": 520,
+                "visualY": 0,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.975
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 127,
+                "visualX": 390,
+                "visualY": 166
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "onTime",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.5
+                },
+                "uid": 293,
+                "visualX": 264,
+                "visualY": -109
+              }
+            ],
+            "options": {
+              "enablePortamento": false,
+              "enableDamper": true,
+              "enablePitchbend": false,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 53,
+              "noteFrequency": {
+                "frequencyHz": 830,
+                "type": "fixed"
+              },
+              "startNote": 51,
+              "volumeScale": 1,
+              "drumMap": true
+            },
+            "startBlock": 124
+          },
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  129,
+                  131,
+                  294
+                ],
+                "periodMS": 5,
+                "target": "noise",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.5
+                },
+                "uid": 128,
+                "visualX": 0,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  130
+                ],
+                "periodMS": 5,
+                "target": "circ1",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.7
+                },
+                "uid": 129,
+                "visualX": 260,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.975
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "circ1",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 130,
+                "visualX": 520,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "offset": {
+                    "type": "value",
+                    "value": "circ1",
+                    "rangeStart": 0,
+                    "rangeEnd": 0
+                  },
+                  "scale": {
+                    "type": "constant",
+                    "value": 0.012
+                  },
+                  "timeIncrement": {
+                    "type": "constant",
+                    "value": 25
+                  },
+                  "type": "sine"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 132,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 131,
+                "visualX": 260,
+                "visualY": 94,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.975
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 132,
+                "visualX": 390,
+                "visualY": 260
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "onTime",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.75
+                },
+                "uid": 294,
+                "visualX": 262,
+                "visualY": -121
+              }
+            ],
+            "options": {
+              "enablePortamento": false,
+              "enableDamper": true,
+              "enablePitchbend": false,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 57,
+              "noteFrequency": {
+                "frequencyHz": 2200,
+                "type": "fixed"
+              },
+              "startNote": 57,
+              "volumeScale": 1,
+              "drumMap": true
+            },
+            "startBlock": 128
+          },
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  134,
+                  295
+                ],
+                "periodMS": 5,
+                "target": "noise",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.5
+                },
+                "uid": 133,
+                "visualX": 0,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "exp_inverse",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.659
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 136,
+                "outputBlocks": [
+                  135
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 134,
+                "visualX": 260,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.975
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 136,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 135,
+                "visualX": 520,
+                "visualY": 0,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.975
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 136,
+                "visualX": 390,
+                "visualY": 166
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "onTime",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.5
+                },
+                "uid": 295,
+                "visualX": 268,
+                "visualY": -102
+              }
+            ],
+            "options": {
+              "enablePortamento": false,
+              "enableDamper": true,
+              "enablePitchbend": false,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 59,
+              "noteFrequency": {
+                "frequencyHz": 1100,
+                "type": "fixed"
+              },
+              "startNote": 59,
+              "volumeScale": 1,
+              "drumMap": true
+            },
+            "startBlock": 133
+          },
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  138,
+                  142
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 137,
+                "visualX": 0,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 141,
+                "outputBlocks": [
+                  139
+                ],
+                "periodMS": 5,
+                "target": "circ1",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 138,
+                "visualX": 260,
+                "visualY": 94
+              },
+              {
+                "modulation": {
+                  "type": "linear",
+                  "slope": {
+                    "type": "constant",
+                    "value": -0.05
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 141,
+                "outputBlocks": [
+                  140
+                ],
+                "periodMS": 5,
+                "target": "circ1",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 139,
+                "visualX": 520,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 140,
+                "visualX": 780,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 141,
+                "visualX": 390,
+                "visualY": 260
+              },
+              {
+                "modulation": {
+                  "offset": {
+                    "type": "constant",
+                    "value": 1
+                  },
+                  "scale": {
+                    "type": "constant",
+                    "value": 0.02
+                  },
+                  "timeIncrement": {
+                    "type": "constant",
+                    "value": 125
+                  },
+                  "type": "sine"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "frequency",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 142,
+                "visualX": 260,
+                "visualY": 0
+              }
+            ],
+            "options": {
+              "enablePortamento": false,
+              "enableDamper": true,
+              "enablePitchbend": false,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 71,
+              "noteFrequency": {
+                "frequencyHz": 1000,
+                "type": "fixed"
+              },
+              "startNote": 71,
+              "volumeScale": 1,
+              "drumMap": true
+            },
+            "startBlock": 137
+          },
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  144,
+                  148
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 143,
+                "visualX": 0,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 147,
+                "outputBlocks": [
+                  145
+                ],
+                "periodMS": 5,
+                "target": "circ1",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 144,
+                "visualX": 260,
+                "visualY": 94
+              },
+              {
+                "modulation": {
+                  "type": "linear",
+                  "slope": {
+                    "type": "constant",
+                    "value": -0.01
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 147,
+                "outputBlocks": [
+                  146
+                ],
+                "periodMS": 5,
+                "target": "circ1",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 145,
+                "visualX": 520,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 146,
+                "visualX": 780,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 147,
+                "visualX": 390,
+                "visualY": 260
+              },
+              {
+                "modulation": {
+                  "offset": {
+                    "type": "constant",
+                    "value": 1
+                  },
+                  "scale": {
+                    "type": "constant",
+                    "value": 0.02
+                  },
+                  "timeIncrement": {
+                    "type": "constant",
+                    "value": 125
+                  },
+                  "type": "sine"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "frequency",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 148,
+                "visualX": 260,
+                "visualY": 0
+              }
+            ],
+            "options": {
+              "enablePortamento": false,
+              "enableDamper": true,
+              "enablePitchbend": false,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 72,
+              "noteFrequency": {
+                "frequencyHz": 1000,
+                "type": "fixed"
+              },
+              "startNote": 72,
+              "volumeScale": 1,
+              "drumMap": true
+            },
+            "startBlock": 143
+          },
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 213,
+                "visualX": 550,
+                "visualY": -94,
+                "offBlock": 214,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 1,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 214,
+                "visualX": 424,
+                "visualY": 26
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  213
+                ],
+                "periodMS": 1,
+                "target": "burstLength",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 215,
+                "visualX": 301,
+                "visualY": -97,
+                "offBlock": 214
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  218,
+                  217,
+                  215
+                ],
+                "periodMS": 1,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 216,
+                "visualX": 52,
+                "visualY": -96
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 1,
+                "target": "HyperVoice_Count",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 217,
+                "visualX": 300,
+                "visualY": -206
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 1,
+                "target": "HyperVoice_Phase",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.036127288888888894
+                },
+                "uid": 218,
+                "visualX": 307,
+                "visualY": -297
+              }
+            ],
+            "options": {
+              "enableDamper": true,
+              "enablePitchbend": false,
+              "enablePortamento": false,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 36,
+              "noteFrequency": {
+                "frequencyHz": 20,
+                "type": "fixed"
+              },
+              "startNote": 36,
+              "volumeScale": 1,
+              "drumMap": true
+            },
+            "startBlock": 216
+          },
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  229
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 219,
+                "visualX": -141,
+                "visualY": 60
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.897
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 221,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 220,
+                "visualX": 320,
+                "visualY": 154,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.859
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 221,
+                "visualX": 323,
+                "visualY": 267
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "noise",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 224,
+                "visualX": 320,
+                "visualY": 60
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "freqCurrent",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.035
+                },
+                "uid": 228,
+                "visualX": 314,
+                "visualY": -23
+              },
+              {
+                "modulation": {
+                  "type": "delay"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  228,
+                  224,
+                  220,
+                  230
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 229,
+                "visualX": 79,
+                "visualY": 60
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "HyperVoice_Count",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.035
+                },
+                "uid": 230,
+                "visualX": 315,
+                "visualY": -105
+              }
+            ],
+            "options": {
+              "enableDamper": false,
+              "enablePitchbend": false,
+              "enablePortamento": false,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 38,
+              "noteFrequency": {
+                "frequencyHz": 30,
+                "type": "fixed"
+              },
+              "startNote": 38,
+              "volumeScale": 1,
+              "drumMap": true
+            },
+            "startBlock": 219
+          },
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 287,
+                "outputBlocks": [
+                  285,
+                  296
+                ],
+                "periodMS": 5,
+                "target": "noise",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 284,
+                "visualX": 60,
+                "visualY": 60
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 2.372
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 287,
+                "outputBlocks": [
+                  286
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 285,
+                "visualX": 320,
+                "visualY": 60
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.513
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 287,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 286,
+                "visualX": 580,
+                "visualY": 60,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.774
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 287,
+                "visualX": 190,
+                "visualY": 226
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "onTime",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.75
+                },
+                "uid": 296,
+                "visualX": 325,
+                "visualY": -44
+              }
+            ],
+            "options": {
+              "enableDamper": true,
+              "enablePitchbend": false,
+              "enablePortamento": false,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 69,
+              "noteFrequency": {
+                "frequencyHz": 3500,
+                "type": "fixed"
+              },
+              "startNote": 69,
+              "volumeScale": 1,
+              "drumMap": true
+            },
+            "startBlock": 284
+          },
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 283,
+                "outputBlocks": [
+                  281,
+                  297
+                ],
+                "periodMS": 5,
+                "target": "noise",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 280,
+                "visualX": 30,
+                "visualY": 30
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 31.623
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 283,
+                "outputBlocks": [
+                  282
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 281,
+                "visualX": 290,
+                "visualY": 30
+              },
+              {
+                "modulation": {
+                  "type": "linear",
+                  "slope": {
+                    "type": "constant",
+                    "value": 0.1
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 283,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 282,
+                "visualX": 550,
+                "visualY": 30,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.774
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 283,
+                "visualX": 160,
+                "visualY": 196
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "onTime",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.75
+                },
+                "uid": 297,
+                "visualX": 297,
+                "visualY": -76
+              }
+            ],
+            "options": {
+              "enableDamper": true,
+              "enablePitchbend": false,
+              "enablePortamento": false,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 70,
+              "noteFrequency": {
+                "frequencyHz": 3500,
+                "type": "fixed"
+              },
+              "startNote": 70,
+              "volumeScale": 1,
+              "drumMap": true
+            },
+            "startBlock": 280
+          }
+        ],
+        "name": "Drum Map"
+      },
+      {
+        "maps": [
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 156,
+                "outputBlocks": [
+                  154,
+                  157
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 153,
+                "visualX": 0,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "exp_inverse",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.498
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 156,
+                "outputBlocks": [
+                  155
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 154,
+                "visualX": 260,
+                "visualY": 94
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 156,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 155,
+                "visualX": 520,
+                "visualY": 0,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.498
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 156,
+                "visualX": 130,
+                "visualY": 260
+              },
+              {
+                "modulation": {
+                  "offset": {
+                    "type": "constant",
+                    "value": 1
+                  },
+                  "scale": {
+                    "type": "constant",
+                    "value": 0.007
+                  },
+                  "timeIncrement": {
+                    "type": "value",
+                    "value": "freqCurrent",
+                    "rangeStart": 20,
+                    "rangeEnd": 35
+                  },
+                  "type": "sine"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "frequency",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 157,
+                "visualX": 260,
+                "visualY": 0
+              }
+            ],
+            "options": {
+              "enablePortamento": false,
+              "enableDamper": true,
+              "enablePitchbend": true,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 127,
+              "noteFrequency": {
+                "type": "offset",
+                "midiNotes": 0
+              },
+              "startNote": 0,
+              "volumeScale": 1
+            },
+            "startBlock": 153
+          }
+        ],
+        "name": "bad hamster"
+      },
+      {
+        "maps": [
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 162,
+                "outputBlocks": [
+                  159,
+                  163
+                ],
+                "periodMS": 5,
+                "target": "HyperVoice_Count",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 158,
+                "visualX": 0,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 162,
+                "outputBlocks": [
+                  160
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 159,
+                "visualX": 260,
+                "visualY": 94
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.995
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 162,
+                "outputBlocks": [
+                  161
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.3
+                },
+                "uid": 160,
+                "visualX": 520,
+                "visualY": 94
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 162,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.3
+                },
+                "uid": 161,
+                "visualX": 780,
+                "visualY": 94,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.444
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 162,
+                "visualX": 130,
+                "visualY": 260
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  164
+                ],
+                "periodMS": 5,
+                "target": "HyperVoice_Phase",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.1
+                },
+                "uid": 163,
+                "visualX": 260,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "linear",
+                  "slope": {
+                    "type": "constant",
+                    "value": 0.0005
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  165
+                ],
+                "periodMS": 5,
+                "target": "HyperVoice_Phase",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.22
+                },
+                "uid": 164,
+                "visualX": 520,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "offset": {
+                    "type": "constant",
+                    "value": 0.22
+                  },
+                  "scale": {
+                    "type": "constant",
+                    "value": 0.026
+                  },
+                  "timeIncrement": {
+                    "type": "constant",
+                    "value": 15
+                  },
+                  "type": "sine"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "HyperVoice_Phase",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.22
+                },
+                "uid": 165,
+                "visualX": 780,
+                "visualY": 0
+              }
+            ],
+            "options": {
+              "enablePortamento": false,
+              "enableDamper": true,
+              "enablePitchbend": true,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 127,
+              "noteFrequency": {
+                "type": "offset",
+                "midiNotes": 0
+              },
+              "startNote": 0,
+              "volumeScale": 1
+            },
+            "startBlock": 158
+          }
+        ],
+        "name": "Multi test"
+      },
+      {
+        "maps": [
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 169,
+                "outputBlocks": [
+                  167,
+                  170
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 166,
+                "visualX": 0,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 169,
+                "outputBlocks": [
+                  168
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 167,
+                "visualX": 260,
+                "visualY": 94
+              },
+              {
+                "modulation": {
+                  "type": "linear",
+                  "slope": {
+                    "type": "constant",
+                    "value": -0.05
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 169,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.2
+                },
+                "uid": 168,
+                "visualX": 520,
+                "visualY": 94,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "linear",
+                  "slope": {
+                    "type": "constant",
+                    "value": -0.005
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 169,
+                "visualX": 130,
+                "visualY": 260
+              },
+              {
+                "modulation": {
+                  "type": "linear",
+                  "slope": {
+                    "type": "value",
+                    "value": "pTime",
+                    "rangeStart": 0,
+                    "rangeEnd": 0
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  171
+                ],
+                "periodMS": 5,
+                "target": "frequency",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 170,
+                "visualX": 260,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "offset": {
+                    "type": "constant",
+                    "value": 1
+                  },
+                  "scale": {
+                    "type": "constant",
+                    "value": 0.001
+                  },
+                  "timeIncrement": {
+                    "type": "constant",
+                    "value": 15
+                  },
+                  "type": "sine"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "frequency",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 171,
+                "visualX": 520,
+                "visualY": 0
+              }
+            ],
+            "options": {
+              "enablePortamento": true,
+              "enableDamper": true,
+              "enablePitchbend": true,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 127,
+              "noteFrequency": {
+                "type": "offset",
+                "midiNotes": 0
+              },
+              "startNote": 0,
+              "volumeScale": 1
+            },
+            "startBlock": 166
+          },
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  173
+                ],
+                "periodMS": 5,
+                "target": "noise",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 172,
+                "visualX": 0,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [
+                  174
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 173,
+                "visualX": 260,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.444
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 174,
+                "visualX": 520,
+                "visualY": 0
+              }
+            ],
+            "options": {
+              "enablePortamento": true,
+              "enableDamper": true,
+              "enablePitchbend": true,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 127,
+              "noteFrequency": {
+                "frequencyHz": 2000,
+                "type": "fixed"
+              },
+              "startNote": 0,
+              "volumeScale": 0.7058823529411765
+            },
+            "startBlock": 172
+          }
+        ],
+        "name": "pash"
+      },
+      {
+        "maps": [
+          {
+            "blocks": [
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 179,
+                "outputBlocks": [
+                  176,
+                  180,
+                  181
+                ],
+                "periodMS": 5,
+                "target": "HyperVoice_Count",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 2
+                },
+                "uid": 175,
+                "visualX": 0,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "linear",
+                  "slope": {
+                    "type": "constant",
+                    "value": 0.5
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 179,
+                "outputBlocks": [
+                  177
+                ],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 176,
+                "visualX": 260,
+                "visualY": 188
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.999
+                  }
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 179,
+                "outputBlocks": [
+                  178
+                ],
+                "periodMS": 10,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.7
+                },
+                "uid": 177,
+                "visualX": 520,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "NORMAL",
+                "offBlock": 179,
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.7
+                },
+                "uid": 178,
+                "visualX": 780,
+                "visualY": 0,
+                "persistent": true
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.59
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 179,
+                "visualX": 130,
+                "visualY": 354
+              },
+              {
+                "modulation": {
+                  "offset": {
+                    "type": "constant",
+                    "value": 1
+                  },
+                  "scale": {
+                    "type": "constant",
+                    "value": 0.0095
+                  },
+                  "timeIncrement": {
+                    "type": "constant",
+                    "value": 10
+                  },
+                  "type": "sine"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "frequency",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 1
+                },
+                "uid": 180,
+                "visualX": 260,
+                "visualY": 0
+              },
+              {
+                "modulation": {
+                  "offset": {
+                    "type": "constant",
+                    "value": 0.32
+                  },
+                  "scale": {
+                    "type": "constant",
+                    "value": 0.1
+                  },
+                  "timeIncrement": {
+                    "type": "constant",
+                    "value": 15
+                  },
+                  "type": "sine"
+                },
+                "offBehavior": "NORMAL",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "HyperVoice_Phase",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.1
+                },
+                "uid": 181,
+                "visualX": 260,
+                "visualY": 94
+              }
+            ],
+            "options": {
+              "enablePortamento": true,
+              "enableDamper": true,
+              "enablePitchbend": true,
+              "enableStereo": true,
+              "enableVolume": true,
+              "endNote": 127,
+              "noteFrequency": {
+                "type": "offset",
+                "midiNotes": 0
+              },
+              "startNote": 0,
+              "volumeScale": 1
+            },
+            "startBlock": 175
+          }
+        ],
+        "name": "80s but better"
+      }
+    ]
+  }
+}

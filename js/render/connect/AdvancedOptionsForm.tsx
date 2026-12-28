@@ -125,8 +125,9 @@ export function AdvancedOptionsForm(props: AdvancedOptionsProps) {
                     <OptionRow
                         id={'adv-vms-file'}
                         title={'VMS presets from a file'}
-                        description={'Load these sound presets at every start instead of the built-in default.'}
-                        hint={'The VMS presets Teslaterm starts with and checks on the coils.'}
+                        description={'Load these sound presets at every start instead of the example presets.'}
+                        hint={'The VMS presets Teslaterm starts with and checks on the coils. Off: the example ' +
+                            'presets that come with Teslaterm.'}
                         enabled={!!options.vmsFile}
                         setEnabled={(on) => on ? vmsPicker.current?.click() : set({vmsFile: undefined})}
                     >
