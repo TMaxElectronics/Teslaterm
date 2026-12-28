@@ -1360,6 +1360,9 @@
 }
 
 .tt-subtabs {
+    /* Above the shadow of the Settings toolbar, which covered its line */
+    position: relative;
+    z-index: 5;
     display: flex;
     gap: 4px;
     border-bottom: 1px solid var(--tt-border-strong);
