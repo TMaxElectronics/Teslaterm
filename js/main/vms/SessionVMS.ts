@@ -3,7 +3,7 @@ import {dialog} from "electron";
 import * as fs from "fs";
 import {CoilID} from "../../common/constants";
 import {DroppedFile} from "../../common/IPCConstantsToMain";
-import {ChannelID, ToastSeverity, VMSSessionState, VMSUploadProblem} from "../../common/IPCConstantsToRenderer";
+import {ToastSeverity, VMSSessionState, VMSUploadProblem} from "../../common/IPCConstantsToRenderer";
 import {FullVMSData} from "../../common/vms/VMS";
 import {loadVMSFromFile, TCF_SUFFIX, vmsBaseName, vmsToTCF} from "../../common/vms/VMSFileIO";
 import {builtInDefaultMap} from "../../common/vms/VMSTemplates";
@@ -165,12 +165,17 @@ export function sendSessionState() {
 }
 
 /** The presets changed: preview, program names for the track list */
-function sessionChanged() {
+function sessionChanged(edited: boolean = false) {
+    const oldNames = getUIConfig().syncedConfig.midiPrograms;
     previewRouter.setVMS(session.name, session.programs);
     setUIConfig({
         midiDrumPrograms: session.programs.map((p, i) => isDrumProgram(p) ? i : -1).filter((i) => i >= 0),
         midiPrograms: session.programs.map((p) => p.name),
     });
+    const names = getUIConfig().syncedConfig.midiPrograms;
+    if (names.join('\n') !== oldNames.join('\n')) {
+        getMixer()?.presetsChanged(oldNames, names, edited);
+    }
     sendSessionState();
 }
 
@@ -291,7 +296,7 @@ export function loadDroppedVMS(file: DroppedFile, upload: boolean) {
 /** The editor changed the presets (sent while editing, without uploading) */
 export function editSessionVMS(programs: FullVMSData) {
     session = {...session, builtIn: false, programs};
-    sessionChanged();
+    sessionChanged(true);
 }
 
 /*
@@ -395,7 +400,6 @@ export function uploadToCoils() {
             void uploadTo(coil, session.programs);
         }
     }
-    getMixer()?.setProgramsByVoice(new Map<ChannelID, number>());
 }
 
 /** Uploads the editor's presets to one coil or to every connected coil, sequentially. */
@@ -411,7 +415,6 @@ export async function uploadSessionTo(target: CoilID | 'all', programs: FullVMSD
     for (const coil of coils) {
         await uploadTo(coil, programs);
     }
-    getMixer()?.setProgramsByVoice(new Map<ChannelID, number>());
 }
 
 /** "Retry now" on the banner. For an armed coil this disarms it first (the user asked for it on the banner). */

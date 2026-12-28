@@ -15,8 +15,8 @@ import {PAN_CENTRE} from "../../midi/MidiMessages";
 import {notifyPreviewSongChanged, notifyPreviewVolumesChanged} from "../../preview/PreviewState";
 import {getActiveSIDConnection, SidCommand} from "../../sid/ISidConnection";
 import {
-    clearDefaultPan, clearDefaultProgram, getUIConfig, updateDefaultGlide, updateDefaultPan, updateDefaultProgram,
-    updateDefaultVolumes,
+    clearDefaultPan, clearDefaultProgram, getDefaultVolumes, getUIConfig, updateDefaultGlide, updateDefaultPan,
+    updateDefaultProgram, updateDefaultVolumes,
 } from "../../UIConfigHandler";
 import {clearPanRecording, recordPan} from "../../midi/PanRecorder";
 import {fileGlideChangeAt, fileProgramChangeAt, fileVolumeAt} from "../../midi/midi_file";
@@ -218,6 +218,38 @@ export class MixerState {
     public setProgramsByVoice(programByVoice: Map<ChannelID, number>) {
         this.programByVoice = programByVoice;
         this.syncFaderStatesToRenderer();
+    }
+
+    /**
+     * The loaded VMS presets changed (another file, an edit): the tracks keep their presets by name, as the song's
+     * settings store them. renamed: a preset whose name is gone but whose place is still there was renamed (editor).
+     */
+    public presetsChanged(oldNames: string[], names: string[], renamed: boolean) {
+        const stored = getDefaultVolumes(media_state.settingsKey).channelPrograms;
+        const programs = new Map<ChannelID, number>();
+        for (const channel of this.volumes.getChannelMap()) {
+            if (typeof channel !== 'number') {
+                continue;
+            }
+            const old = this.programByVoice.get(channel);
+            const name = oldNames[old] ?? stored[channel];
+            if (old !== undefined && (names[old] === name ||
+                (renamed && names.length === oldNames.length && !names.includes(name)))) {
+                programs.set(channel, old);
+                if (names[old] !== name) {
+                    updateDefaultProgram(media_state.settingsKey, channel, old);
+                }
+            } else if (names.includes(name)) {
+                programs.set(channel, names.indexOf(name));
+            }
+        }
+        const moved = [...programs].some(([channel, program]) => this.programByVoice.get(channel) !== program);
+        this.setProgramsByVoice(programs);
+        if (moved) {
+            // The coils still have the old numbers
+            this.setForcedProgram(getForcedProgram());
+        }
+        ipcs.misc.updateMediaInfo();
     }
 
     public getChannelName(channel: ChannelID) {
