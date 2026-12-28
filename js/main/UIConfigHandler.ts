@@ -448,6 +448,20 @@ export function updateDefaultGlide(mediaFile: string, channel: ChannelID, glide:
     storeChangedSettings(mediaFile, newDefaults);
 }
 
+/** A channel's glide time is removed from the song settings: the file's plays again */
+export function clearDefaultGlide(mediaFile: string, channel: ChannelID) {
+    const glides = mediaFile ? getDefaultVolumes(mediaFile).channelGlides : undefined;
+    if (!glides || typeof glides[channel as number] !== 'number') {
+        return;
+    }
+    ++songSettingsEdits;
+    const newDefaults: SavedMixerState = {...getDefaultVolumes(mediaFile)};
+    const left = [...glides];
+    delete left[channel as number];
+    newDefaults.channelGlides = left.some((glide) => typeof glide === 'number') ? left : undefined;
+    storeChangedSettings(mediaFile, newDefaults);
+}
+
 /** A channel's fixed pan (set with the knob) is removed from the song settings: the file's pans play again */
 export function clearDefaultPan(mediaFile: string, channel: ChannelID) {
     const pans = mediaFile ? getDefaultVolumes(mediaFile).channelPans : undefined;

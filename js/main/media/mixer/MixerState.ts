@@ -15,8 +15,8 @@ import {PAN_CENTRE} from "../../midi/MidiMessages";
 import {notifyPreviewSongChanged, notifyPreviewVolumesChanged} from "../../preview/PreviewState";
 import {getActiveSIDConnection, SidCommand} from "../../sid/ISidConnection";
 import {
-    clearDefaultPan, clearDefaultProgram, getDefaultVolumes, getUIConfig, updateDefaultGlide, updateDefaultPan,
-    updateDefaultProgram, updateDefaultVolumes,
+    clearDefaultGlide, clearDefaultPan, clearDefaultProgram, getDefaultVolumes, getUIConfig, updateDefaultGlide,
+    updateDefaultPan, updateDefaultProgram, updateDefaultVolumes,
 } from "../../UIConfigHandler";
 import {clearPanRecording, recordPan} from "../../midi/PanRecorder";
 import {fileGlideChangeAt, fileProgramChangeAt, fileVolumeAt} from "../../midi/midi_file";
@@ -187,6 +187,15 @@ export class MixerState {
         if (save) {
             updateDefaultGlide(media_state.settingsKey, channel, value);
         }
+        this.glideThrottle.run(channel, () => sendGlide(channel, value).catch((x) => console.error('Sending glide', x)));
+        this.syncFaderStatesToRenderer();
+    }
+
+    /** Back to a track without a glide setting: the file's glide time at the start plays (none: no glide) */
+    public clearGlideForChannel(channel: ChannelID) {
+        this.glideByVoice.delete(channel);
+        clearDefaultGlide(media_state.settingsKey, channel);
+        const value = this.getStartGlide(channel);
         this.glideThrottle.run(channel, () => sendGlide(channel, value).catch((x) => console.error('Sending glide', x)));
         this.syncFaderStatesToRenderer();
     }

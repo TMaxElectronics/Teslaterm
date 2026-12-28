@@ -358,9 +358,11 @@ function drawController(request: {channel: number, cc: number, fromMs: number, t
         }
         if (mixer && start.length > 0) {
             const after = startAfter;
+            const setting = mixer.getGlideFor(channel);
             effect = {
                 redo: () => mixer.setGlideForChannel(channel, after),
-                undo: () => mixer.setGlideForChannel(channel, startGlide),
+                undo: () => setting === undefined ? mixer.clearGlideForChannel(channel) :
+                    mixer.setGlideForChannel(channel, setting),
             };
             points = points.filter((p) => p.tick > first);
             fromTick = Math.max(fromTick, first + 1);
