@@ -122,7 +122,13 @@ export function App() {
             case TopScreen.vms_edit:
                 return <VmsEditorScreen
                     live={currentPlayMode() === 'live'}
-                    exit={() => setScreen(coils.length > 0 ? TopScreen.control : TopScreen.connect)}
+                    exit={() => {
+                        if (coils.length > 0) {
+                            // Coils that are kept off, muted or solo stay so, and the alarm list is kept
+                            restoreMainScreen();
+                        }
+                        setScreen(coils.length > 0 ? TopScreen.control : TopScreen.connect);
+                    }}
                     canSend={coils.length > 0}
                 />;
         }

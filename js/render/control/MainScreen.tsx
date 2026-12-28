@@ -99,7 +99,7 @@ export function isTyping(target: EventTarget | null) {
 
 let lastPlayMode: PlayMode = 'music';
 let lastShowMode = false;
-// Set while the main screen comes back after a reload of the window
+// Set while the main screen comes back after a reload of the window or from the VMS editor
 let restored: ReloadState | undefined;
 const CLOSE_NOTE_MS = 4000;
 
@@ -108,7 +108,7 @@ export function currentPlayMode() {
     return lastPlayMode;
 }
 
-/** The window was reloaded while coils are open: the main screen starts as it was (ReloadState.ts) */
+/** After a reload with open coils, or back from the VMS editor: the main screen starts as it was (ReloadState.ts) */
 export function restoreMainScreen() {
     restored = loadReloadState();
     lastPlayMode = restored?.mode ?? lastPlayMode;
