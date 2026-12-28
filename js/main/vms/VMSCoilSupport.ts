@@ -8,7 +8,7 @@ import {
     FEATURE_VMS_RANGE_SCALE,
 } from "../../common/constants";
 import {EngineVMSFormat} from "../../common/PreviewEngines";
-import {FullVMSData} from "../../common/vms/VMS";
+import {BlockId, FullVMSData} from "../../common/vms/VMS";
 import {withoutDelayBlocks} from "../../common/vms/VMSDelays";
 import {withoutBurst} from "../../common/vms/VMSRanges";
 import {buildVMSMessages} from "../../common/vms/VMSWireFormat";
@@ -59,11 +59,31 @@ export function vmsSupportOf(coil: CoilID, coilName?: string): CoilVMSSupport {
 }
 
 /**
+ * The blocks numbered 1, 2, 3 … without gaps (deleting presets or blocks leaves some). The UD3 only sends back the blocks
+ * before the first empty place, so with gaps "Load from the UD3" failed.
+ */
+function withoutGaps(programs: FullVMSData): FullVMSData {
+    const old = programs.flatMap((p) => p.maps.flatMap((m) => m.blocks.map((b) => b.uid)));
+    const ids = new Map<BlockId, BlockId>([...new Set(old)].sort((a, b) => a - b).map((id, i) => [id, i + 1]));
+    return programs.map((program) => ({...program, maps: program.maps.map((map) => ({
+        ...map,
+        blocks: map.blocks.map((block) => ({
+            ...block,
+            offBlock: ids.get(block.offBlock),
+            outputBlocks: block.outputBlocks.map((id) => ids.get(id)).filter((id) => id !== undefined),
+            uid: ids.get(block.uid),
+        })),
+        // No start block: none on the UD3 (0)
+        startBlock: ids.get(map.startBlock) ?? 0,
+    }))}));
+}
+
+/**
  * The upload frames as this coil's firmware reads them. The burst length goes as it is: firmware without it ignores
  * the value (the same bytes, so nothing needs to be sent again after a firmware update).
  */
 export function vmsFramesFor(programs: FullVMSData, support: EngineVMSFormat): Buffer[] {
-    return buildVMSMessages(support.delayBlock ? programs : withoutDelayBlocks(programs),
+    return buildVMSMessages(withoutGaps(support.delayBlock ? programs : withoutDelayBlocks(programs)),
         {rangeScale: support.rangeScale});
 }
 
