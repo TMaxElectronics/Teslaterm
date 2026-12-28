@@ -1092,6 +1092,9 @@ function ControllerNumberInput(props: {onChange: (value: number) => any}) {
         }}/>;
 }
 
+// The controller in the bar under the notes, kept for the session (the track list is gone while a coil's tab shows)
+let shownLaneParam = PAN_CC;
+
 function TrackList(props: MusicPanelProps) {
     const {model} = props;
     // Live mode: the input's 16 MIDI channels, without note lanes
@@ -1108,7 +1111,11 @@ function TrackList(props: MusicPanelProps) {
     const panelHeight = useParentHeight(container);
     const tracksMinHeight = useTracksMinHeight(container);
     const normalize = planNormalize(model, props.trackUI);
-    const [laneParam, setLaneParam] = useState<number>(PAN_CC);
+    const [laneParam, setLaneParamState] = useState<number>(shownLaneParam);
+    const setLaneParam = (cc: number) => {
+        shownLaneParam = cc;
+        setLaneParamState(cc);
+    };
     // "Other CC…": asks for a controller number and adds its bar to the dropdown for this session
     const [otherConfirm, askOther] = useConfirm();
     const [, setOtherCount] = useState(0);
@@ -1312,7 +1319,8 @@ function TrackList(props: MusicPanelProps) {
                     <select className={'form-select form-select-sm tt-lane-param'} aria-label={'Bar under the notes'}
                         value={laneParam} onChange={(ev) => ev.target.value === 'other' ? pickOther() :
                             setLaneParam(Number(ev.target.value))}>
-                        {[...new Set([PAN_CC, VOLUME_CC, GLIDE_CC, ...songCcs, ...extraControllers])].map((cc) =>
+                        {/* The chosen one stays in the list if the loaded song doesn't change it */}
+                        {[...new Set([PAN_CC, VOLUME_CC, GLIDE_CC, ...songCcs, ...extraControllers, laneParam])].map((cc) =>
                             <option key={cc} value={cc}>Bar: {controllerText(cc)}</option>)}
                         <option value={'other'}>Other CC…</option>
                     </select>
