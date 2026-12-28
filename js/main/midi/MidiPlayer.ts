@@ -27,9 +27,34 @@ export function isSongStartEvent(event: MidiEvent) {
 }
 // Not sent again when jumping: the panic CCs (all sound off, reset all controllers, all notes off) would reset the
 // channel on the UD3 again after its state was sent
-const NOT_CHASED_CCS = new Set([120, 121, 123]);
+const CHANNEL_MODE_CCS = [120, 121, 123];
+// All sound off, all notes off
+const SILENCING_CCS = [120, 123];
+const SUSTAIN_CC = 64;
 const NRPN_CCS = [98, 99];
 const RPN_CCS = [100, 101];
+
+// The channel state sent when playback starts goes to the UD3s at a limited rate (MidiSendQueue): the song's clock starts
+// this much later. A few messages go at once
+const LEAD_FREE_MESSAGES = 16;
+const LEAD_MESSAGES_PER_MS = 1.5;
+const MAX_LEAD_MS = 300;
+
+function isChannelMode(event: MidiEvent) {
+    return event.type === 'controller' && CHANNEL_MODE_CCS.includes(event.controllerType);
+}
+
+/**
+ * Order of the events of one tick, over all tracks of the file: what sets up the channels comes before the notes. A
+ * later track's setup would else reach a note that already plays, or end it (CC 121 with older UD3 firmware).
+ */
+enum TickOrder {
+    channelMode,
+    // Also the note offs of notes from before
+    setup,
+    // And whatever ends a note that starts in the same tick
+    noteOn,
+}
 
 // While a song event is being played (also across the awaits on its way to the coils): when it should have happened
 // (Date.now() time). The timer that plays it fires a bit late and unevenly; the PC preview uses this time instead, so
@@ -42,51 +67,73 @@ export function playingEventTime(): number | undefined {
 
 /**
  * Plays a MIDI file in real time: every event is due at its absolute time from the tempo map, so timing doesn't drift.
- * Supports pause, resume and seek; after a seek the state of every channel (programs, controllers, pitch bend) is
- * sent again ("chased") so the song continues with the right sounds. Notes that started before the new position and
- * are still held there start again when playback continues from it (e.g. from a cue point in the middle of a note).
+ * Supports pause and jumps; wherever it starts to play, the state of every channel (programs, controllers, pitch bend) is
+ * sent first ("chased") so the song continues with the right sounds. Notes that started before that position and
+ * still sound there start again (e.g. from a cue point in the middle of a note).
  */
 export class MidiPlayer {
     public readonly tempo: TempoMap;
     private events: TimedEvent[];
     private readonly playCallback: (ev: MidiEvent) => any;
     private readonly endCallback: () => any;
-    private readonly startMs: number;
+    private readonly ignoresPedal: (channel: number) => boolean;
+    // The start of the song: 0, or the first note
+    public readonly startMs: number;
     private nextIndex = 0;
     // Date.now() at song position 0 (while playing)
     private wallAtZero = 0;
     private timer: NodeJS.Timeout | undefined;
-    private pausedAt: number | undefined;
+    private pausedAt: number | undefined = 0;
+    // Where it last started to play, and whether the notes held there still have to start
+    private startedAt = 0;
+    private heldNotesDue = false;
+    // Events from nextIndex on that were played already
+    private sentEarly = new WeakSet<MidiEvent>();
     // Playing (not stopped or paused); checked after every event, which may stop or pause the player
     private active = false;
 
     /**
      * @param skipStartSilence start at the first note instead of at 0
      * @param endCallback called when the song reached its end (not when it is stopped)
+     * @param ignoresPedal channels whose sustain pedal is not played
      */
     public constructor(
         data: MidiData, tempo: TempoMap, skipStartSilence: boolean, playCallback: (ev: MidiEvent) => any,
-        endCallback: () => any,
+        endCallback: () => any, ignoresPedal: (channel: number) => boolean,
     ) {
         this.tempo = tempo;
         this.playCallback = playCallback;
         this.endCallback = endCallback;
+        this.ignoresPedal = ignoresPedal;
         this.events = MidiPlayer.timedEvents(data, tempo);
         this.startMs = skipStartSilence ? tempo.tickToMs(tempo.firstNoteTick) : 0;
     }
 
     /** All events of the file (except tempo) with their time, in playing order */
     private static timedEvents(data: MidiData, tempo: TempoMap): TimedEvent[] {
-        const events: Array<TimedEvent & {tick: number, order: number}> = [];
+        const events: Array<TimedEvent & {tick: number, inTick: TickOrder, order: number}> = [];
         const firstNotes = firstNoteTicks(data);
         let order = 0;
         for (const track of data.tracks) {
             let tick = 0;
+            // Notes of this track that start in the current tick
+            const starting = new Set<string>();
             for (const event of track) {
                 tick += event.deltaTime;
+                if (event.deltaTime > 0) {
+                    starting.clear();
+                }
+                let inTick = isChannelMode(event) ? TickOrder.channelMode : TickOrder.setup;
+                if (event.type === 'noteOn' || event.type === 'noteOff') {
+                    const note = `${event.channel}:${event.noteNumber}`;
+                    if (event.type === 'noteOn' && event.velocity > 0) {
+                        starting.add(note);
+                    }
+                    inTick = starting.has(note) ? TickOrder.noteOn : TickOrder.setup;
+                }
                 // Tempo is handled by the tempo map
                 if (event.type !== 'setTempo') {
-                    events.push({event, ms: 0, order: order++, tick});
+                    events.push({event, inTick, ms: 0, order: order++, tick});
                 }
                 if ((event.type === 'programChange' ||
                     (event.type === 'controller' && event.controllerType === GLIDE_CC_KEY)) &&
@@ -95,8 +142,8 @@ export class MidiPlayer {
                 }
             }
         }
-        // Stable: events at the same tick keep the order of the tracks
-        events.sort((a, b) => a.tick - b.tick || a.order - b.order);
+        // Events of the same tick and kind keep the order of the tracks
+        events.sort((a, b) => a.tick - b.tick || a.inTick - b.inTick || a.order - b.order);
         events.forEach((e) => e.ms = tempo.tickToMs(e.tick));
         return events;
     }
@@ -120,12 +167,17 @@ export class MidiPlayer {
         return this.tempo.durationMs;
     }
 
-    public start() {
-        this.seekInternal(this.startMs);
-        this.wallAtZero = Date.now() - this.startMs;
-        this.pausedAt = undefined;
-        this.active = true;
-        this.schedule();
+    /**
+     * Gets ready to play from a position, paused there. Sends the channel mode messages the file has right there: with
+     * older UD3 firmware each of them resets everything on all channels, so the track state has to follow them. play()
+     * does the rest.
+     */
+    public async prepare(ms: number) {
+        this.active = false;
+        this.clearTimer();
+        this.pausedAt = Math.max(0, Math.min(this.durationMs, ms));
+        this.moveTo(this.pausedAt);
+        await Promise.all(this.setupEventsAt(this.pausedAt).filter(isChannelMode).map((event) => this.playEarly(event)));
     }
 
     public stop() {
@@ -142,35 +194,35 @@ export class MidiPlayer {
         }
     }
 
-    public resume() {
-        if (this.pausedAt !== undefined) {
-            const position = this.pausedAt;
-            this.wallAtZero = Date.now() - position;
-            this.pausedAt = undefined;
-            this.active = true;
-            // Pausing silenced the notes that were on, and the panic reset the bends and the controllers (the UD3 sets all
-            // of them back, MidiProcessor_resetMidi): e.g. a CC a VMS preset maps would stay at 0 until its next change
-            for (const event of [...this.controllersBefore(position), ...this.bendsBefore(position)]) {
-                this.playCallback(event);
-            }
-            this.playHeldNotes(position);
-            this.schedule();
+    /**
+     * Plays from the position it is paused at. First the state of every channel there (whatever silenced the notes also
+     * reset the bends and the controllers, MidiProcessor_resetMidi), then the notes: the ones held at the position and
+     * the ones that start right there. The song's clock waits until the UD3s can have the state, so these notes sound
+     * with it and together.
+     */
+    public play() {
+        if (this.pausedAt === undefined) {
+            return;
         }
+        const position = this.pausedAt;
+        const state = [...this.channelState(), ...this.setupEventsAt(position)];
+        state.forEach((event) => this.playEarly(event));
+        const lead = Math.min(MAX_LEAD_MS, Math.max(0, (state.length - LEAD_FREE_MESSAGES) / LEAD_MESSAGES_PER_MS));
+        this.wallAtZero = Date.now() + lead - position;
+        this.startedAt = position;
+        this.pausedAt = undefined;
+        this.heldNotesDue = true;
+        this.active = true;
+        this.schedule();
     }
 
-    /** Jumps to a position; keeps playing if it was playing, stays paused if it was paused */
+    /** Jumps to a position without playing (play() continues there) */
     public seek(ms: number) {
-        const target = Math.max(0, Math.min(this.durationMs, ms));
-        const playing = this.active;
+        this.active = false;
         this.clearTimer();
-        this.seekInternal(target);
-        if (playing) {
-            this.wallAtZero = Date.now() - target;
-            this.playHeldNotes(target);
-            this.schedule();
-        } else {
-            this.pausedAt = target;
-        }
+        this.pausedAt = Math.max(0, Math.min(this.durationMs, ms));
+        this.moveTo(this.pausedAt);
+        this.channelState().forEach((event) => this.playCallback(event));
     }
 
     public isPlaying() {
@@ -186,78 +238,105 @@ export class MidiPlayer {
         if (this.pausedAt !== undefined) {
             return this.pausedAt;
         }
-        return Math.min(this.durationMs, Math.max(0, Date.now() - this.wallAtZero));
+        return Math.min(this.durationMs, Math.max(this.startedAt, Date.now() - this.wallAtZero));
     }
 
     public estimatePlayedFraction() {
         return this.durationMs > 0 ? this.positionMs() / this.durationMs : 0;
     }
 
-    /** Moves to the first event at or after the target and sends the channel state of everything before it */
-    private seekInternal(target: number) {
-        const programs = new Map<number, MidiEvent>();
-        let index = 0;
-        for (; index < this.events.length && this.events[index].ms < target; index++) {
-            const event = this.events[index].event;
-            if (event.type === 'programChange') {
-                programs.set(event.channel, event);
-            }
-        }
-        this.nextIndex = index;
-        for (const event of [...programs.values(), ...this.controllersBefore(target), ...this.bendsBefore(target)]) {
-            this.playCallback(event);
-        }
+    /** The next event is the first one at or after the position */
+    private moveTo(position: number) {
+        const index = this.events.findIndex((e) => e.ms >= position);
+        this.nextIndex = index < 0 ? this.events.length : index;
+        this.sentEarly = new WeakSet();
     }
 
-    /** The last value of every controller of every channel before a position (not the channel mode messages) */
-    private controllersBefore(position: number) {
-        const controllers = new Map<string, MidiEvent>();
-        for (let i = 0; i < this.events.length && this.events[i].ms < position; i++) {
+    /** Everything but notes that is due right at the position (and not played yet) */
+    private setupEventsAt(position: number) {
+        const result: MidiEvent[] = [];
+        for (let i = this.nextIndex; i < this.events.length && this.events[i].ms <= position + SCHEDULE_SLACK_MS; i++) {
             const event = this.events[i].event;
-            if (event.type === 'controller' && !NOT_CHASED_CCS.has(event.controllerType)) {
+            if ('channel' in event && event.type !== 'noteOn' && event.type !== 'noteOff' && !this.sentEarly.has(event)) {
+                result.push(event);
+            }
+        }
+        return result;
+    }
+
+    /** Plays an event before its turn; it is left out when that comes */
+    private playEarly(event: MidiEvent) {
+        this.sentEarly.add(event);
+        return this.playCallback(event);
+    }
+
+    /** The last program, controllers (not the channel mode messages) and pitch bend of every channel so far */
+    private channelState() {
+        const programs = new Map<number, MidiEvent>();
+        const controllers = new Map<string, MidiEvent>();
+        const bends = new Map<number, MidiEvent>();
+        for (const {event} of this.events.slice(0, this.nextIndex)) {
+            if (event.type === 'programChange') {
+                programs.set(event.channel, event);
+            } else if (event.type === 'controller' && !isChannelMode(event)) {
                 controllers.set(`${event.channel}:${event.controllerType}`, event);
+            } else if (event.type === 'pitchBend') {
+                bends.set(event.channel, event);
             }
         }
         // The panic before every jump and resume left the controllers at 0 (MidiProcessor_resetMidi): only the others
         // are sent. Not volume and pan (the UD3 has other start values), nor an RPN after an NRPN (which changes it)
-        return [...controllers.values()].filter((event) => event.type === 'controller' && (
+        const changed = [...controllers.values()].filter((event) => event.type === 'controller' && (
             event.value !== 0 || event.controllerType === VOLUME_CC_KEY || event.controllerType === PAN_CC_KEY ||
             (RPN_CCS.includes(event.controllerType) &&
                 NRPN_CCS.some((cc) => controllers.has(`${event.channel}:${cc}`)))
         ));
+        return [...programs.values(), ...changed, ...bends.values()];
     }
 
-    /** The last pitch bend of every channel before a position */
-    private bendsBefore(position: number) {
-        const bends = new Map<number, MidiEvent>();
-        for (let i = 0; i < this.events.length && this.events[i].ms < position; i++) {
-            const event = this.events[i].event;
-            if (event.type === 'pitchBend') {
-                bends.set(event.channel, event);
-            }
-        }
-        return [...bends.values()];
-    }
-
-    /** Note on for every note that started before `position` and is still held there */
-    private playHeldNotes(position: number) {
-        const held = new Map<string, MidiEvent>();
-        for (let i = 0; i < this.events.length && this.events[i].ms < position; i++) {
-            const event = this.events[i].event;
+    /**
+     * The notes that sound at the position: note on for every one that is still held, with its note off right behind it
+     * if only the sustain pedal holds it (the pedal's state was sent before)
+     */
+    private heldNotes(): MidiEvent[] {
+        const held = new Map<string, {on: MidiEvent, off?: MidiEvent}>();
+        const pedals = new Set<number>();
+        for (const {event} of this.events.slice(0, this.nextIndex)) {
             if (event.type === 'noteOn' && event.velocity > 0) {
-                held.set(`${event.channel}:${event.noteNumber}`, event);
+                held.set(`${event.channel}:${event.noteNumber}`, {on: event});
             } else if (event.type === 'noteOff' || event.type === 'noteOn') {
-                held.delete(`${event.channel}:${event.noteNumber}`);
+                const key = `${event.channel}:${event.noteNumber}`;
+                const note = held.get(key);
+                if (note && pedals.has(event.channel) && !this.ignoresPedal(event.channel)) {
+                    note.off = event;
+                } else {
+                    held.delete(key);
+                }
+            } else if (event.type === 'controller' && event.controllerType === SUSTAIN_CC) {
+                if (event.value >= 64) {
+                    pedals.add(event.channel);
+                } else {
+                    pedals.delete(event.channel);
+                    held.forEach((note, key) => {
+                        if (note.off && 'channel' in note.on && note.on.channel === event.channel) {
+                            held.delete(key);
+                        }
+                    });
+                }
+            } else if (event.type === 'controller' && SILENCING_CCS.includes(event.controllerType)) {
+                // The UD3 silences all channels
+                held.clear();
             }
         }
-        const due = this.wallAtZero + position;
-        for (const event of held.values()) {
-            eventTime.run(due, () => this.playCallback(event));
-        }
+        return [...held.values()].flatMap(({on, off}) => off ? [on, off] : [on]);
     }
 
     private schedule() {
         this.clearTimer();
+        if (this.heldNotesDue) {
+            this.timer = setTimeout(() => this.runDue(), Math.max(0, this.wallAtZero + this.startedAt - Date.now()));
+            return;
+        }
         if (this.nextIndex >= this.events.length) {
             this.timer = setTimeout(() => this.finish(), Math.max(0, this.durationMs - this.positionMs()));
             return;
@@ -268,9 +347,17 @@ export class MidiPlayer {
 
     private runDue() {
         this.timer = undefined;
+        if (this.heldNotesDue) {
+            this.heldNotesDue = false;
+            const due = this.wallAtZero + this.startedAt;
+            this.heldNotes().forEach((event) => eventTime.run(due, () => this.playCallback(event)));
+        }
         const now = Date.now() - this.wallAtZero + SCHEDULE_SLACK_MS;
         while (this.active && this.nextIndex < this.events.length && this.events[this.nextIndex].ms <= now) {
             const next = this.events[this.nextIndex++];
+            if (this.sentEarly.has(next.event)) {
+                continue;
+            }
             eventTime.run(this.wallAtZero + next.ms, () => this.playCallback(next.event));
         }
         if (this.active) {

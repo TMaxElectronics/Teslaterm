@@ -28,10 +28,22 @@ async function resendTrackState(atMs?: number) {
     await getMixer()?.resendChannelState(atMs).catch((e) => console.error('Sending the track state', e));
 }
 
+// Counts the starts and pauses: a start that still waits for the track state is given up by the next one
+let playRequests = 0;
+
+/** Plays from a position with the state every track has there */
+async function playFrom(player: MidiPlayer, atMs: number) {
+    const request = ++playRequests;
+    await player.prepare(atMs);
+    await resendTrackState(player.positionMs());
+    if (player === activeMidiPlayer && request === playRequests) {
+        player.play();
+    }
+}
+
 export async function startCurrentMidiFile() {
     const startAt = media_state.takeStartPosition();
-    await resendTrackState(startAt);
-    activeMidiPlayer = new MidiPlayer(
+    const player = new MidiPlayer(
         currentMidiFile,
         currentTempoMap,
         startAt === 0 && isMulticoil() && getUIConfig().syncedConfig.showmodeOptions.skipInitialSilence,
@@ -42,45 +54,32 @@ export async function startCurrentMidiFile() {
                 media_state.finishSong();
             }
         },
+        isSustainOff,
     );
-    activeMidiPlayer.start();
-    if (startAt > 0) {
-        activeMidiPlayer.seek(startAt);
-    }
+    activeMidiPlayer = player;
+    await playFrom(player, startAt > 0 ? startAt : player.startMs);
     ipcs.misc.updateMediaInfo();
 }
 
 /** Pause, resume and seek of the MIDI player (PlayerState's MediaControls) */
 export const midiControls = {
     pause: () => {
+        ++playRequests;
         activeMidiPlayer?.pause();
         stopMidiOutput();
     },
     position: () => activeMidiPlayer?.positionMs() ?? 0,
     resume: () => {
-        const player = activeMidiPlayer;
-        void resendTrackState().then(() => {
-            if (player === activeMidiPlayer) {
-                player?.resume();
-            }
-        });
+        if (activeMidiPlayer) {
+            void playFrom(activeMidiPlayer, activeMidiPlayer.positionMs());
+        }
     },
     seek: (ms: number) => {
         // Notes that were on would hang otherwise; the panic also resets the track state, so that is sent again
         // before the player sends the file's channel state at the new position
         stopMidiOutput();
         if (activeMidiPlayer?.isPlaying()) {
-            const player = activeMidiPlayer;
-            player.pause();
-            void resendTrackState(ms).then(() => {
-                if (player === activeMidiPlayer) {
-                    player.seek(ms);
-                    player.resume();
-                    // The update sent with the jump had the old position (the player was paused there meanwhile):
-                    // the screen (playhead, preset dropdowns, glide fader) would follow it until the next update
-                    ipcs.misc.updateMediaInfo();
-                }
-            });
+            void playFrom(activeMidiPlayer, ms);
         } else {
             activeMidiPlayer?.seek(ms);
         }
