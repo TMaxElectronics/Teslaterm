@@ -1,6 +1,6 @@
 {
   "name": "teslaterm",
-  "version": "0.1.0",
+  "version": "5.0.0",
   "scripts": {
     "tsc": "tsc --build --incremental",
     "start": "npm run tsc && node ud3synth/build.js --if-needed && electron .",
