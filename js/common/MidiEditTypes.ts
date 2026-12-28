@@ -26,7 +26,7 @@ export type MidiEditRequest =
     // Sets every track's preset to the first one (channel 10 to a drum preset if there is one); a song setting
     {kind: 'resetPresets'} |
     // Replaces a controller's values of the track (pan, volume, glide time, any CC) from fromMs to toMs by these (drawn
-    // on the lane); the file's value continues after toMs (carry: the last drawn value holds until the next change).
+    // on the lane); the file's value continues after toMs (carry: the last drawn value holds to the end of the song).
     // toMs undefined: up to the end of the song. No points: removes the value(s) at fromMs
     {kind: 'ccRange', channel: number, cc: number, fromMs: number, toMs?: number, carry?: boolean,
         points: Array<{ms: number, value: number}>} |

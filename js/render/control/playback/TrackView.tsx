@@ -432,9 +432,9 @@ export function controllerValueText(cc: number, value: number) {
 /**
  * A track's pan, volume or other controller as a tall curve to draw on (pan: top is left; else top is 127). Dragging
  * paints the value over the time it covers; releasing writes it into the file (onDrawn): after the drawn part the line
- * returns to what it was there. Dragging with the right button keeps the last drawn value instead (carry), up to the
- * next change. A click without dragging sets the value from there to the next change. Right-clicking a change, or
- * Delete while the mouse is on it, removes it (onRemove). Only while the song is stopped.
+ * returns to what it was there. Dragging with the right button keeps the last drawn value instead (carry), to the end
+ * of the song (the later changes go). A click without dragging sets the value from there to the next change.
+ * Right-clicking a change, or Delete while the mouse is on it, removes it (onRemove). Only while the song is stopped.
  */
 export function ControllerDrawLane(props: {
     timeline: SongTimeline, cc: number, view: TrackViewWindow, enabled: boolean,
@@ -516,7 +516,9 @@ export function ControllerDrawLane(props: {
             const keys = [...drawn.keys()].sort((a, b) => a - b);
             const from = keys[0];
             const to = keys[keys.length - 1];
-            curve(values.filter((p) => p.ms < from || p.ms > to), 0.35);
+            // With the right button the later changes go
+            curve(values.filter((p) => p.ms < from || (!carry.current && p.ms > to)), 0.35,
+                carry.current ? from : undefined);
             // Normal drawing ends where the mouse went; with the right button the last value goes on
             curve(keys.map((ms) => ({ms, value: drawn.get(ms)})), 1, carry.current ? undefined : to + DRAW_STEP_MS);
             // The value under the mouse
@@ -535,7 +537,7 @@ export function ControllerDrawLane(props: {
             const point = hovered !== undefined ? values[hovered] : undefined;
             if (!point && props.enabled) {
                 ctx.fillStyle = text;
-                ctx.fillText('Right-drag keeps the last value', width - 6, textY);
+                ctx.fillText('Right-drag keeps the last value to the end', width - 6, textY);
             }
             if (point) {
                 ctx.strokeStyle = strong;
@@ -595,7 +597,7 @@ export function ControllerDrawLane(props: {
         tabIndex={0}
         className={'tt-lane tt-lane-draw' + (props.enabled ? '' : ' tt-lane-draw-off')}
         style={{height: DRAW_H}}
-        aria-label={'Draw the values; right-drag keeps the last value afterwards'}
+        aria-label={'Draw the values; right-drag keeps the last value to the end'}
         onContextMenu={(ev) => {
             // The right button draws here (no track menu)
             ev.preventDefault();

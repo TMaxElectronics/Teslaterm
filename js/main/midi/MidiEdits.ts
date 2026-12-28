@@ -300,8 +300,8 @@ const editEffects = new WeakMap<object, {undo: () => any, redo: () => any}>();
 
 /**
  * Values drawn on a track's lane (pan, volume, glide time, any CC): they replace the file's from fromMs to toMs; after
- * toMs the value the line had there before returns, unless `carry` (the last drawn value holds until the next change
- * the file already has). No points: removes the file's value(s) at fromMs (a point removed on the lane).
+ * toMs the value the line had there before returns, unless `carry`: then the last drawn value holds to the end of
+ * the song (the controller's later changes on the channel are removed, in the same undo step). No points: removes the file's value(s) at fromMs (a point removed on the lane).
  * - Pan: the file's pans play from then on, not a fixed pan of the knob.
  * - Volume: a modifier on top of the Volume knob (MixerState.fileVolumeFactor). On a track that doesn't fade yet the
  *   line is at 100 % everywhere: the file's volumes of the channel become one full volume (CC 7 = 127) at the start
@@ -322,7 +322,8 @@ function drawController(request: {channel: number, cc: number, fromMs: number, t
     }
     const mixer = getMixer();
     let fromTick = msToTick(request.fromMs);
-    const toTick = request.toMs === undefined ? Number.POSITIVE_INFINITY : msToTick(request.toMs);
+    // carry: the last drawn value holds to the end of the song (the controller's later changes go)
+    const toTick = request.toMs === undefined || request.carry ? Number.POSITIVE_INFINITY : msToTick(request.toMs);
     let points = request.points.map((p) => ({tick: msToTick(p.ms), value: p.value}));
     // The value after the drawn range (undefined: the file's, see replaceCcRange)
     let restore: ((fileValue: number | undefined) => number | undefined) | undefined;
@@ -364,9 +365,6 @@ function drawController(request: {channel: number, cc: number, fromMs: number, t
             points = points.filter((p) => p.tick > first);
             fromTick = Math.max(fromTick, first + 1);
         }
-    }
-    if (request.carry) {
-        restore = () => undefined;
     }
     const done = editData((data) => {
         if (toFullVolume) {
