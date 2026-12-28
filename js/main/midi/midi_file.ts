@@ -675,6 +675,7 @@ function updateMixerState(mixer: SavedMixerState): LoadedMixerState {
             name: trackByChannel.has(id) ? nameByTrack.get(trackByChannel.get(id)) : undefined,
         })),
         faders: mixer,
+        fileVolumes: volumeByChannel,
     };
     // A program number beyond the loaded presets gets no preset: it plays the first one (MidiRedirector.ts), and the
     // file counts as not prepared until a preset is chosen (midiPresetProblem)

@@ -46,6 +46,8 @@ export class MixerState {
     // Tracks that fade (the file changes their volume after their first note): the file's volume (CC 7 value) the
     // player last sent, or that is in effect where playback starts or jumps to; the track's volume scales it
     private readonly fileVolumes = new Map<ChannelID, number>();
+    // The file's own volume of the other tracks, in percent: what their volume is without a setting
+    private startVolumes = new Map<ChannelID, number>();
     private readonly volumes: VolumeMap = new VolumeMap();
     // See songSettingsApplied
     private songLoads = 0;
@@ -216,6 +218,10 @@ export class MixerState {
         this.fileGlides.clear();
         glides.forEach((value, channel) => this.fileGlides.set(channel, value));
         this.syncFaderStatesToRenderer();
+    }
+
+    public setStartVolumes(volumes?: Map<ChannelID, number>) {
+        this.startVolumes = new Map(volumes);
     }
 
     public setProgramForFader(fader: FaderID, program: number) {
@@ -595,7 +601,10 @@ export class MixerState {
                           glide?: number): TrackInfo => {
             const perCoil: {[coil: number]: any} = {};
             forEachCoil((coil) => perCoil[coil] = this.volumes.getVolumeSetting({coil, channel: id}));
-            return {glide, id, name, pan, perCoil, program, volume: this.volumes.getVolumeSetting({channel: id})};
+            return {
+                fileVolume: this.startVolumes.get(id as ChannelID), glide, id, name, pan, perCoil, program,
+                volume: this.volumes.getVolumeSetting({channel: id}),
+            };
         };
         const tracks: TrackInfo[] = [];
         if (media_state.type !== MediaFileType.none || media_state.live) {

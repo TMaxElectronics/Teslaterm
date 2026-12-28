@@ -58,6 +58,7 @@ import {loadReloadState, ReloadState, saveReloadState} from "./ReloadState";
 import {SetupAssistant} from "./SetupAssistant";
 import {getTuneStore} from "./tune/TuneStore";
 import {TopBar} from "./TopBar";
+import {VolumeQuestion} from "./VolumeQuestion";
 import {getScopeStore} from "./scope/ScopeStore";
 import {isShortcut, ShortcutAction, shortcutText} from "./Shortcuts";
 
@@ -268,6 +269,7 @@ export function MainScreen(props: MainScreenProps) {
     // sending a coil's volume stops running TR.
     const anyCoilSolo = props.coils.some((c) => ui(c).solo);
     const seededCoilSong = useRef(restored?.songLoad);
+    const songBefore = useRef(restored?.songLoad);
     const sentCoilMute = useRef(new Map<CoilID, boolean>());
     const sentUserCoilMute = useRef(new Map<CoilID, boolean>());
     useEffect(() => {
@@ -994,6 +996,7 @@ export function MainScreen(props: MainScreenProps) {
             advancedOptions={props.config.advancedOptions}
         />
         {confirmDialog}
+        <VolumeQuestion model={model} standard={standard} trRunning={trRunning} askedSong={songBefore.current}/>
         {!showMode && <FibernetRecoveryDialog
             coils={fibernetCoils}
             recover={closeSessionForRecovery}

@@ -1903,6 +1903,14 @@
 
 .tt-check-row .form-check-input { margin: 0; }
 
+/* Once / always, side by side */
+.tt-volume-question {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+}
+
+.tt-volume-question .btn { width: 100%; }
+
 .tt-gauge-groups {
     display: flex;
     flex-direction: column;

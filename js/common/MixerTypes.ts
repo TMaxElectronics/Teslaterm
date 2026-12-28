@@ -23,6 +23,8 @@ export interface TrackInfo {
     glide?: number;
     // The track's own volume (applies to all coils)
     volume: VolumeSetting;
+    // The volume the song's file gives the track (CC 7) in percent, if it does
+    fileVolume?: number;
     // Per coil: muted = the track does not play on that coil
     perCoil: {[coil: number]: VolumeSetting};
 }

@@ -75,6 +75,7 @@ function applyMixerState(state: LoadedMixerState, song: string) {
             `Channel ${typeof channel.id === 'number' ? channel.id + 1 : channel.id}`);
     }
     mixer.setChannelNames(channelNames);
+    mixer.setStartVolumes(state.fileVolumes);
     mixer.setProgramsByVoice(channelPrograms);
     applyCoilMixerState(mixer, undefined, state.faders.masterSettings);
     const coilMutes: {[coil: number]: boolean} = {};
@@ -138,6 +139,8 @@ async function doPrecount() {
 export interface LoadedMixerState {
     faders: SavedMixerState;
     channels: Array<{id: number, name?: string}>;
+    // The file's own track volumes (CC 7) in percent
+    fileVolumes?: Map<ChannelID, number>;
 }
 
 /** Pause and seek, for players that support them (MIDI and SID) */
@@ -192,6 +195,7 @@ export class PlayerState {
     private liveInt = false;
     // The loaded song's tracks and settings key, while Live mode has the mixer
     private songChannels: LoadedMixerState['channels'] = [];
+    private songFileVolumes: LoadedMixerState['fileVolumes'];
     private songKey = '';
     private typeInt: MediaFileType;
     private startCallback: (() => Promise<void>) | undefined = undefined;
@@ -332,7 +336,10 @@ export class PlayerState {
             liveInputStopped();
             if (this.typeInt !== undefined && this.typeInt !== MediaFileType.none) {
                 await setSynthForAllCoils(this.typeInt);
-                applyMixerState({channels: this.songChannels, faders: copySongSettings(this.songKey)}, this.songKey);
+                applyMixerState({
+                    channels: this.songChannels, faders: copySongSettings(this.songKey),
+                    fileVolumes: this.songFileVolumes,
+                }, this.songKey);
             } else {
                 getMixer()?.resetBeforeSongLoad();
             }
@@ -373,6 +380,7 @@ export class PlayerState {
         const mixerBaseState = copySongSettings(this.settingsKey);
         const loadedState = adjustMixerState(mixerBaseState);
         this.songChannels = loadedState.channels;
+        this.songFileVolumes = loadedState.fileVolumes;
         if (this.liveInt) {
             // Live mode keeps the mixer; the song's settings apply when Live mode ends
             this.settingsKey = LIVE_SETTINGS_KEY;
