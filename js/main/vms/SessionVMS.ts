@@ -323,6 +323,26 @@ export function sendUploadProblems() {
     ipcs.misc.sendVMSUploadProblems([...uploadProblems.values()]);
 }
 
+/**
+ * Why a transfer failed, for the alarm list: a frame without an answer (withTimeout), frames dropped when the MIN
+ * transport restarts (TransportFIFO.reset: no answer for a while, or the UD3 restarted), else the error's own text
+ */
+function transferReason(e: unknown) {
+    const text = e instanceof Error ? e.message : String(e);
+    if (/timeout expired|timed out/i.test(text)) {
+        return 'the UD3 stopped answering';
+    }
+    return /resetting min fifo/i.test(text) ? 'the connection to the UD3 was interrupted' : text;
+}
+
+/*
+ * The alarm list gets one entry when a transfer starts, one when it is done and a warning if it fails (user
+ * 2026-12-28: "Info for transfer started & finished, warning for aborted or error"), no progress entries.
+ */
+function logTransfer(coil: CoilID, message: string, level: ToastSeverity = ToastSeverity.info) {
+    ipcs.coilMisc(coil).openToast('VMS', message, level);
+}
+
 /** Sends the presets to one coil (unless it is armed). Resolves to true if the coil acknowledged all of them. */
 function uploadTo(coil: CoilID, programs: FullVMSData): Promise<boolean> {
     // One upload per coil at a time; a second request waits for the first and then sends the current presets
@@ -362,6 +382,8 @@ async function doUpload(coil: CoilID, programs: FullVMSData): Promise<boolean> {
     showFirmwareLimits(coil, coilName, programs, support);
     let lastCurrent = 0;
     let lastTotal = 1;
+    const name = session.name;
+    logTransfer(coil, `Sending the presets "${name}"`);
     ipcs.misc.sendVMSProgress({
         current: 0, operation: 'upload', state: 'running', target: coilName, total: 1,
     });
@@ -378,9 +400,12 @@ async function doUpload(coil: CoilID, programs: FullVMSData): Promise<boolean> {
         ipcs.misc.sendVMSProgress({
             detail: String(e), current: 0, operation: 'upload', state: 'error', target: coilName, total: 1,
         });
-        if (getOptionalUD3Connection(coil) === connection) {
+        const lost = getOptionalUD3Connection(coil) !== connection;
+        if (!lost) {
             setUploadProblem(coil, {coil, coilName, detail: String(e), reason: 'failed'});
         }
+        logTransfer(coil, `Sending the presets "${name}" failed: ${lost ? 'the connection was lost' :
+            transferReason(e)}`, ToastSeverity.warning);
         return false;
     }
     setVMSSentHash(coil, hash);
@@ -389,6 +414,7 @@ async function doUpload(coil: CoilID, programs: FullVMSData): Promise<boolean> {
     ipcs.misc.sendVMSProgress({
         current: lastCurrent, operation: 'upload', state: 'done', target: coilName, total: lastTotal,
     });
+    logTransfer(coil, `Sent the presets "${name}"`);
     return true;
 }
 
@@ -427,9 +453,7 @@ export async function retryUpload(coil: CoilID) {
         // Telemetry shows the new state a moment later; the upload doesn't wait for it
         setUD3State(coil, {...getUD3State(coil), busActive: false});
     }
-    if (await uploadTo(coil, session.programs)) {
-        ipcs.coilMisc(coil).openToast('VMS', `Sent the presets "${session.name}"`, ToastSeverity.info);
-    }
+    await uploadTo(coil, session.programs);
     // The banner re-enables its button with the current list, also if nothing changed
     sendUploadProblems();
 }
@@ -489,8 +513,8 @@ async function checkCoilVMSEmpty(coil: CoilID, connection: ReturnType<typeof get
 }
 
 export async function answerVMSSync(coil: CoilID, send: boolean) {
-    if (send && await uploadTo(coil, session.programs)) {
-        ipcs.coilMisc(coil).openToast('VMS', `Sent the presets "${session.name}"`, ToastSeverity.info);
+    if (send) {
+        await uploadTo(coil, session.programs);
     }
 }
 
@@ -502,6 +526,7 @@ export async function loadVMSFromCoil(coil: CoilID) {
         return;
     }
     const coilName = connection.getUDName() || `Coil ${coil + 1}`;
+    logTransfer(coil, `Loading the presets from ${coilName}`);
     ipcs.misc.sendVMSProgress({
         current: 0, operation: 'download', state: 'running', target: coilName, total: 0,
     });
@@ -535,7 +560,8 @@ export async function loadVMSFromCoil(coil: CoilID) {
         ipcs.misc.sendVMSProgress({
             current: 1, operation: 'download', state: 'done', target: coilName, total: 1,
         });
-        ipcs.coilMisc(coil).openToast('VMS', `Loaded ${programs.length} VMS programs from ${coilName}` +
+        ipcs.coilMisc(coil).openToast('VMS', `Loaded ${programs.length} VMS program${programs.length > 1 ? 's' : ''} ` +
+            `from ${coilName}` +
             (jumps.length > 0 ? `; ${jumps.length} waiting Jump${jumps.length > 1 ? 's' : ''} of its older ` +
                 `firmware now ${jumps.length > 1 ? 'have' : 'has'} a Delay block` : ''),
             ToastSeverity.info);
@@ -544,7 +570,7 @@ export async function loadVMSFromCoil(coil: CoilID) {
         ipcs.misc.sendVMSProgress({
             detail: String(e), current: 0, operation: 'download', state: 'error', target: coilName, total: 1,
         });
-        ipcs.coilMisc(coil).openToast('VMS', `Could not load the VMS presets from ${coilName}: ${e}`, ToastSeverity.error);
+        logTransfer(coil, `Loading the presets from ${coilName} failed: ${transferReason(e)}`, ToastSeverity.warning);
     }
 }
 
