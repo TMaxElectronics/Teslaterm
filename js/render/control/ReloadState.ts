@@ -13,10 +13,13 @@ const STORAGE_KEY = 'tt.main-screen';
 export interface ReloadState {
     alarms: AlarmEntry[];
     coilUI: Array<[CoilID, CoilUIState]>;
+    connected?: CoilID[];
     // Standard view: all tracks play the first preset
     forceDefault: boolean;
     mode: PlayMode;
     showMode: boolean;
+    // The song (MixerSnapshot.songLoad) the coil mutes belong to
+    songLoad?: number;
     trTargets: CoilID[];
 }
 

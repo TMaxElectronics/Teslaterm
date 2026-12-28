@@ -68,10 +68,14 @@ function applyMixerState(state: LoadedMixerState) {
     mixer.setChannelNames(channelNames);
     mixer.setProgramsByVoice(channelPrograms);
     applyCoilMixerState(mixer, undefined, state.faders.masterSettings);
+    const coilMutes: {[coil: number]: boolean} = {};
     for (const [coilName, settings] of Object.entries(state.faders.coilSettings)) {
         const coil = findCoilByName(coilName);
         if (coil !== undefined) {
             applyCoilMixerState(mixer, coil, settings);
+            if (settings.masterSetting?.muted !== undefined) {
+                coilMutes[coil] = settings.masterSetting.muted;
+            }
         }
     }
     (state.faders.channelPans || []).forEach((pan, channel) => {
@@ -92,7 +96,7 @@ function applyMixerState(state: LoadedMixerState) {
             }
         }
     });
-    mixer.songSettingsApplied();
+    mixer.songSettingsApplied(coilMutes);
 }
 
 async function doPrecount() {

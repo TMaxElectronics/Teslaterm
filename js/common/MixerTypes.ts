@@ -35,6 +35,8 @@ export interface MixerSnapshot {
     // Counts the songs whose mixer settings were applied completely: the screen takes a song's track mutes from the
     // snapshot this changes in (an earlier one can still hold the previous song's tracks)
     songLoad?: number;
+    // Coils whose mute is saved with that song (others keep theirs)
+    songCoilMutes?: {[coil: number]: boolean};
 }
 
 export type MixerLayer = CoilID | 'coilMaster' | 'voiceMaster';

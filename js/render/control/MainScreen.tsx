@@ -231,6 +231,8 @@ export function MainScreen(props: MainScreenProps) {
         log(alarmLevel(toast.level), text, coil, toast.mergeKey);
     });
     const lastConnection = useRef(new Map<CoilID, ConnectionStatus>());
+    // Back from a reload or the VMS editor: coils that were connected are not logged as connected again
+    const knownConnected = useRef(new Set(restored?.connected));
     useEffect(() => {
         for (const coil of coils) {
             const previous = lastConnection.current.get(coil.id);
@@ -238,7 +240,9 @@ export function MainScreen(props: MainScreenProps) {
                 lastConnection.current.set(coil.id, coil.connection);
                 // Lost connections are reported by the main process already
                 if (coil.connection === ConnectionStatus.CONNECTED) {
-                    log('info', 'Connected', coil.id);
+                    if (!knownConnected.current.delete(coil.id)) {
+                        log('info', 'Connected', coil.id);
+                    }
                 } else if (coil.connection === ConnectionStatus.IDLE && previous === ConnectionStatus.CONNECTED) {
                     log('info', 'Disconnected', coil.id);
                 }
@@ -257,21 +261,56 @@ export function MainScreen(props: MainScreenProps) {
     // Notes from main in the same place (e.g. the first program pick on a track with several program changes)
     useIPCListener(IPC_CONSTANTS_TO_RENDERER.noteFlash, (note: {text: string, ms: number}) => flash(note.text, note.ms));
 
-    // Effective mute of the coils: muted by hand, or another coil is soloed
+    // Coil mutes work like the track mutes below: a mute saved with the song is taken over when the song is loaded, the
+    // user's own mute is saved, the effective one (another coil is soloed) only applies now. Only changes are sent:
+    // sending a coil's volume stops running TR.
     const anyCoilSolo = props.coils.some((c) => ui(c).solo);
+    const seededCoilSong = useRef(restored?.songLoad);
     const sentCoilMute = useRef(new Map<CoilID, boolean>());
+    const sentUserCoilMute = useRef(new Map<CoilID, boolean>());
+    useEffect(() => {
+        if (mixer.songLoad === undefined) {
+            return;
+        }
+        const newSong = seededCoilSong.current !== mixer.songLoad;
+        seededCoilSong.current = mixer.songLoad;
+        const saved = new Map<CoilID, boolean>();
+        for (const coil of props.coils) {
+            const volume = mixer.coils[coil];
+            if (!volume || (!newSong && sentCoilMute.current.has(coil))) {
+                continue;
+            }
+            const muted = (newSong ? mixer.songCoilMutes?.[coil] : undefined) ?? ui(coil).muted;
+            saved.set(coil, muted);
+            sentUserCoilMute.current.set(coil, muted);
+            sentCoilMute.current.set(coil, volume.muted);
+        }
+        if (saved.size > 0) {
+            setUIStates((old) => {
+                const result = new Map(old);
+                saved.forEach((muted, coil) => result.set(coil, {...(old.get(coil) || DEFAULT_COIL_UI), muted}));
+                return result;
+            });
+        }
+    }, [mixer, props.coils]);
     useEffect(() => {
         for (const coil of props.coils) {
-            const muted = ui(coil).muted || (anyCoilSolo && !ui(coil).solo);
+            if (!sentCoilMute.current.has(coil)) {
+                continue;
+            }
+            const own = ui(coil).muted;
+            if (sentUserCoilMute.current.get(coil) !== own) {
+                sentUserCoilMute.current.set(coil, own);
+                sentCoilMute.current.set(coil, own);
+                actions.setVolume({coil}, {muted: own});
+            }
+            const muted = own || (anyCoilSolo && !ui(coil).solo);
             if (sentCoilMute.current.get(coil) !== muted) {
                 sentCoilMute.current.set(coil, muted);
-                // After a reload the coils have it already (sending it again would stop running TR)
-                if (!restored) {
-                    actions.setVolume({coil}, {muted});
-                }
+                actions.setVolumeTemporary({coil}, {muted});
             }
         }
-    }, [uiStates, props.coils]);
+    }, [uiStates]);
 
     // Track mute/solo, reset for every song; seeded from the stored mute state of the song
     const [trackUI, setTrackUIState] = useState(new Map<string, TrackUIState>());
@@ -752,8 +791,12 @@ export function MainScreen(props: MainScreenProps) {
     }, [forceDefault]);
     // For a reload of the window
     useEffect(() => saveReloadState({
-        alarms, coilUI: [...uiStates], forceDefault, mode, showMode, trTargets: [...trTargets],
-    }), [alarms, uiStates, forceDefault, mode, showMode, trTargets]);
+        alarms, coilUI: [...uiStates], connected: coils.filter(isConnected).map((c) => c.id), forceDefault, mode,
+        showMode, songLoad: seededCoilSong.current, trTargets: [...trTargets],
+    }), [
+        alarms, uiStates, forceDefault, mode, showMode, trTargets, mixer.songLoad,
+        coils.map((c) => c.connection).join(),
+    ]);
     useEffect(() => {
         restored = undefined;
     }, []);

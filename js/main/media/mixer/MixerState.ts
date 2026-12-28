@@ -49,6 +49,7 @@ export class MixerState {
     private readonly volumes: VolumeMap = new VolumeMap();
     // See songSettingsApplied
     private songLoads = 0;
+    private songCoilMutes: {[coil: number]: boolean} = {};
     private currentLayer: MixerLayer = 'coilMaster';
     private readonly changedVolumes = new Map<VolumeChannel, Set<CoilID>>();
     // Volumes marked since the last tick (changedVolumes also holds the ones waiting for an earlier send)
@@ -599,11 +600,15 @@ export class MixerState {
                 tracks.push(trackFor('sidSpecial', 'Noise'));
             }
         }
-        return {coils, master: this.volumes.getVolumeSetting({}), songLoad: this.songLoads, tracks};
+        return {
+            coils, master: this.volumes.getVolumeSetting({}), songCoilMutes: this.songCoilMutes,
+            songLoad: this.songLoads, tracks,
+        };
     }
 
     /** A song's mixer settings (tracks, mutes, programs) are all applied now (media_player.applyMixerState) */
-    public songSettingsApplied() {
+    public songSettingsApplied(coilMutes: {[coil: number]: boolean}) {
+        this.songCoilMutes = coilMutes;
         ++this.songLoads;
         this.sendFullState();
     }
