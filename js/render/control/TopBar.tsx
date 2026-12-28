@@ -5,7 +5,8 @@ import {ColorPalette, MainView} from "../../common/UIConfig";
 import {TTDropdown} from "../TTDropdown";
 import {Hint, Icon} from "../TTWidgets";
 import {actions} from "./Actions";
-import {busVoltage, CoilInfo, coilName, isArmed, isConnected} from "./CoilModel";
+import {coilLinkLost} from "./CoilLink";
+import {busVoltage, CoilInfo, coilName, isArmed, isConnected, withLastMeters} from "./CoilModel";
 
 // Above this bus voltage a coil is not safe to touch, armed or not (SELV limit). The Tune view asks before it sweeps
 // above it.
@@ -132,6 +133,9 @@ export function TopBar(props: TopBarProps) {
     const anyArmed = anyArmedNow && !disarmClicked;
     // Coils whose bus is above the SELV limit (still charged after disarming, or charged without arming)
     const charged = model.coils.filter((coil) => (busVoltage(coil)?.value ?? 0) > SELV_LIMIT_V).map((coil) => coilName(coil));
+    // Coils whose link was lost while armed or charged: nobody knows their bus now, so they don't count as safe
+    const lostLive = model.coils.filter((coil) => coilLinkLost(model, coil) && (coil.ud.busActive ||
+        (busVoltage(withLastMeters(coil, true))?.value ?? 0) > SELV_LIMIT_V)).map((coil) => coilName(coil));
     // A paused song counts too: switching modes would change what Play does when it continues
     const outputRunning = isPlaying(model.media) || isPaused(model.media) || props.trRunning;
     const setMode = (mode: PlayMode) => {
@@ -305,9 +309,10 @@ export function TopBar(props: TopBarProps) {
                     <Icon name={'plug'}/> Disconnect all coils
                 </Dropdown.Item>}
         </TTDropdown>
-        {anyArmedNow || charged.length > 0 ?
+        {anyArmedNow || charged.length > 0 || lostLive.length > 0 ?
             <Hint placement={'bottom'} hint={anyArmedNow ? 'At least one coil is armed (bus charged)' :
-                `Bus above ${SELV_LIMIT_V} V on ${charged.join(', ')}: not safe to touch`}>
+                charged.length > 0 ? `Bus above ${SELV_LIMIT_V} V on ${charged.join(', ')}: not safe to touch` :
+                    `No link to ${lostLive.join(', ')}, which was armed or charged: not safe to touch`}>
                 <div className={'tt-safety tt-safety-live'}><Icon name={'lightning-charge-fill'}/>Energised</div>
             </Hint> :
             <Hint placement={'bottom'} hint={`No coil is armed and every bus is below ${SELV_LIMIT_V} V`}>
