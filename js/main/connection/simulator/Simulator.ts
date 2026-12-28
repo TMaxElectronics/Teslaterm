@@ -10,6 +10,7 @@ import {locateSimProgram} from "../../../common/SimProgram";
 import {ToastSeverity} from "../../../common/IPCConstantsToRenderer";
 import {ipcs} from "../../ipc/IPCProvider";
 import {getCoilCache, setLastSimProgram} from "../../UIConfigHandler";
+import {disconnectFrom} from "../connection";
 import {connectStep} from "../ConnectSteps";
 import {autoSimProgram, ensureAutoSimulator} from "./SimBuild";
 
@@ -20,7 +21,9 @@ import {autoSimProgram, ensureAutoSimulator} from "./SimBuild";
  * is copied into the simulator's working folder in WSL and started there). Each coil gets its own simulator
  * in a fresh working folder (its EEPROM files), on a UDP port the system picks (the simulator prints
  * "UD3SIM_PORT=<n>"); Teslaterm then connects to it like to a network UD3. A simulator keeps running while its coil
- * reconnects and is stopped when the coils are closed (back to the connect screen) or Teslaterm quits.
+ * reconnects and is stopped when the coils are closed (back to the connect screen) or Teslaterm quits. One that stops by
+ * itself is started again in the same folder (what was saved to its EEPROM is still there) and on the same port, so the
+ * coil's reconnect finds it.
  *
  * Simulator options used (sim_config.h): --port 0, --no-pty (the pseudo terminal belongs to the user's own simulator),
  * --fibernet, --config FILE [--config-readonly].
@@ -30,21 +33,28 @@ import {autoSimProgram, ensureAutoSimulator} from "./SimBuild";
 const START_TIMEOUT_MS = 30_000;
 // Lines of the simulator's output kept for error messages
 const KEPT_LINES = 30;
+// A simulator that stopped is started again after this time. Not if it ran for less than QUICK_STOP_MS this many times
+// in a row
+const RESTART_DELAY_MS = 500;
+const QUICK_STOP_MS = 10_000;
+const MAX_QUICK_STOPS = 3;
 
 /*
  * Runs in WSL (bash -c): a fresh working folder, the settings file's Windows path converted, then the simulator.
- * $1: program (Linux path, or a Windows path if $3 is "win"), $2: settings file (Windows path or empty), then the
- * simulator's arguments.
+ * $1: program (Linux path, or a Windows path if $3 is "win"), $2: settings file (Windows path or empty), $4: working
+ * folder to use again (or empty), then the simulator's arguments.
  */
 const WSL_WRAPPER = [
-    'prog="$1"; cfg="$2"; kind="$3"; shift 3',
+    'prog="$1"; cfg="$2"; kind="$3"; dir="$4"; shift 4',
     'if [ "$kind" = win ]; then prog="$(wslpath -u "$prog")"; fi',
     'prog="${prog/#\\~/$HOME}"',
-    'dir="$(mktemp -d /tmp/teslaterm-ud3sim.XXXXXX)" && cd "$dir" || exit 1',
+    '[ -d "$dir" ] || dir="$(mktemp -d /tmp/teslaterm-ud3sim.XXXXXX)"',
+    'cd "$dir" || exit 1',
+    'echo "UD3SIM_DIR=$dir"',
     // A program in a Windows folder runs from a copy: Windows files may not count as programs in WSL, and the
     // file stays free to be replaced by a new build
     'if [ "$kind" = win ] && [ -f "$prog" ]; then',
-    '  mkdir "$dir/.program" && cp "$prog" "$dir/.program/ud3sim" && chmod +x "$dir/.program/ud3sim" && ' +
+    '  mkdir -p "$dir/.program" && cp "$prog" "$dir/.program/ud3sim" && chmod +x "$dir/.program/ud3sim" && ' +
     'prog="$dir/.program/ud3sim"',
     'fi',
     'if [ -n "$cfg" ]; then set -- "$@" --config "$(wslpath -u "$cfg")"; fi',
@@ -62,17 +72,25 @@ export interface SimulatorAddress {
 class SimulatorProcess {
     public readonly key: string;
     public readonly ready: Promise<SimulatorAddress>;
+    // Resolves when the simulator ended without being stopped from here
+    public readonly lost: Promise<void>;
+    // Its working folder, once known
+    public folder?: string;
+    public readyAt?: number;
     private readonly child: ChildProcessWithoutNullStreams;
     private readonly wslDistro?: string;
     private readonly output: string[] = [];
     private linuxPID?: number;
     private missing = false;
     private exited = false;
+    private stopped = false;
 
     constructor(key: string, command: string, args: string[], cwd: string | undefined, wslDistro?: string) {
         this.key = key;
         this.wslDistro = wslDistro;
+        this.folder = cwd;
         this.child = spawn(command, args, {cwd, windowsHide: true});
+        this.lost = new Promise((resolve) => this.child.on('exit', () => !this.stopped && resolve()));
         // stdin stays open: the simulator's console reads it
         let address = wslDistro === undefined ? '127.0.0.1' : undefined;
         this.ready = new Promise<SimulatorAddress>((resolve, reject) => {
@@ -90,6 +108,8 @@ class SimulatorProcess {
                 const [name, value] = line.trim().split('=', 2);
                 if (name === 'UD3SIM_IP') {
                     address = value;
+                } else if (name === 'UD3SIM_DIR') {
+                    this.folder = value;
                 } else if (name === 'UD3SIM_PID') {
                     this.linuxPID = Number.parseInt(value, 10);
                 } else if (name === 'UD3SIM_MISSING') {
@@ -99,6 +119,7 @@ class SimulatorProcess {
                     this.missing = true;
                 } else if (name === 'UD3SIM_PORT' && address) {
                     clearTimeout(timeout);
+                    this.readyAt = Date.now();
                     resolve({address, port: Number.parseInt(value, 10)});
                 }
             };
@@ -131,6 +152,7 @@ class SimulatorProcess {
 
     /** wait: before Teslaterm quits (it would end before an asynchronous kill in WSL ran) */
     public stop(wait = false) {
+        this.stopped = true;
         if (this.exited) {
             return;
         }
@@ -212,8 +234,11 @@ function writeCachedSettings(coilName: string): string {
     return file;
 }
 
-function start(key: string, options: SimConnectionOptions, fibernet: boolean): SimulatorProcess {
-    const args = ['--port', '0', '--no-pty'];
+/** again: port and working folder of the simulator this one replaces */
+function start(
+    key: string, options: SimConnectionOptions, fibernet: boolean, again?: {port: number, folder?: string},
+): SimulatorProcess {
+    const args = ['--port', String(again?.port ?? 0), '--no-pty'];
     if (fibernet) {
         args.push('--fibernet');
     }
@@ -235,14 +260,57 @@ function start(key: string, options: SimConnectionOptions, fibernet: boolean): S
     if (location.wsl) {
         return new SimulatorProcess(key, 'wsl.exe', [
             ...distroArgs(location.distro), '-e', 'bash', '-c', WSL_WRAPPER, 'teslaterm-ud3sim',
-            program, settingsFile, location.windowsPath ? 'win' : 'linux', ...args,
+            program, settingsFile, location.windowsPath ? 'win' : 'linux', again?.folder ?? '', ...args,
         ], undefined, location.distro);
     }
     if (settingsFile) {
         args.push('--config', settingsFile);
     }
-    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'teslaterm-ud3sim-'));
+    const cwd = again?.folder ?? fs.mkdtempSync(path.join(os.tmpdir(), 'teslaterm-ud3sim-'));
     return new SimulatorProcess(key, program.replace(/^~(?=\/|$)/, os.homedir()), args, cwd);
+}
+
+/** Starts the simulator again if it stops by itself. quickStops: how often in a row it did so soon after its start */
+function keepRunning(
+    coil: CoilID, simulator: SimulatorProcess, startAgain: (folder?: string) => SimulatorProcess, quickStops = 0,
+) {
+    const onLost = () => {
+        if (simulators.get(coil) !== simulator) {
+            // Stopped or replaced meanwhile
+            return;
+        }
+        const quick = simulator.readyAt === undefined || Date.now() - simulator.readyAt < QUICK_STOP_MS;
+        const stopsInARow = quick ? quickStops + 1 : 0;
+        console.warn(`Coil ${coil}: the simulator stopped by itself (${stopsInARow} times soon after its start)`);
+        if (stopsInARow >= MAX_QUICK_STOPS) {
+            giveUp(coil);
+            return;
+        }
+        setTimeout(() => {
+            if (simulators.get(coil) !== simulator) {
+                return;
+            }
+            try {
+                const next = startAgain(simulator.folder);
+                simulators.set(coil, next);
+                keepRunning(coil, next, startAgain, stopsInARow);
+            } catch (e) {
+                console.error('Starting the simulator again', e);
+                giveUp(coil);
+            }
+        }, RESTART_DELAY_MS);
+    };
+    simulator.ready.then(() => simulator.lost.then(onLost), onLost);
+}
+
+function giveUp(coil: CoilID) {
+    simulators.delete(coil);
+    ipcs.coilMisc(coil).openToast(
+        'Simulated Coil',
+        'The simulator keeps stopping: build it again or choose another one in the coil\'s settings, then connect.',
+        ToastSeverity.error,
+    );
+    disconnectFrom(coil).catch((e) => console.error('Disconnecting from the simulator', e));
 }
 
 /**
@@ -281,8 +349,15 @@ export async function ensureSimulator(
                 );
             }
         }
-        simulator = start(key, options, type === UD3ConnectionType.sim_fibernet);
-        simulators.set(coil, simulator);
+        const fibernet = type === UD3ConnectionType.sim_fibernet;
+        const started = start(key, options, fibernet);
+        simulator = started;
+        simulators.set(coil, started);
+        // A simulator that doesn't even start the first time is reported by whoever connects
+        started.ready.then(
+            ({port}) => keepRunning(coil, started, (folder) => start(key, options, fibernet, {folder, port})),
+            () => undefined,
+        );
     }
     const address = await simulator.ready;
     if (options.ownProgram) {
