@@ -239,7 +239,7 @@ export function ConnectScreen(props: ConnectScreenProps) {
         // The same UD3 twice: the second connection would fight the first one
         for (let i = 0; i < entries.length; ++i) {
             for (let j = 0; j < i; ++j) {
-                const same = sameCoilAs(entries[j].target, entries[i].target);
+                const same = sameCoilAs(entries[j].target, entries[i].target, suggestions.udpDevices);
                 if (same) {
                     return `Coil ${j + 1} and coil ${i + 1} are the same UD3 (${same}): remove one or change its address.`;
                 }

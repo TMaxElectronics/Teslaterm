@@ -250,11 +250,25 @@ export function makeId(): string {
     return Date.now().toString(36) + '-' + Math.random().toString(36).substring(2, 10);
 }
 
+/** The address in "name (address)" */
+export function addressFromString(input: string): string {
+    const suffixStart = input.lastIndexOf(" (");
+    if (suffixStart >= 0 && input[input.length - 1] === ")") {
+        return input.substring(suffixStart + 2, input.length - 1);
+    } else {
+        return input;
+    }
+}
+
 /**
  * Whether two targets reach the same UD3: same IP (or name) and UDP port, or the same serial port (MIN and plain serial
  * on one port too). Connecting to one coil twice is refused (connect screen). Undefined if they are different.
+ * found: the UD3s on the network (UD3 search), to compare a name with an address. Names that aren't in it are checked
+ * when connecting (main/connection/state/Idle.ts).
  */
-export function sameCoilAs(a: ConnectionTarget, b: ConnectionTarget): string | undefined {
+export function sameCoilAs(
+    a: ConnectionTarget, b: ConnectionTarget, found: Array<{desc?: string, remoteIP: string}> = [],
+): string | undefined {
     const norm = (v: string | undefined) => (v || '').trim().toLowerCase();
     const udp = (t: ConnectionTarget) => t.type === UD3ConnectionType.udp_min;
     if (isSimulatorType(a.type) || isSimulatorType(b.type)) {
@@ -263,8 +277,17 @@ export function sameCoilAs(a: ConnectionTarget, b: ConnectionTarget): string | u
     }
     if (udp(a) && udp(b)) {
         const host = (t: ConnectionTarget) => norm(t.udpOptions.useDesc ? t.udpOptions.remoteDesc : t.udpOptions.remoteIP);
-        return host(a) !== '' && host(a) === host(b) && a.udpOptions.udpMinPort === b.udpOptions.udpMinPort ?
-            `${host(a)} port ${a.udpOptions.udpMinPort}` : undefined;
+        const address = (t: ConnectionTarget) => t.udpOptions.useDesc ?
+            found.find((device) => device.desc === t.udpOptions.remoteDesc)?.remoteIP :
+            addressFromString(t.udpOptions.remoteIP).trim();
+        if (a.udpOptions.udpMinPort !== b.udpOptions.udpMinPort) {
+            return undefined;
+        } else if (host(a) !== '' && host(a) === host(b)) {
+            return `${host(a)} port ${a.udpOptions.udpMinPort}`;
+        }
+        // At least one is given by its name
+        return (a.udpOptions.useDesc || b.udpOptions.useDesc) && address(a) && address(a) === address(b) ?
+            `${address(a)} port ${a.udpOptions.udpMinPort}` : undefined;
     } else if (!udp(a) && !udp(b)) {
         const port = (t: ConnectionTarget) => norm(t.serialOptions.serialPort);
         if (port(a) !== '' && port(a) === port(b)) {

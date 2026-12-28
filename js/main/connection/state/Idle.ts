@@ -1,5 +1,6 @@
 import {CoilID, CONNECTION_TYPE_DESCS, UD3ConnectionType} from "../../../common/constants";
 import {ensureSimulator} from "../simulator/Simulator";
+import {addressFromString} from "../../../common/ConnectionConfig";
 import {ConnectionStatus} from "../../../common/IPCConstantsToRenderer";
 import {
     SerialConnectionOptions,
@@ -7,9 +8,10 @@ import {
     UDPConnectionOptions,
 } from "../../../common/SingleConnectionOptions";
 import {ipcs} from "../../ipc/IPCProvider";
-import {getConnectionState, setConnectionState} from "../connection";
+import {getCoils, getConnectionState, setConnectionState} from "../connection";
 import {connectDone} from "../ConnectSteps";
 import {clearFibernetLink} from "../FibernetLink";
+import {getSessionCoil} from "../SessionCoils";
 import {resetAlarms} from "../telemetry/Alarms";
 import {createPlainSerialConnection} from "../types/PlainSerialConnection";
 import {createMinSerialConnection} from "../types/SerialMinConnection";
@@ -84,6 +86,7 @@ export async function createUD3Connection(coil: CoilID, options: UD3ConnectionOp
     const type = options.connectionType;
     // Whatever an earlier connection of this coil number learned about its Fibernet is over
     clearFibernetLink(coil);
+    udpAddresses.delete(coil);
     switch (type) {
         case UD3ConnectionType.serial_plain:
             return connectSerial(coil, options.options, createPlainSerialConnection);
@@ -100,15 +103,6 @@ export async function createUD3Connection(coil: CoilID, options: UD3ConnectionOp
             throw new Error(
                 `Connection type "${CONNECTION_TYPE_DESCS.get(type)}" (${type}) is currently not supported`,
             );
-    }
-}
-
-function addressFromString(input: string): string {
-    const suffixStart = input.lastIndexOf(" (");
-    if (suffixStart >= 0 && input[input.length - 1] === ")") {
-        return input.substring(suffixStart + 2, input.length - 1);
-    } else {
-        return input;
     }
 }
 
@@ -143,7 +137,32 @@ export async function resolveUDPAddress(options: UDPConnectionOptions): Promise<
     }
 }
 
+// Where each coil was connected to last
+const udpAddresses = new Map<CoilID, {address: string, port: number}>();
+
+/**
+ * The same UD3 twice: only known here if a coil is given by its name (the connect screen compares what it can, see
+ * sameCoilAs). The coil whose address is known last is refused, the other one goes on.
+ */
+function checkNotOpenYet(coil: CoilID, address: string, port: number) {
+    if (!getSessionCoil(coil)) {
+        // The firmware updater's
+        return;
+    }
+    for (const other of getCoils()) {
+        const known = udpAddresses.get(other);
+        if (other !== coil && known?.address === address && known.port === port &&
+            getConnectionState(other).getConnectionStatus() !== ConnectionStatus.IDLE) {
+            const [first, second] = [Math.min(coil, other) + 1, Math.max(coil, other) + 1];
+            throw new Error(`Coil ${first} and coil ${second} are the same UD3 (${address} port ${port}): ` +
+                'remove one or change its address.');
+        }
+    }
+    udpAddresses.set(coil, {address, port});
+}
+
 async function connectUDP(coil: CoilID, options: UDPConnectionOptions) {
     const {address, foundOn} = await resolveUDPAddress(options);
+    checkNotOpenYet(coil, address.trim(), options.udpMinPort);
     return createMinUDPConnection(coil, options.udpMinPort, address, foundOn, true);
 }
