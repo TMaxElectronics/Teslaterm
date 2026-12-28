@@ -6,7 +6,7 @@ import {FileUploadIPC} from "../../ipc/FileUpload";
 import {Hint, Icon, ResizeHandle, useConfirm, useStoredState} from "../../TTWidgets";
 import {actions} from "../Actions";
 import {coilColor, coilName, coilShort} from "../CoilModel";
-import {isKeyboardClick, useWheel} from "../Controls";
+import {isKeyboardClick} from "../Controls";
 import {twinHost} from "../../preview/TwinHost";
 import {MediaState} from "../../../common/IPCConstantsToRenderer";
 import {barAt, bpmAt, programChangeAt, SongTimeline} from "../../../common/SongTimeline";
@@ -552,7 +552,7 @@ function Transport(props: {model: ScreenModel}) {
     </div>;
 }
 
-/** Drag up/down to change, double-click resets */
+/** Drag up/down to change, double-click resets (no mouse wheel: in the track rows the wheel scrolls them) */
 function Knob(props: {
     value: number, defaultValue: number, onChange: (v: number) => any, label: string, hint: string,
     allowReset?: (current: number, target: number) => boolean,
@@ -563,11 +563,9 @@ function Knob(props: {
     const min = props.min ?? 0;
     const max = props.max ?? 100;
     const clampValue = (v: number) => Math.round(Math.min(max, Math.max(min, v)));
-    const wheelRef = useWheel({max, min, onChange: props.onChange, value: props.value});
     const angle = -135 + (props.value - min) / (max - min) * 270;
     return <Hint hint={props.hint}>
         <div
-            ref={wheelRef}
             className={'tt-knob'}
             role={'slider'}
             tabIndex={0}
@@ -1204,31 +1202,72 @@ function TrackList(props: MusicPanelProps) {
             setScrubMs(undefined);
         }
     }, [playing]);
-    // Mouse wheel over the lanes scrolls through the song, Ctrl + wheel zooms (around the pointer); + / - zoom too
-    const latest = useRef({timeline, view});
-    latest.current = {timeline, view};
+    /*
+     * Mouse wheel anywhere in the track view (track list, lanes, bars, draw lanes, header, zoom bar, the banners above):
+     * the same everywhere, wherever the pointer is.
+     * - Wheel: the track rows up / down. When they can't move further nothing else scrolls (not the song, not the
+     *   page); only a panel too low for even one row scrolls as a whole then.
+     * - Shift + wheel, or a sideways touchpad swipe: through the song; over the zoom bar the plain wheel too.
+     * - Ctrl + wheel: zoom (around the pointer over the lanes, else around the middle).
+     * Open menus and dialogs keep their own scrolling. The track rows' knobs don't take the wheel (drag them).
+     * + / - zoom too.
+     */
+    const latest = useRef({lanes, timeline, view});
+    latest.current = {lanes, timeline, view};
     useEffect(() => {
-        const element = container.current;
-        if (!lanes || !element) {
+        const panel = container.current?.parentElement;
+        if (!panel) {
             return;
         }
         const onWheel = (ev: WheelEvent) => {
             const target = ev.target as Element;
-            const {timeline: tl, view: v} = latest.current;
-            if (!target.closest?.('.tt-lane, .tt-ruler-wrap') || !ruler.current) {
+            if (!target.closest?.('.tt-tracks, .tt-zoombar, .tt-log-prompt') ||
+                target.closest('.dropdown-menu, .modal')) {
                 return;
             }
             ev.preventDefault();
-            const rect = ruler.current.getBoundingClientRect();
+            const {lanes: withLanes, timeline: tl, view: v} = latest.current;
+            const rect = ruler.current?.getBoundingClientRect();
+            const toPixels = (delta: number, page: number) => ev.deltaMode === WheelEvent.DOM_DELTA_LINE ? delta * 40 :
+                ev.deltaMode === WheelEvent.DOM_DELTA_PAGE ? delta * page : delta;
             if (ev.ctrlKey) {
-                const center = v.startMs + (ev.clientX - rect.left) / rect.width * v.lengthMs;
-                setView(zoomWindow(tl, v, ev.deltaY > 0 ? 1.25 : 0.8, center));
-            } else {
-                const delta = Math.abs(ev.deltaX) > Math.abs(ev.deltaY) ? ev.deltaX : ev.deltaY;
-                const pixels = ev.deltaMode === WheelEvent.DOM_DELTA_LINE ? delta * 16 : delta;
-                setView(clampWindow(tl, {lengthMs: v.lengthMs, startMs: v.startMs + pixels / rect.width * v.lengthMs}));
+                if (withLanes && tl && rect) {
+                    const overLanes = ev.clientX >= rect.left && ev.clientX <= rect.right;
+                    const center = overLanes ? v.startMs + (ev.clientX - rect.left) / rect.width * v.lengthMs :
+                        v.startMs + v.lengthMs / 2;
+                    setView(zoomWindow(tl, v, ev.deltaY > 0 ? 1.25 : 0.8, center));
+                }
+                return;
+            }
+            // Windows may turn Shift + wheel into deltaX already: either one counts, once. Over the zoom bar (or the slim
+            // scroll bar) the plain wheel goes through the song as well
+            const alongSong = ev.shiftKey || !!target.closest('.tt-zoombar');
+            const sideways = alongSong ? (Math.abs(ev.deltaX) >= Math.abs(ev.deltaY) ? ev.deltaX : ev.deltaY) :
+                Math.abs(ev.deltaX) > Math.abs(ev.deltaY) ? ev.deltaX : 0;
+            if (sideways !== 0 || alongSong) {
+                if (withLanes && tl && rect && sideways !== 0) {
+                    const pixels = toPixels(sideways, rect.width);
+                    setView(clampWindow(tl, {lengthMs: v.lengthMs, startMs: v.startMs + pixels / rect.width * v.lengthMs}));
+                }
+                return;
+            }
+            const rows = container.current?.querySelector<HTMLElement>('.tt-track-rows');
+            const pixels = toPixels(ev.deltaY, rows?.clientHeight ?? 300);
+            const canMove = (element: HTMLElement | null | undefined) => !!element && (pixels < 0 ?
+                element.scrollTop > 0 : element.scrollTop + element.clientHeight < element.scrollHeight - 1);
+            if (canMove(rows)) {
+                rows.scrollTop += pixels;
+            } else if (canMove(panel)) {
+                panel.scrollTop += pixels;
             }
         };
+        panel.addEventListener('wheel', onWheel, {passive: false});
+        return () => panel.removeEventListener('wheel', onWheel);
+    }, []);
+    useEffect(() => {
+        if (!lanes) {
+            return;
+        }
         const onKey = (ev: KeyboardEvent) => {
             if (isTyping(ev.target) || ev.ctrlKey || ev.metaKey || ev.altKey || document.querySelector('.modal.show')) {
                 return;
@@ -1240,12 +1279,8 @@ function TrackList(props: MusicPanelProps) {
                 setView(zoomWindow(tl, v, 2));
             }
         };
-        element.addEventListener('wheel', onWheel, {passive: false});
         window.addEventListener('keydown', onKey);
-        return () => {
-            element.removeEventListener('wheel', onWheel);
-            window.removeEventListener('keydown', onKey);
-        };
+        return () => window.removeEventListener('keydown', onKey);
     }, [lanes]);
     return <>
     <div
