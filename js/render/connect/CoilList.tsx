@@ -65,7 +65,7 @@ function CoilListItem(props: CoilListProps & {entry: CoilEntry, index: number}) 
             <span className={'tt-coil-subtitle'}>{subtitle}</span>
         </span>
         {problem && <Hint hint={problem}>
-            <span className={'tt-coil-problem'}><Icon name={'exclamation-triangle-fill'}/> Incomplete</span>
+            <span className={'tt-coil-problem'}><Icon name={'exclamation-triangle-fill'}/> {typeInfo.deprecated ? 'Not supported' : 'Incomplete'}</span>
         </Hint>}
         <IconButton
             icon={favourite ? 'heart-fill' : 'heart'}
@@ -73,7 +73,7 @@ function CoilListItem(props: CoilListProps & {entry: CoilEntry, index: number}) 
             className={'tt-heart'}
             hint={favourite ?
                 `Saved in favourites as "${favourite.name}"; click to remove it.` :
-                problem ?
+                typeInfo.deprecated ? problem : problem ?
                     'Complete the settings first to save this coil as a favourite' :
                     'Save this coil to the favourites, to quickly add it again later'}
             disabled={!favourite && !!problem}

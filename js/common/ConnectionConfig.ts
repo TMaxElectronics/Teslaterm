@@ -124,8 +124,17 @@ export function fromUD3Options(options: UD3ConnectionOptions): ConnectionTarget 
 
 const isBlank = isBlankText;
 
+/** Why a coil saved with the deprecated type can't be connected to (CONNECTION_TYPE_INFO) */
+export const PLAIN_SERIAL_PROBLEM =
+    'Plain serial is only supported via an external terminal: choose "USB / Serial" or use a terminal program.';
+
 /** @return undefined if the target can be connected to, otherwise a human-readable reason why not */
 export function getTargetProblem(target: ConnectionTarget): string | undefined {
+    return target.type === UD3ConnectionType.serial_plain ? PLAIN_SERIAL_PROBLEM : getSettingsProblem(target);
+}
+
+/** What is missing in the target's settings. The firmware updater still works with plain serial, so it only asks this */
+export function getSettingsProblem(target: ConnectionTarget): string | undefined {
     if (target.type === UD3ConnectionType.udp_min) {
         const udp = target.udpOptions;
         if (udp.useDesc ? isBlank(udp.remoteDesc) : isBlank(udp.remoteIP)) {
@@ -214,6 +223,8 @@ export interface ConnectionTypeInfo {
     type: UD3ConnectionType;
     label: string;
     hint: string;
+    // Listed, but can't be chosen (the hint says why)
+    deprecated?: boolean;
 }
 
 /** User-facing names and explanations of the connection types, in the order they should be offered */
@@ -229,7 +240,9 @@ export const CONNECTION_TYPE_INFO: ConnectionTypeInfo[] = [
         type: UD3ConnectionType.udp_min,
     },
     {
-        hint: 'Plain text terminal without the MIN protocol, only for very old UD3 firmware.',
+        // Deprecated in 5.0.0: only saved coils still have it, and the firmware updater uses it for the bootloader
+        deprecated: true,
+        hint: 'Only supported via external terminal.',
         label: 'Serial, plain text (legacy)',
         type: UD3ConnectionType.serial_plain,
     },

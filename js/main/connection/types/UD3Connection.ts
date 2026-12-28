@@ -5,18 +5,6 @@ import {config} from "../../init";
 import {ISidConnection} from "../../sid/ISidConnection";
 import {getCoilCommands} from "../connection";
 
-export function toCommandID(type: SynthType): number {
-    switch (type) {
-        case SynthType.NONE:
-            return 0;
-        case SynthType.MIDI:
-            return 1;
-        case SynthType.SID:
-            return 2;
-    }
-    throw new Error("Unknown synth type: " + type);
-}
-
 export enum TerminalHandle {
     automatic,
     manual,

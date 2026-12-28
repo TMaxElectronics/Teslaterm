@@ -7,9 +7,12 @@ import {MINDataBuffer} from "../../min/MINConstants";
 import {BootloadableConnection} from "../bootloader/bootloadable_connection";
 import {getFlightRecorder} from "../flightrecorder/FlightRecorder";
 import {connectSerialPort} from "./SerialMinConnection";
-import {toCommandID, UD3Connection} from "./UD3Connection";
+import {UD3Connection} from "./UD3Connection";
 
-/** Plain text terminal (very old firmware, or a UD3 in its bootloader: the bootloader talks raw serial) */
+/**
+ * Plain text terminal (very old firmware, or a UD3 in its bootloader: the bootloader talks raw serial).
+ * Deprecated as a connection type of the connect screen since 5.0.0: only the firmware updater opens it. No music.
+ */
 export class PlainSerialConnection extends BootloadableConnection {
     private serialPort: SerialPort;
     private readonly baudrate: number;
@@ -73,9 +76,8 @@ export class PlainSerialConnection extends BootloadableConnection {
         await this.sendAsync(data);
     }
 
-    public setSynthImpl(type: SynthType): Promise<void> {
-        const id = toCommandID(type);
-        return this.sendTelnet(Buffer.from("set synth " + id.toString(10) + "\r"));
+    public async setSynthImpl(type: SynthType): Promise<void> {
+        // NOP: no music over plain serial
     }
 
     public tick(): void {

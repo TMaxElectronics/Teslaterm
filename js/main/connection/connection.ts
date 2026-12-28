@@ -4,11 +4,11 @@ import {checkCoilVMS, coilDisconnected, startupFileChanged} from "../vms/Session
 import {resumeSignalMonitor} from "../ipc/signals";
 import {resumeTelemetryStream, startTelemetryStream, stopTelemetryStream} from "../ipc/telemetry";
 import {getOfflineSimulatedCoils} from "../preview/PreviewState";
-import {CoilID, isSimulatorType} from "../../common/constants";
+import {CoilID, isSimulatorType, UD3ConnectionType} from "../../common/constants";
 import {FlightEventType} from "../../common/FlightRecorderTypes";
 import {ConnectionStatus, IPC_CONSTANTS_TO_RENDERER, ToastSeverity} from "../../common/IPCConstantsToRenderer";
 import {PlayerActivity} from "../../common/MediaTypes";
-import {ConnectionTarget, ConnectRequest, fixSimOptions, toUD3Options} from "../../common/ConnectionConfig";
+import {ConnectionTarget, ConnectRequest, fixSimOptions, PLAIN_SERIAL_PROBLEM, toUD3Options} from "../../common/ConnectionConfig";
 import {AdvancedOptions} from "../../common/Options";
 import {MultiConnectionOptions, SingleConnectionOptions} from "../../common/SingleConnectionOptions";
 import {sleep} from "../../common/helper";
@@ -350,6 +350,11 @@ export async function connectToCoils(request: ConnectRequest) {
     if (needsMissingWSL(request.targets)) {
         // The connect screen says so before it asks for this
         ipcs.connectionUI.connectFailed('Simulated coils need WSL (Windows Subsystem for Linux), which is not installed.');
+        return;
+    }
+    if (request.targets.some((target) => target.type === UD3ConnectionType.serial_plain)) {
+        // A favourite or saved setup, connected without going through the list
+        ipcs.connectionUI.connectFailed(PLAIN_SERIAL_PROBLEM);
         return;
     }
     connectLocked = true;

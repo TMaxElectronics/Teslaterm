@@ -120,7 +120,7 @@ function ConnectionTypeSelector(props: {
         const select = () => {
             if (blocked) {
                 props.showWSLHelp();
-            } else if (info.type !== current.type) {
+            } else if (!info.deprecated && info.type !== current.type) {
                 // "Simulated Coil" is both simulator types: it keeps the Fibernet choice
                 props.setType(info.type);
             }
@@ -129,6 +129,7 @@ function ConnectionTypeSelector(props: {
             key={info.type}
             onClick={select}
             active={info.type === current.type}
+            disabled={info.deprecated}
             className={'tt-type-item' + (blocked ? ' tt-type-item-blocked' : '')}
         >
             <Icon name={connectionTypeIcon(info.type)} className={'tt-type-item-icon'}/>
@@ -690,6 +691,9 @@ export function TargetForm(props: TargetFormProps) {
                 simNeedsWSL={props.suggestions.simNeedsWSL}
                 showWSLHelp={props.suggestions.showWSLHelp}
             />
+            {getConnectionTypeInfo(props.target.type).deprecated && <span className={'tt-coil-problem'}>
+                <Icon name={'exclamation-triangle'}/> {getConnectionTypeInfo(props.target.type).hint}
+            </span>}
         </Field>
         {fields}
         {browser}

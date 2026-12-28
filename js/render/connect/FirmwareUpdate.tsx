@@ -6,7 +6,7 @@ import {
     describeTarget,
     Favourite,
     getConnectionTypeInfo,
-    getTargetProblem,
+    getSettingsProblem,
     sameCoilAs,
     targetsEqual,
 } from "../../common/ConnectionConfig";
@@ -75,7 +75,7 @@ function collectCandidates(listTargets: ConnectionTarget[], favourites: Favourit
     const result: Candidate[] = [];
     const add = (target: ConnectionTarget, fromList: boolean) => {
         // A simulated UD3 has no firmware to update
-        if (getTargetProblem(target) || isSimulatorType(target.type) ||
+        if (getSettingsProblem(target) || isSimulatorType(target.type) ||
             result.some((c) => targetsEqual(c.target, target))) {
             return;
         }
