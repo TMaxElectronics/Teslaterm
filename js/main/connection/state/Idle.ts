@@ -8,6 +8,7 @@ import {
 } from "../../../common/SingleConnectionOptions";
 import {ipcs} from "../../ipc/IPCProvider";
 import {getConnectionState, setConnectionState} from "../connection";
+import {connectDone} from "../ConnectSteps";
 import {clearFibernetLink} from "../FibernetLink";
 import {resetAlarms} from "../telemetry/Alarms";
 import {createPlainSerialConnection} from "../types/PlainSerialConnection";
@@ -71,6 +72,7 @@ export class Idle implements IConnectionState {
             if (getConnectionState(coil) !== this) {
                 return undefined;
             }
+            connectDone(coil);
             ipcs.connectionUI.sendConnectionError(coil, e instanceof Error ? e.message : String(e));
             return undefined;
         }

@@ -7,7 +7,7 @@ import {ipcs, processIPC} from "../ipc/IPCProvider";
  * step, and a step that takes longer than STUCK_MS puts a warning with hints into the alarm list.
  */
 
-export type ConnectStep = 'open' | 'ud3wait' | 'handshake' | 'terminal' | 'info' | 'settings' | 'disarm' |
+export type ConnectStep = 'simulator' | 'open' | 'ud3wait' | 'handshake' | 'terminal' | 'info' | 'settings' | 'disarm' |
     'telemetry' | 'manualTerminal';
 
 const STEP_TEXTS: {[step in ConnectStep]: [text: string, whenStuck: string]} = {
@@ -21,6 +21,8 @@ const STEP_TEXTS: {[step in ConnectStep]: [text: string, whenStuck: string]} = {
         'another Teslaterm) uses it.'],
     settings: ['Sending the settings (ontime, BPS, burst, QCW, synth)', 'The UD3 doesn\'t confirm the settings: ' +
         'check the connection.'],
+    // Before connecting: the coil still counts as disconnected (Simulator.ts)
+    simulator: ['Preparing the simulator', 'Look at the progress in the alarm list.'],
     telemetry: ['Starting the telemetry', 'The UD3 doesn\'t start sending telemetry: check the connection.'],
     ud3wait: ['Waiting for the UD3: its Fibernet says it runs only its bootloader, not its firmware',
         'A firmware recovery ("Update firmware…" with "Already in the bootloader") writes the firmware again.'],

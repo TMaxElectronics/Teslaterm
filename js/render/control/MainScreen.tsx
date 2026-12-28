@@ -801,7 +801,8 @@ export function MainScreen(props: MainScreenProps) {
         <div className={'tt-control-center'}>
             <VMSUploadBanner/>
             {allIdle && <div className={'tt-log-prompt tt-log-prompt-neutral'}>
-                All coils are disconnected.
+                {connectSteps.size > 0 ? 'The simulated coil is being prepared (only the first time).' :
+                    'All coils are disconnected.'}
                 <span className={'tt-spacer'}/>
                 <button type={'button'} className={'btn btn-primary btn-sm'} onClick={() => props.returnToConnect()}>
                     Back to the connection screen

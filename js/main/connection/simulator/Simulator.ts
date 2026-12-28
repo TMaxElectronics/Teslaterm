@@ -10,6 +10,7 @@ import {locateSimProgram} from "../../../common/SimProgram";
 import {ToastSeverity} from "../../../common/IPCConstantsToRenderer";
 import {ipcs} from "../../ipc/IPCProvider";
 import {getCoilCache, setLastSimProgram} from "../../UIConfigHandler";
+import {connectStep} from "../ConnectSteps";
 import {autoSimProgram, ensureAutoSimulator} from "./SimBuild";
 
 /*
@@ -263,6 +264,7 @@ export async function ensureSimulator(
             // (said again with every step: the first one can come before the coil's screen is there)
             const built = await ensureAutoSimulator((progress) => {
                 if (stops === stopsBefore) {
+                    connectStep(coil, 'simulator');
                     ipcs.coilMisc(coil).openToast(
                         'Simulated Coil',
                         `Getting the UD3 simulator ready (only the first time): ${progress}`,
