@@ -331,6 +331,13 @@
     background: var(--tt-warn-tint);
 }
 
+/* Above the tracks the notes stay low, so the first track is still in view. Not in narrow windows: their text needs the
+   width */
+@media (min-width: 900px) {
+    .tt-music-main > .tt-log-prompt { padding-block: 4px; }
+    .tt-music-main > .tt-log-prompt .btn { flex: 0 0 auto; white-space: nowrap; }
+}
+
 .tt-log-prompt-neutral {
     border-color: var(--tt-border-strong);
     color: var(--tt-text);
