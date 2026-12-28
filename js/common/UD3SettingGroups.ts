@@ -508,7 +508,7 @@ export const UD3_SETTING_LABELS: {[name: string]: SettingInfo} = {
         hint: 'The revision printed on your UD3 board' + HALT_NOTE,
         label: 'Board revision',
     },
-    vdrive: {hint: 'Supply voltage of the gate drive (boards from revision 3.1b)' + HALT_NOTE,
+    vdrive: {hint: 'Gate drive voltage; only works if the R-DAC is fitted' + HALT_NOTE,
         label: 'Gate drive voltage', unit: 'V'},
     uvlo_analog: {
         hint: 'The coil stops below this gate drive voltage (0 = use the driver\'s own signal).',
