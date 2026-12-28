@@ -43,8 +43,15 @@ export function logError(source: string, error: unknown) {
     }
 }
 
-export function initErrorLog() {
+/**
+ * First thing at the start: without a listener of its own, Electron shows a dialog for every uncaught exception, again
+ * and again for one in a timer
+ */
+export function catchUncaughtErrors() {
     process.on('uncaughtException', (e) => logError('main, uncaught', e));
     process.on('unhandledRejection', (e) => logError('main, unhandled rejection', e));
+}
+
+export function initErrorLog() {
     processIPC.on(IPC_CONSTANTS_TO_MAIN.reportError, ({source, message}) => logError('window, ' + source, message));
 }

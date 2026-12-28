@@ -10,7 +10,7 @@ import {
     makeDefaultTarget,
     makeId,
 } from "../common/ConnectionConfig";
-import {ChannelID} from "../common/IPCConstantsToRenderer";
+import {ChannelID, ToastSeverity} from "../common/IPCConstantsToRenderer";
 import {VolumeChannel, VolumeKey, VolumeUpdate} from "../common/MixerTypes";
 import {AdvancedOptions, PhysicalMixerType} from "../common/Options";
 import {fixEngineChoice} from "../common/PreviewEngines";
@@ -25,10 +25,12 @@ import {copySessionSong, getCoilIdentity, getSessionCoil} from "./connection/Ses
 import {getDefaultSerialPortForConfig} from "./connection/types/SerialCommon";
 import {choiceOfOlderVersion} from "./connection/simulator/SimStore";
 import {settingsFile} from "./DataFolder";
+import {logError} from "./ErrorLog";
 import {ipcs} from "./ipc/IPCProvider";
 import {
     adoptSaved, ByCoil, CoilIdentity, moveToName, readSaved, savedKey, writeSaved,
 } from "./SavedCoilData";
+import {backupSettingsFile, removeWrongTypes} from "./SettingsRepair";
 
 
 let uiConfig: FullUIConfig | undefined;
@@ -143,21 +145,21 @@ function fixSyncedConfig(object: Partial<SyncedUIConfig>, lastSourceFolder?: str
             "Bells", "wannabe Guitar", "Drum Map", "SortOf Organ", "80s Synth",
         ];
     }
-    if (object.showmodeOptions === undefined) {
-        object.showmodeOptions = {
-            precount: {
-                delayMs: 500,
-                enabled: false,
-                numBeats: 3,
-                ontimePercent: 50,
-                useMIDIQuarters: true,
-                volumePercent: 20,
-            },
-            saveMixerToMIDI: false,
-            skipInitialSilence: false,
-        };
-    }
-    if (object.qcwOptions === undefined) {
+    object.showmodeOptions = {
+        saveMixerToMIDI: false,
+        skipInitialSilence: false,
+        ...object.showmodeOptions,
+        precount: {
+            delayMs: 500,
+            enabled: false,
+            numBeats: 3,
+            ontimePercent: 50,
+            useMIDIQuarters: true,
+            volumePercent: 20,
+            ...object.showmodeOptions?.precount,
+        },
+    };
+    if (object.qcwOptions?.simpleRamp?.commonOptions === undefined) {
         object.qcwOptions = {
             simpleRamp: {
                 commonOptions: {
@@ -171,16 +173,75 @@ function fixSyncedConfig(object: Partial<SyncedUIConfig>, lastSourceFolder?: str
     return object as SyncedUIConfig;
 }
 
-function getFileData() {
-    let object: Partial<FullUIConfig> = (() => {
+// The settings file was damaged. toBackUp: it still has to be copied before it may be written
+let damage: {copy?: string, toBackUp: boolean, announced: boolean} | undefined;
+
+/** Keeps a copy of the damaged file; false if there is none yet */
+function backUpDamagedFile(): boolean {
+    if (damage?.toBackUp) {
         try {
-            const json = fs.readFileSync(FILENAME, {encoding: 'utf-8'});
-            return JSON.parse(json);
-        } catch (x) {
-            console.warn("Failed to read UI config:", x);
-            return {};
+            damage.copy = backupSettingsFile(FILENAME);
+            damage.toBackUp = false;
+        } catch (e) {
+            // Gone meanwhile: nothing to keep
+            damage.toBackUp = e?.code !== 'ENOENT';
+            console.warn('Copying the damaged settings file', e);
         }
-    })();
+    }
+    return !damage?.toBackUp;
+}
+
+function settingsDamaged(what: string) {
+    damage = {announced: false, toBackUp: true};
+    backUpDamagedFile();
+    logError('settings file', `${FILENAME} is damaged, defaults are used for: ${what}. ` +
+        (damage.copy ? `The file as it was: ${damage.copy}` : 'There is no copy of it.'));
+}
+
+/** The main screen is there: a damaged settings file is told about once */
+export function announceSettingsDamage() {
+    if (damage && !damage.announced) {
+        damage.announced = true;
+        // Now the repaired settings may be written (not told about again at the next start)
+        configDirty = true;
+        ipcs.misc.openGenericToast(
+            'Settings file',
+            'The settings file was damaged, so some settings are back at their defaults' +
+            (damage.copy ? `; the old file is kept as ${damage.copy}.` : '.'),
+            ToastSeverity.warning,
+            'settings-damaged',
+        );
+    }
+}
+
+/** The settings in the file (empty without a file), without what is damaged */
+function readSettingsFile(): Partial<FullUIConfig> {
+    try {
+        // (some editors put a mark at the start, which JSON doesn't know)
+        const {content, problems} = removeWrongTypes(JSON.parse(fs.readFileSync(FILENAME, 'utf-8').replace(/^\uFEFF/, '')));
+        if (problems.length > 0) {
+            settingsDamaged(problems.slice(0, 10).join(', ') + (problems.length > 10 ? ', …' : ''));
+        }
+        return content;
+    } catch (e) {
+        if (e?.code !== 'ENOENT') {
+            settingsDamaged(`everything (${e})`);
+        }
+        return {};
+    }
+}
+
+function getFileData(): FullUIConfig {
+    try {
+        return completeSettings(readSettingsFile());
+    } catch (e) {
+        // Damaged in a way removeWrongTypes doesn't know: never fail here, everything needs the settings
+        settingsDamaged(`everything (${e})`);
+        return completeSettings({});
+    }
+}
+
+function completeSettings(object: Partial<FullUIConfig>): FullUIConfig {
     if (object.syncedConfig === undefined) {
         object = {syncedConfig: fixSyncedConfig(object as Partial<SyncedUIConfig>)};
     } else {
@@ -188,6 +249,11 @@ function getFileData() {
     }
     if (object.mixerStateBySong === undefined) {
         object.mixerStateBySong = {};
+    }
+    for (const song of Object.values(object.mixerStateBySong)) {
+        song.channelPrograms ??= [];
+        song.coilSettings ??= {};
+        song.masterSettings = {channelSettings: [], masterSetting: {}, sidSpecialSettings: {}, ...song.masterSettings};
     }
     return object as FullUIConfig;
 }
@@ -199,7 +265,8 @@ let lastWritten: string | undefined;
 
 /** wait: written when this returns (the process may be ended right after) */
 export function saveUIConfigNow(wait: boolean = false) {
-    if (configDirty) {
+    // (a damaged file that can't be copied stays as it is)
+    if (configDirty && backUpDamagedFile()) {
         const content = JSON.stringify(getUIConfig(), undefined, 2);
         if (content !== lastWritten) {
             lastWritten = content;

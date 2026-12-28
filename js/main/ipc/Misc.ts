@@ -21,7 +21,7 @@ import {editState} from "../midi/MidiEdits";
 import {MediaFileType} from "../../common/MediaTypes";
 import {announceMediaKeyProblem, applyMediaKeys, sendMediaKeyState} from "../MediaKeys";
 import {previewRouter} from "../preview/PreviewRouter";
-import {getUIConfig, setUIConfig} from "../UIConfigHandler";
+import {announceSettingsDamage, getUIConfig, setUIConfig} from "../UIConfigHandler";
 import {sendSessionState} from "../vms/SessionVMS";
 import {getCoilIdentity, getSessionCoil} from "../connection/SessionCoils";
 import {ipcs, MainIPC} from "./IPCProvider";
@@ -130,6 +130,7 @@ export class CommonMiscIPC {
         this.processIPC.on(IPC_CONSTANTS_TO_MAIN.requestMediaKeyState, () => {
             sendMediaKeyState();
             announceMediaKeyProblem();
+            announceSettingsDamage();
         });
         this.processIPC.on(
             IPC_CONSTANTS_TO_MAIN.centralTab.requestCentralTelemetrySync,

@@ -9,6 +9,7 @@ import {
 } from "../common/constants";
 import {TTConfig} from "../common/TTConfig";
 import {convertArrayBufferToString} from "../common/helper";
+import {logError} from "./ErrorLog";
 
 interface ChangedFlag {
     changed: boolean;
@@ -139,11 +140,17 @@ class Config {
     }
 }
 
+/** A file that can't be read is left as it is, and the defaults are used */
 export function loadConfig(filename: string): TTConfig {
-    let contents: string = "";
-    if (fs.existsSync(filename)) {
-        contents = convertArrayBufferToString(fs.readFileSync(filename));
+    try {
+        return readConfig(filename, fs.existsSync(filename) ? convertArrayBufferToString(fs.readFileSync(filename)) : "");
+    } catch (e) {
+        logError('config.ini', e);
+        return readConfig(undefined, "");
     }
+}
+
+function readConfig(filename: string | undefined, contents: string): TTConfig {
     const config = configFromString(contents);
     const changed: ChangedFlag = {changed: false};
 
@@ -160,7 +167,7 @@ export function loadConfig(filename: string): TTConfig {
         defaultUDFeatures: readSectionFromMap<string>(defaultUDFeatures, udFeaturesInConfig, changed),
         udConfigPages: readSectionFromMap<number>(defaultUDConfigPages, udconfig, changed),
     };
-    if (changed.changed) {
+    if (changed.changed && filename) {
         fs.writeFile(filename, configToString(config), (err) => {
             if (err) {
                 console.warn("Failed to write new config!", err);

@@ -1,9 +1,10 @@
 // First: it settles the application's name and data folder, which the other modules use
 import {windowIcon} from "./AppName";
 import {hideMenuBar, setAppMenu} from "./AppMenu";
-import {app, BrowserWindow} from "electron";
+import {app, BrowserWindow, dialog} from "electron";
 import * as path from "path";
 import {init} from "./init";
+import {catchUncaughtErrors, errorLogPath, logError} from "./ErrorLog";
 import {saveUIConfigNow} from "./UIConfigHandler";
 import {confirmQuitWithVMS} from "./vms/SessionVMS";
 import {confirmQuitWithSongSettings} from "./midi/MidiSettingsPrompt";
@@ -126,7 +127,17 @@ if (!app.requestSingleInstanceLock()) {
             mainWindow.focus();
         }
     });
-    app.on("ready", createWindow);
+    catchUncaughtErrors();
+    app.on("ready", () => {
+        try {
+            createWindow();
+        } catch (e) {
+            // Said once, and no half-started Teslaterm without a window stays behind
+            logError('start', e);
+            dialog.showErrorBox('Teslaterm could not start', `${e}\n\nDetails: ${errorLogPath()}`);
+            app.exit(1);
+        }
+    });
 }
 
 app.on("window-all-closed", () => {
