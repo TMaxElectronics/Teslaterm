@@ -1,4 +1,4 @@
-import {spawn, spawnSync} from "child_process";
+import {execFile, spawn} from "child_process";
 import {createHash} from "crypto";
 import {app} from "electron";
 import fs from "fs";
@@ -72,13 +72,15 @@ export function zigEnvironment(): NodeJS.ProcessEnv {
     return {...process.env, ZIG_GLOBAL_CACHE_DIR: cache, ZIG_LOCAL_CACHE_DIR: cache};
 }
 
-function works(zig: string) {
-    try {
-        const result = spawnSync(zig, ['version'], {encoding: 'utf8', timeout: 20_000, windowsHide: true});
-        return result.status === 0;
-    } catch (e) {
-        return false;
-    }
+/** Not waited for by blocking: the first start takes over half a second on Windows, in which no coil was served */
+function works(zig: string): Promise<boolean> {
+    return new Promise<boolean>((resolve) => {
+        try {
+            execFile(zig, ['version'], {timeout: 20_000, windowsHide: true}, (error) => resolve(!error));
+        } catch (e) {
+            resolve(false);
+        }
+    });
 }
 
 function download(url: URL, file: string, onProgress: (percent: number) => void): Promise<string> {
@@ -159,11 +161,11 @@ async function locate(progress: (text: string) => void): Promise<string> {
         candidates.push(path.join(app.getAppPath(), 'ud3synth', '.zig', folderName, exe));
     }
     for (const candidate of candidates) {
-        if (candidate && fs.existsSync(candidate) && works(candidate)) {
+        if (candidate && fs.existsSync(candidate) && await works(candidate)) {
             return candidate;
         }
     }
-    if (works('zig')) {
+    if (await works('zig')) {
         return 'zig';
     }
     const entry = DOWNLOADS[platform];
@@ -189,7 +191,7 @@ async function locate(progress: (text: string) => void): Promise<string> {
         await fs.promises.rm(archive, {force: true}).catch(() => undefined);
         await fs.promises.rm(staging, {force: true, recursive: true}).catch(() => undefined);
     }
-    if (!works(own)) {
+    if (!await works(own)) {
         throw new Error('The downloaded compiler does not start on this computer.');
     }
     return own;
