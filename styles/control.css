@@ -2003,11 +2003,12 @@
     gap: 10px;
 }
 
-.tt-std-top .tt-playlist { flex: 0 0 270px; min-height: 220px; }
+/* 270px wide, not as wide as its longest title; the whole width where it has a line of its own */
+.tt-std-top .tt-playlist { flex: 1 0 270px; min-width: 0; min-height: 220px; }
 
 .tt-std-main {
     display: flex;
-    flex: 1 1 420px;
+    flex: 999 1 420px;
     flex-direction: column;
     gap: 10px;
     min-width: 0;
