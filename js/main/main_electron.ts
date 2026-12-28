@@ -1,5 +1,6 @@
 // First: it settles the application's name and data folder, which the other modules use
 import {windowIcon} from "./AppName";
+import {hideMenuBar, setAppMenu} from "./AppMenu";
 import {app, BrowserWindow} from "electron";
 import * as path from "path";
 import {init} from "./init";
@@ -19,6 +20,8 @@ export let mainWindow: BrowserWindow;
 // the sound of the window (the PC preview) whenever Windows thinks Teslaterm is the current media player, and
 // registered keys only arrive in that case.
 app.commandLine.appendSwitch('disable-features', 'HardwareMediaKeyHandling');
+
+setAppMenu();
 
 // The user has agreed to closing the window (or doesn't have to be asked)
 let closeConfirmed = false;
@@ -47,7 +50,7 @@ function createWindow() {
     // Open the DevTools.
     // mainWindow.webContents.openDevTools();
 
-    mainWindow.setMenuBarVisibility(false);
+    hideMenuBar(mainWindow);
     // A frozen or stuttering window is written to the error log
     watchWindow(mainWindow);
     // The keyboard's media keys, if switched on ("Keyboard Settings")
@@ -59,13 +62,16 @@ function createWindow() {
         if (url === '' || url === 'about:blank') {
             return {
                 action: 'allow',
-                overrideBrowserWindowOptions: {autoHideMenuBar: true, backgroundColor: '#161616'},
+                overrideBrowserWindowOptions: {backgroundColor: '#161616'},
             };
         }
         return {action: 'deny'};
     });
     // Each pop-out opens with its own frame name, so the window can find its BrowserWindow (always on top)
-    mainWindow.webContents.on('did-create-window', (window, {frameName}) => trackPopOut(window, frameName));
+    mainWindow.webContents.on('did-create-window', (window, {frameName}) => {
+        hideMenuBar(window);
+        trackPopOut(window, frameName);
+    });
 
     // Unsaved VMS presets and song settings: ask before closing
     closeConfirmed = false;
