@@ -357,6 +357,27 @@ export function MainScreen(props: MainScreenProps) {
                 }
             }
             setTrackUIState(seeded);
+        } else if (seededSong.current === mixer.songLoad) {
+            // Tracks removed or added by an edit of the same song (delete, undo, move to free channels): a removed track
+            // takes its mute and solo with it (a solo of a track that is gone muted every other track); a track that
+            // comes (back) starts with its saved mute and without solo
+            const ids = mixer.tracks.filter((t) => t.id !== 'sidSpecial').map((t) => String(t.id));
+            const stale = [...trackUI.keys()].some((key) => !ids.includes(key));
+            const added = mixer.tracks.filter((t) => t.id !== 'sidSpecial' && !trackUI.has(String(t.id)));
+            if (stale || added.length > 0) {
+                const synced = new Map([...trackUI].filter(([key]) => ids.includes(key)));
+                for (const track of added) {
+                    synced.set(String(track.id), {muted: track.volume.muted, solo: false});
+                    sentUserMute.current.set(String(track.id), track.volume.muted);
+                }
+                for (const key of [...sentTrackMute.current.keys()]) {
+                    if (!ids.includes(key)) {
+                        sentTrackMute.current.delete(key);
+                        sentUserMute.current.delete(key);
+                    }
+                }
+                setTrackUIState(synced);
+            }
         }
     }, [mixer]);
     // Standard view, "Ignore them": unmute all tracks, without saving that as the song's setting
