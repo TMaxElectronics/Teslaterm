@@ -8,6 +8,7 @@ import {config} from "../../init";
 import {ipcs} from "../../ipc/IPCProvider";
 import * as microtime from "../../microtime";
 import {LatestValueLane} from "../../min/LatestValueLane";
+import {MidiSendQueue} from "../../min/MidiSendQueue";
 import {get4ByteBigEndian, MINDataBuffer} from "../../min/MINConstants";
 import {MINTransceiver} from "../../min/MINTransceiver";
 import {ISidConnection} from "../../sid/ISidConnection";
@@ -87,10 +88,12 @@ const SID_STALE_MARGIN_US = 0;
 // Logged at most this often
 const SID_STALE_LOG_INTERVAL_MS = 10_000;
 
+const MAX_MEDIA_BYTES_PER_FRAME = 200;
+
 export abstract class MinConnection extends BootloadableConnection {
     private min_wrapper: MINTransceiver | undefined;
     private readonly sidConnection: UD3FormattedConnection;
-    private mediaFramesForBatching: Buffer[] = [];
+    private midiQueue = new MidiSendQueue();
     private mediaFramesForBatchingSID: Buffer[] = [];
     // Play time (microtime) of each SID frame waiting in mediaFramesForBatchingSID
     private readonly sidFramePlayTimes = new WeakMap<Buffer, number>();
@@ -649,12 +652,10 @@ export abstract class MinConnection extends BootloadableConnection {
 
     public tick() {
         if (this.min_wrapper && !this.transportHeld) {
-            const maxPerFrame = 200;
-
             this.sidConnection.tick();
-            this.batchFrames(this.mediaFramesForBatching, maxPerFrame, false, UD3MinIDs.MEDIA);
+            this.sendQueuedMidi();
             this.dropStaleSIDFrames();
-            this.batchFrames(this.mediaFramesForBatchingSID, maxPerFrame, true, UD3MinIDs.SID);
+            this.batchFrames(this.mediaFramesForBatchingSID, MAX_MEDIA_BYTES_PER_FRAME, true, UD3MinIDs.SID);
             // After the SID frames: they keep playing while a fader moves, the volume follows when there is room
             const minWrapper = this.min_wrapper;
             this.sidCommands.drain(
@@ -668,7 +669,7 @@ export abstract class MinConnection extends BootloadableConnection {
     /** Sends the MIDI collected so far right away instead of with the next tick (Live mode: less latency) */
     public flushMedia() {
         if (this.min_wrapper) {
-            this.batchFrames(this.mediaFramesForBatching, 200, false, UD3MinIDs.MEDIA);
+            this.sendQueuedMidi();
             this.min_wrapper.tick();
         }
     }
@@ -683,7 +684,18 @@ export abstract class MinConnection extends BootloadableConnection {
 
     public async setSynthImpl(type: SynthType): Promise<void> {
         if (this.min_wrapper) {
-            await this.min_wrapper.enqueueFrame(UD3MinIDs.SYNTH, [type]);
+            const queue = this.midiQueue;
+            const toMidi = type === SynthType.MIDI && this.lastSynthType !== SynthType.MIDI;
+            if (toMidi) {
+                queue.switchStarted();
+            }
+            try {
+                await this.min_wrapper.enqueueFrame(UD3MinIDs.SYNTH, [type]);
+            } finally {
+                if (toMidi) {
+                    queue.switchDone(Date.now());
+                }
+            }
         }
     }
 
@@ -739,7 +751,7 @@ export abstract class MinConnection extends BootloadableConnection {
 
     private async sendMedia(data: Buffer) {
         if (this.min_wrapper) {
-            this.mediaFramesForBatching.push(data);
+            this.midiQueue.push(data);
         }
     }
 
@@ -789,6 +801,19 @@ export abstract class MinConnection extends BootloadableConnection {
     /** SID frames dropped so far because they were due before the link had room for them */
     public getStaleSIDFramesDropped(): number {
         return this.staleSIDFramesDropped;
+    }
+
+    private sendQueuedMidi() {
+        const queue = this.midiQueue;
+        while (this.min_wrapper.get_relative_fifo_size() < 0.75) {
+            const next = queue.take(MAX_MEDIA_BYTES_PER_FRAME, Date.now());
+            if (!next) {
+                break;
+            }
+            this.min_wrapper.enqueueFrame(UD3MinIDs.MEDIA, next.frame)
+                .catch((err) => console.log("Failed to send media packet: " + err))
+                .finally(() => queue.settled(next.count));
+        }
     }
 
     private batchFrames(buf: Buffer[], maxPerFrame: number, insertFrameCnt: boolean, minID: number) {
@@ -1100,6 +1125,9 @@ export abstract class MinConnection extends BootloadableConnection {
                 console.warn("Unexpected MIN message at " + id + ": " + data);
             }
         };
+        // Frames of the previous transport may never be answered: nothing may wait for them
+        this.midiQueue = new MidiSendQueue();
+        this.pendingSynth = undefined;
         this.min_wrapper = new MINTransceiver(
             () => this.toUD3Time(microtime.now()), sender, handler, (id, data) => this.handlePlainFrame(id, data),
         );

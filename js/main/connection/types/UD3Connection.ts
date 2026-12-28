@@ -30,6 +30,8 @@ export abstract class UD3Connection {
     // TODO simplify a bit?
     protected terminalCallbacks: Map<TerminalHandle, TerminalData> = new Map<TerminalHandle, TerminalData>();
     protected lastSynthType: SynthType = SynthType.NONE;
+    // The synth type being sent (not acknowledged yet)
+    protected pendingSynth: {type: SynthType, sent: Promise<void>} | undefined;
     private readonly coil: CoilID;
 
     constructor(coil: CoilID) {
@@ -152,8 +154,23 @@ export abstract class UD3Connection {
 
     public async setSynth(type: SynthType, onlyIfMismatched: boolean): Promise<boolean> {
         if (!onlyIfMismatched || type !== this.lastSynthType) {
-            await this.setSynthImpl(type);
-            this.lastSynthType = type;
+            if (onlyIfMismatched && this.pendingSynth?.type === type) {
+                // Already on its way (every message of a burst asks for it)
+                await this.pendingSynth.sent;
+                return true;
+            }
+            const pending = {sent: this.setSynthImpl(type), type};
+            this.pendingSynth = pending;
+            try {
+                await pending.sent;
+                if (this.pendingSynth === pending) {
+                    this.lastSynthType = type;
+                }
+            } finally {
+                if (this.pendingSynth === pending) {
+                    this.pendingSynth = undefined;
+                }
+            }
             return true;
         } else {
             return false;
@@ -162,6 +179,7 @@ export abstract class UD3Connection {
 
     public clearLastSynth() {
         this.lastSynthType = undefined;
+        this.pendingSynth = undefined;
     }
 
     protected abstract setSynthImpl(type: SynthType): Promise<void>;

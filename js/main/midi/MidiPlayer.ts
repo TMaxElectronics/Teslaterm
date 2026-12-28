@@ -2,6 +2,7 @@ import {AsyncLocalStorage} from "async_hooks";
 import {MidiData, MidiEvent} from "midi-file";
 import {TempoMap} from "./TempoMap";
 import {GLIDE_CC_KEY} from "../../common/Glide";
+import {PAN_CC_KEY, VOLUME_CC_KEY} from "./MidiMessages";
 import {firstNoteTicks, isTrackStart} from "./SongStart";
 
 /** Exact length of a MIDI file in ms, following all tempo changes */
@@ -27,6 +28,8 @@ export function isSongStartEvent(event: MidiEvent) {
 // Not sent again when jumping: the panic CCs (all sound off, reset all controllers, all notes off) would reset the
 // channel on the UD3 again after its state was sent
 const NOT_CHASED_CCS = new Set([120, 121, 123]);
+const NRPN_CCS = [98, 99];
+const RPN_CCS = [100, 101];
 
 // While a song event is being played (also across the awaits on its way to the coils): when it should have happened
 // (Date.now() time). The timer that plays it fires a bit late and unevenly; the PC preview uses this time instead, so
@@ -215,7 +218,13 @@ export class MidiPlayer {
                 controllers.set(`${event.channel}:${event.controllerType}`, event);
             }
         }
-        return [...controllers.values()];
+        // The panic before every jump and resume left the controllers at 0 (MidiProcessor_resetMidi): only the others
+        // are sent. Not volume and pan (the UD3 has other start values), nor an RPN after an NRPN (which changes it)
+        return [...controllers.values()].filter((event) => event.type === 'controller' && (
+            event.value !== 0 || event.controllerType === VOLUME_CC_KEY || event.controllerType === PAN_CC_KEY ||
+            (RPN_CCS.includes(event.controllerType) &&
+                NRPN_CCS.some((cc) => controllers.has(`${event.channel}:${cc}`)))
+        ));
     }
 
     /** The last pitch bend of every channel before a position */

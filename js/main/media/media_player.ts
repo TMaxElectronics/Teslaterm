@@ -542,14 +542,32 @@ export function resetMediaPlayer() {
 }
 
 const lastTimeoutReset: Map<CoilID, number> = new Map<CoilID, number>();
+// How long the UD3 may take to report that TR stopped
+const TR_STOP_TIMEOUT_MS = 300;
+const stoppingTR = new Map<CoilID, Promise<void>>();
 
+/**
+ * Before music goes to a coil: stops TR if it runs. Waits until the UD3 says it did: its terminal is slower than the
+ * music, so "tr stop" would otherwise switch the music off again.
+ */
 export async function checkTransientDisabled(coil: CoilID) {
-    if (getUD3State(coil).transientActive) {
-        const currTime = new Date().getTime();
-        if (!lastTimeoutReset.has(coil) || currTime - lastTimeoutReset.get(coil) > 500) {
-            await getCoilCommands(coil).setTransientEnabled(false);
-            lastTimeoutReset.set(coil, currTime);
+    if (!stoppingTR.has(coil)) {
+        if (!getUD3State(coil).transientActive || Date.now() - (lastTimeoutReset.get(coil) ?? 0) <= 500) {
+            return;
         }
+        stoppingTR.set(coil, stopTR(coil).finally(() => {
+            lastTimeoutReset.set(coil, Date.now());
+            stoppingTR.delete(coil);
+        }));
+    }
+    await stoppingTR.get(coil);
+}
+
+async function stopTR(coil: CoilID) {
+    await getCoilCommands(coil).setTransientEnabled(false);
+    const until = Date.now() + TR_STOP_TIMEOUT_MS;
+    while (getUD3State(coil).transientActive && Date.now() < until) {
+        await new Promise((resolve) => setTimeout(resolve, 5));
     }
 }
 
