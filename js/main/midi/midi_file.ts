@@ -570,7 +570,10 @@ function addValue<K, T>(map: Map<K, T[]>, key: K, value: T) {
     }
 }
 
-function warnAndCleanMultivalues<K, T>(map: Map<K, T[]>, message: (key: K, count: number) => string) {
+/** `explained`: keys whose several values the screen already explains (the banner about shared channels) */
+function warnAndCleanMultivalues<K, T>(
+    map: Map<K, T[]>, message: (key: K, count: number) => string, explained: (key: K) => boolean = () => false,
+) {
     const result = new Map<K, T>();
     let anyBad = false;
     for (const [key, value] of map) {
@@ -578,7 +581,7 @@ function warnAndCleanMultivalues<K, T>(map: Map<K, T[]>, message: (key: K, count
             result.set(key, value[0]);
         } else {
             console.warn(message(key, value.length));
-            anyBad = true;
+            anyBad ||= !explained(key);
         }
     }
     if (anyBad && isMulticoil()) {
@@ -629,9 +632,13 @@ function updateMixerState(mixer: SavedMixerState): LoadedMixerState {
             }
         }
     });
+    // Several tracks on one channel: the banner about shared channels says it (TrackTools.tsx SharedChannelsOffer)
+    const isShared = (channel: ChannelID) => tracksByChannel.get(channel)?.length > 1;
     const nameByTrack = warnAndCleanMultivalues(namesByTrack, (t, n) => `Have ${n} names for track ${t}`);
-    const trackByChannel = warnAndCleanMultivalues(tracksByChannel, (k, n) => `${n} tracks access channel ${k}`);
-    const programByChannel = warnAndCleanMultivalues(programsByChannel, (k, n) => `Channel ${k} has ${n} programs`);
+    const trackByChannel = warnAndCleanMultivalues(tracksByChannel, (k, n) => `${n} tracks access channel ${k}`,
+        isShared);
+    const programByChannel = warnAndCleanMultivalues(programsByChannel, (k, n) => `Channel ${k} has ${n} programs`,
+        isShared);
     // Several file tracks on one channel: one volume for all of them, only if they agree (else the mixer's alone).
     // A channel of its own: its volume at the start (SongStart.ts); a track whose volume changes after its first
     // note (a fade) starts at 100 % instead, the file's volumes play scaled by it (MixerState.fileVolumeFactor)
