@@ -25,6 +25,9 @@ import {autoSimProgram, ensureAutoSimulator} from "./SimBuild";
  * itself is started again in the same folder (what was saved to its EEPROM is still there) and on the same port, so the
  * coil's reconnect finds it.
  *
+ * If Teslaterm crashes or is killed, it can't stop its simulators: they end by themselves when their stdin closes
+ * (UD3SIM_EXIT_ON_STDIN_CLOSE; simulators that don't know the variable ignore it).
+ *
  * Simulator options used (sim_config.h): --port 0, --no-pty (the pseudo terminal belongs to the user's own simulator),
  * --fibernet, --config FILE [--config-readonly].
  */
@@ -51,6 +54,7 @@ const WSL_WRAPPER = [
     '[ -d "$dir" ] || dir="$(mktemp -d /tmp/teslaterm-ud3sim.XXXXXX)"',
     'cd "$dir" || exit 1',
     'echo "UD3SIM_DIR=$dir"',
+    'export UD3SIM_EXIT_ON_STDIN_CLOSE=1',
     // A program in a Windows folder runs from a copy: Windows files may not count as programs in WSL, and the
     // file stays free to be replaced by a new build
     'if [ "$kind" = win ] && [ -f "$prog" ]; then',
@@ -89,7 +93,9 @@ class SimulatorProcess {
         this.key = key;
         this.wslDistro = wslDistro;
         this.folder = cwd;
-        this.child = spawn(command, args, {cwd, windowsHide: true});
+        this.child = spawn(command, args, {
+            cwd, env: {...process.env, UD3SIM_EXIT_ON_STDIN_CLOSE: '1'}, windowsHide: true,
+        });
         this.lost = new Promise((resolve) => this.child.on('exit', () => !this.stopped && resolve()));
         // stdin stays open: the simulator's console reads it
         let address = wslDistro === undefined ? '127.0.0.1' : undefined;
