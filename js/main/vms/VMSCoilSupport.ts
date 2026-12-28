@@ -13,6 +13,7 @@ import {withoutDelayBlocks} from "../../common/vms/VMSDelays";
 import {withoutBurst} from "../../common/vms/VMSRanges";
 import {buildVMSMessages} from "../../common/vms/VMSWireFormat";
 import {getOptionalUD3Connection} from "../connection/connection";
+import {getSessionCoil} from "../connection/SessionCoils";
 
 /** What the VMS of a coil's UD3 firmware can do (UD3 features); older firmware reports none of them */
 export interface CoilVMSSupport {
@@ -35,10 +36,11 @@ const CURRENT: CoilVMSSupport = {
     burst: true, delayBlock: true, noiseDepth: true, portamento: true, rangeScale: true, velocityGain: true,
 };
 
-// Last seen per UD3 name, for the PC twin of a coil that went offline
-const lastSeen = new Map<string, CoilVMSSupport>();
+// Last seen per coil of the session, for the PC twin of a coil that went offline
+const lastSeen = new Map<number, CoilVMSSupport>();
 
-export function vmsSupportOf(coil: CoilID, coilName?: string): CoilVMSSupport {
+export function vmsSupportOf(coil: CoilID): CoilVMSSupport {
+    const session = getSessionCoil(coil)?.id;
     const connection = getOptionalUD3Connection(coil);
     if (connection) {
         const support: CoilVMSSupport = {
@@ -49,13 +51,12 @@ export function vmsSupportOf(coil: CoilID, coilName?: string): CoilVMSSupport {
             rangeScale: connection.getFeatureValue(FEATURE_VMS_RANGE_SCALE) === '1',
             velocityGain: connection.getFeatureValue(FEATURE_MIDI_VEL_GAIN) === '1',
         };
-        const name = connection.getUDName();
-        if (name) {
-            lastSeen.set(name, support);
+        if (session !== undefined) {
+            lastSeen.set(session, support);
         }
         return support;
     }
-    return (coilName && lastSeen.get(coilName)) || CURRENT;
+    return lastSeen.get(session) || CURRENT;
 }
 
 /**

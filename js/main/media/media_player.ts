@@ -5,9 +5,8 @@ import {ChannelID, SidInfo, ToastSeverity} from "../../common/IPCConstantsToRend
 import {MediaFileType, PlayerActivity} from "../../common/MediaTypes";
 import {CoilMixerState, SavedMixerState} from "../../common/UIConfig";
 import {
-    findCoilByName,
     forEachCoilAsync,
-    getCoilCommands, getMixer,
+    getCoilCommands, getCoils, getMixer,
     getUD3Connection,
     hasUD3Connection, isMulticoil, noCoilToPlayOn, reportNoCoil,
 } from "../connection/connection";
@@ -24,7 +23,10 @@ import {notifyPreviewSongStopped} from "../preview/PreviewState";
 import * as scripting from "../scripting";
 import {clearSidFile, loadSidFile} from "../sid/sid";
 import {songSettingsKey} from "./SongSettingsKey";
-import {getDefaultVolumes, getUIConfig, overwriteStoredMixerState, setSongCue, setSongStop} from "../UIConfigHandler";
+import {
+    adoptSongSettings, getDefaultVolumes, getSongCoilSettings, getUIConfig, overwriteStoredMixerState, setSongCue,
+    setSongStop,
+} from "../UIConfigHandler";
 import {MixerState} from "./mixer/MixerState";
 
 export function isSID(type: MediaFileType): boolean {
@@ -53,7 +55,14 @@ async function setSynthForAllCoils(type: MediaFileType) {
     });
 }
 
-function applyMixerState(state: LoadedMixerState) {
+/** A song's stored settings, for changing them while it is loaded */
+function copySongSettings(key: string): SavedMixerState {
+    adoptSongSettings(key, getCoils());
+    return structuredClone(getDefaultVolumes(key));
+}
+
+/** song: the key of its settings */
+function applyMixerState(state: LoadedMixerState, song: string) {
     const mixer = getMixer();
     if (!mixer) { return; }
     mixer.resetBeforeSongLoad();
@@ -69,9 +78,9 @@ function applyMixerState(state: LoadedMixerState) {
     mixer.setProgramsByVoice(channelPrograms);
     applyCoilMixerState(mixer, undefined, state.faders.masterSettings);
     const coilMutes: {[coil: number]: boolean} = {};
-    for (const [coilName, settings] of Object.entries(state.faders.coilSettings)) {
-        const coil = findCoilByName(coilName);
-        if (coil !== undefined) {
+    for (const coil of getCoils()) {
+        const settings = getSongCoilSettings(song, coil, state.faders);
+        if (settings) {
             applyCoilMixerState(mixer, coil, settings);
             if (settings.masterSetting?.muted !== undefined) {
                 coilMutes[coil] = settings.masterSetting.muted;
@@ -315,7 +324,7 @@ export class PlayerState {
             this.settingsKey = LIVE_SETTINGS_KEY;
             await setSynthForAllCoils(MediaFileType.midi);
             const channels = [...Array(LIVE_CHANNELS).keys()].map((id) => ({id, name: `Channel ${id + 1}`}));
-            applyMixerState({channels, faders: structuredClone(getDefaultVolumes(LIVE_SETTINGS_KEY))});
+            applyMixerState({channels, faders: copySongSettings(LIVE_SETTINGS_KEY)}, LIVE_SETTINGS_KEY);
             await getMixer()?.resendChannelState();
         } else {
             this.liveInt = false;
@@ -323,7 +332,7 @@ export class PlayerState {
             liveInputStopped();
             if (this.typeInt !== undefined && this.typeInt !== MediaFileType.none) {
                 await setSynthForAllCoils(this.typeInt);
-                applyMixerState({channels: this.songChannels, faders: structuredClone(getDefaultVolumes(this.songKey))});
+                applyMixerState({channels: this.songChannels, faders: copySongSettings(this.songKey)}, this.songKey);
             } else {
                 getMixer()?.resetBeforeSongLoad();
             }
@@ -361,7 +370,7 @@ export class PlayerState {
                 await getUD3Connection(coil).setSynthByFiletype(type, false);
             }
         });
-        const mixerBaseState = structuredClone(getDefaultVolumes(this.settingsKey));
+        const mixerBaseState = copySongSettings(this.settingsKey);
         const loadedState = adjustMixerState(mixerBaseState);
         this.songChannels = loadedState.channels;
         if (this.liveInt) {
@@ -371,7 +380,7 @@ export class PlayerState {
             ipcs.misc.updateMediaInfo();
             return;
         }
-        applyMixerState(loadedState);
+        applyMixerState(loadedState, this.settingsKey);
         overwriteStoredMixerState(this.settingsKey, loadedState.faders);
         this.goToCue();
     }

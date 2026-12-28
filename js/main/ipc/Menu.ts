@@ -45,13 +45,9 @@ export class PerCoilMenuIPC {
         });
     }
 
-    private coilName() {
-        return getOptionalUD3Connection(this.coil)?.getUDName();
-    }
-
     private readonly sendSettings = (options: UD3ConfigOption[]) => this.processIPC.send(
         this.ipcsToRender.coilSettings,
-        {options, stereo: withStereoDefaults(getCoilSettings(this.coilName() || '').stereo)},
+        {options, stereo: withStereoDefaults(getCoilSettings(this.coil).stereo)},
     );
 
     /** Reads the UD3's settings again (after they were set) and sends them to the Settings tab */
@@ -60,17 +56,16 @@ export class PerCoilMenuIPC {
     }
 
     /**
-     * Saves the stereo placement of the coil (per UD3 name) and sends it to a UD3 that has the stereo settings
+     * Saves the stereo placement of the coil (per UD3) and sends it to a UD3 that has the stereo settings
      * @return resolves once the UD3 got them
      */
     public saveStereo(patch: Partial<StereoSettings>) {
-        const name = this.coilName();
-        if (!name) {
+        if (!getOptionalUD3Connection(this.coil)?.getUDName()) {
             return Promise.resolve();
         }
         const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, Math.round(v)));
-        const stereo = {...withStereoDefaults(getCoilSettings(name).stereo), ...patch};
-        setCoilSettings(name, {stereo: {
+        const stereo = {...withStereoDefaults(getCoilSettings(this.coil).stereo), ...patch};
+        setCoilSettings(this.coil, {stereo: {
             position: clamp(stereo.position, STEREO_POSITION_MIN, STEREO_POSITION_MAX),
             slope: clamp(stereo.slope, 1, STEREO_VOLUME_MAX),
             width: clamp(stereo.width, 0, 127),

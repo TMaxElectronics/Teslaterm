@@ -102,6 +102,8 @@ let lastShowMode = false;
 // Set while the main screen comes back after a reload of the window or from the VMS editor
 let restored: ReloadState | undefined;
 const CLOSE_NOTE_MS = 4000;
+// Keep off, mute and solo by the coil's session number: a coil has them again after the coils were closed and reopened
+const coilUIMemory = new Map<number, CoilUIState>();
 
 /** The play mode of the main screen (also while another screen, e.g. the VMS editor, is shown) */
 export function currentPlayMode() {
@@ -311,6 +313,26 @@ export function MainScreen(props: MainScreenProps) {
             }
         }
     }, [uiStates]);
+
+    const sessionOf = useRef(new Map<CoilID, number>());
+    useEffect(() => {
+        const remembered = new Map<CoilID, CoilUIState>();
+        for (const {id, session} of coils) {
+            if (session === undefined) {
+                continue;
+            }
+            const before = sessionOf.current.get(id);
+            sessionOf.current.set(id, session);
+            if (before !== session && (coilUIMemory.has(session) || before !== undefined)) {
+                remembered.set(id, coilUIMemory.get(session) ?? DEFAULT_COIL_UI);
+            } else {
+                coilUIMemory.set(session, ui(id));
+            }
+        }
+        if (remembered.size > 0) {
+            setUIStates((old) => new Map([...old, ...remembered]));
+        }
+    }, [uiStates, coils.map((c) => c.session).join()]);
 
     // Track mute/solo, reset for every song; seeded from the stored mute state of the song
     const [trackUI, setTrackUIState] = useState(new Map<string, TrackUIState>());

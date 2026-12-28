@@ -1,5 +1,5 @@
 import * as fs from "fs";
-import {isSimulatorType, UD3ConnectionType} from "../common/constants";
+import {CoilID, isSimulatorType, UD3ConnectionType} from "../common/constants";
 import {
     ConnectionTarget,
     describeTarget,
@@ -21,11 +21,14 @@ import {
 } from "../common/SingleConnectionOptions";
 import {CachedCoil, CoilMixerState, CoilSettings, FullUIConfig, SavedMixerState, SyncedUIConfig} from "../common/UIConfig";
 import {UpdateMemory} from "../common/UpdateTypes";
-import {getOptionalUD3Connection} from "./connection/connection";
+import {copySessionSong, getCoilIdentity, getSessionCoil} from "./connection/SessionCoils";
 import {getDefaultSerialPortForConfig} from "./connection/types/SerialCommon";
 import {choiceOfOlderVersion} from "./connection/simulator/SimStore";
 import {settingsFile} from "./DataFolder";
 import {ipcs} from "./ipc/IPCProvider";
+import {
+    adoptSaved, ByCoil, CoilIdentity, moveToName, readSaved, savedKey, writeSaved,
+} from "./SavedCoilData";
 
 
 let uiConfig: FullUIConfig | undefined;
@@ -223,24 +226,44 @@ export function getUIConfig() {
     return uiConfig;
 }
 
-export function getCoilSettings(name: string): CoilSettings {
-    return getUIConfig().coilSettings?.[name] || {};
+/** Teslaterm's own settings of a coil */
+export function getCoilSettings(coil: CoilID): CoilSettings {
+    return getSessionCoil(coil)?.settings || {};
 }
 
-export function setCoilSettings(name: string, patch: Partial<CoilSettings>) {
+export function setCoilSettings(coil: CoilID, patch: Partial<CoilSettings>) {
+    const session = getSessionCoil(coil);
+    const identity = getCoilIdentity(coil);
+    if (!session || !identity) {
+        return;
+    }
+    session.settings = {...session.settings, ...patch};
     const config = getUIConfig();
-    config.coilSettings = {...(config.coilSettings || {}), [name]: {...getCoilSettings(name), ...patch}};
+    config.coilSettings = writeSaved(config.coilSettings, identity, session.settings, ownsName(identity)).map;
     configDirty = true;
 }
 
-export function getCoilCache(name: string): CachedCoil | undefined {
-    return getUIConfig().coilCache?.[name];
+export function getCoilCache(coil: CoilID): CachedCoil | undefined {
+    return getSessionCoil(coil)?.cache;
 }
 
-export function setCoilCache(name: string, entry: CachedCoil) {
+export function setCoilCache(coil: CoilID, entry: CachedCoil) {
+    const session = getSessionCoil(coil);
+    const identity = getCoilIdentity(coil);
+    if (!session || !identity) {
+        return;
+    }
+    session.cache = entry;
     const config = getUIConfig();
-    config.coilCache = {...(config.coilCache || {}), [name]: entry};
+    config.coilCache = writeSaved(config.coilCache, identity, entry, ownsName(identity)).map;
     configDirty = true;
+}
+
+/** The cached settings a simulated coil starts with: by the UD3's ID, else by the key they had when chosen */
+export function findCachedCoil(key: string, uid: string | undefined): {entry: CachedCoil, name: string} | undefined {
+    const cache = getUIConfig().coilCache || {};
+    const found = (uid && Object.keys(cache).find((k) => cache[k].uid === uid)) || key;
+    return cache[found] && {entry: cache[found], name: cache[found].coilName ?? found.replace(/ \[no ID]$/, '')};
 }
 
 export function getLastSimProgram(): string {
@@ -278,43 +301,219 @@ export function setUpdateMemory(patch: Partial<UpdateMemory>) {
     configDirty = true;
 }
 
-export function getVMSSentHash(coilName: string): string | undefined {
-    return getUIConfig().vmsSentHash?.[coilName];
+/** Hash of the VMS presets last sent to the coil; undefined: not known */
+export function getVMSSentHash(coil: CoilID): string | undefined {
+    return getSessionCoil(coil)?.sentVMS ?? undefined;
 }
 
-export function setVMSSentHash(coilName: string, hash: string) {
+export function setVMSSentHash(coil: CoilID, hash: string) {
+    const session = getSessionCoil(coil);
+    const identity = getCoilIdentity(coil);
+    if (!session || !identity) {
+        return;
+    }
+    session.sentVMS = hash;
     const config = getUIConfig();
-    config.vmsSentHash = {...(config.vmsSentHash || {}), [coilName]: hash};
+    if (identity.uid) {
+        config.vmsSentByID = {...config.vmsSentByID, [identity.uid]: {coilName: identity.name, hash}};
+    }
+    config.vmsSentHash = {...config.vmsSentHash, [vmsHashKey(identity)]: hash};
     configDirty = true;
+}
+
+const vmsHashesByID = (name: string) =>
+    Object.values(getUIConfig().vmsSentByID || {}).filter((sent) => sent.coilName === name);
+
+/** A coil without a unique ID leaves the hash by name to coils that have one */
+function vmsHashKey(coil: CoilIdentity) {
+    return coil.uid || vmsHashesByID(coil.name).length === 0 ? coil.name : `${coil.name} [no ID]`;
 }
 
 /**
- * A coil was renamed (ud_name) while connected: what Teslaterm keeps by its name moves to the new name (its own
- * settings, the cache for simulating it, the VMS presets it holds, its mixer settings in every song). Data that
- * already exists under the new name (another coil that has it) stays. `keepOld`: another coil has the old name, so the
- * data is copied instead.
+ * The hash saved for a coil. Older versions only write the one by name: if that is none that was written with an ID,
+ * what the coil holds is not known ('' = other presets than any)
  */
-export function renameCoilData(oldName: string, newName: string, keepOld: boolean) {
+function readSavedVMSHash(coil: CoilIdentity): string | undefined {
     const config = getUIConfig();
-    const move = <T>(byName: {[name: string]: T} | undefined) => {
-        if (byName && oldName in byName && !(newName in byName)) {
-            byName[newName] = structuredClone(byName[oldName]);
-            if (!keepOld) {
-                delete byName[oldName];
+    const byName = config.vmsSentHash?.[vmsHashKey(coil)];
+    if (!coil.uid) {
+        return byName;
+    }
+    const own = config.vmsSentByID?.[coil.uid];
+    const sameName = vmsHashesByID(coil.name);
+    if (own) {
+        return byName === undefined || sameName.some((sent) => sent.hash === byName) ? own.hash : '';
+    }
+    return sameName.length === 0 && ownsName(coil) ? byName : undefined;
+}
+
+/** Whether the coil takes over what is saved under its name without an ID */
+function ownsName(coil: CoilIdentity): boolean {
+    const owner = getUIConfig().nameOwners?.[coil.name];
+    return coil.uid !== undefined && (owner === undefined || owner === coil.uid);
+}
+
+/**
+ * A coil told its name (and ID): what older versions saved under the name becomes its own (the first coil with that
+ * name), and its entries go under its current name. Then the session starts with what is saved. `shared`: another open
+ * coil has the same saved data.
+ */
+export function coilIdentified(coil: CoilID, shared: boolean) {
+    const session = getSessionCoil(coil);
+    const identity = getCoilIdentity(coil);
+    if (!session || !identity) {
+        return;
+    }
+    const config = getUIConfig();
+    if (identity.uid) {
+        const owner = ownsName(identity);
+        for (const [name, uid] of Object.entries(config.nameOwners || {})) {
+            if (uid === identity.uid && name !== identity.name) {
+                // Renamed elsewhere
+                delete config.nameOwners[name];
             }
         }
-    };
-    move(config.coilSettings);
-    move(config.coilCache);
-    move(config.vmsSentHash);
-    for (const song of Object.values(config.mixerStateBySong || {})) {
-        move(song.coilSettings);
-        if (song.sync?.coils) {
-            song.sync.coils = [...new Set(song.sync.coils.flatMap((name) =>
-                name !== oldName ? [name] : keepOld ? [oldName, newName] : [newName]))];
+        if (config.nameOwners?.[identity.name] === undefined) {
+            config.nameOwners = {...config.nameOwners, [identity.name]: identity.uid};
+            configDirty = true;
+        }
+        const songs = Object.values(config.mixerStateBySong);
+        if (owner) {
+            for (const map of [config.coilSettings, config.coilCache, ...songs.map((song) => song.coilSettings)]) {
+                configDirty = adoptSaved<object>(map, identity) || configDirty;
+            }
+            const hash = readSavedVMSHash(identity);
+            if (hash && !config.vmsSentByID?.[identity.uid]) {
+                config.vmsSentByID = {...config.vmsSentByID, [identity.uid]: {coilName: identity.name, hash}};
+            }
+        }
+        moveSavedData(identity);
+    }
+    session.settings ??= structuredClone(readSaved(config.coilSettings, identity)) ?? {};
+    session.cache ??= readSaved(config.coilCache, identity);
+    if (session.sentVMS === undefined) {
+        session.sentVMS = shared ? null : readSavedVMSHash(identity) ?? null;
+    }
+}
+
+/** The entries of a coil with an ID go under its current name, where older versions look for them */
+function moveSavedData(coil: CoilIdentity) {
+    const config = getUIConfig();
+    for (const map of [config.coilSettings, config.coilCache]) {
+        configDirty = moveToName<object>(map, coil) !== undefined || configDirty;
+    }
+    for (const song of Object.values(config.mixerStateBySong)) {
+        const moved = moveToName(song.coilSettings, coil);
+        if (moved) {
+            configDirty = true;
+            if (song.sync?.coils) {
+                song.sync.coils = song.sync.coils.map((key) => key === moved.from ? moved.to : key);
+            }
         }
     }
+    const sent = config.vmsSentByID?.[coil.uid];
+    if (sent && sent.coilName !== coil.name) {
+        const oldName = sent.coilName;
+        config.vmsSentByID[coil.uid] = {...sent, coilName: coil.name};
+        config.vmsSentHash = {...config.vmsSentHash, [coil.name]: sent.hash};
+        const other = Object.values(config.vmsSentByID).find((s) => s.coilName === oldName);
+        if (other) {
+            config.vmsSentHash[oldName] = other.hash;
+        } else {
+            delete config.vmsSentHash[oldName];
+        }
+        configDirty = true;
+    }
+}
+
+/**
+ * A coil without a unique ID was renamed (ud_name) while connected (those with one: coilIdentified). Its data is found by
+ * the name, so it goes to the new one, unless there is data under that already. `keepOld`: another coil without an ID
+ * has the old name, so the data is copied instead.
+ */
+export function renameCoilData(coil: CoilID, oldName: string, keepOld: boolean) {
+    const config = getUIConfig();
+    const identity = getCoilIdentity(coil);
+    if (!identity) {
+        return;
+    }
     configDirty = true;
+    if (identity.uid) {
+        return;
+    }
+    const old: CoilIdentity = {name: oldName};
+    const move = <T extends object>(map: ByCoil<T> | undefined): {map: ByCoil<T> | undefined, from?: string, to?: string} => {
+        const from = savedKey(map, old);
+        if (from === undefined || savedKey(map, identity) !== undefined) {
+            return {map};
+        }
+        const written = writeSaved(map, identity, structuredClone(map[from]) as T, false);
+        if (!keepOld) {
+            delete written.map[from];
+        }
+        return {from, map: written.map, to: written.key};
+    };
+    config.coilSettings = move(config.coilSettings).map;
+    config.coilCache = move(config.coilCache).map;
+    const hash = config.vmsSentHash?.[oldName];
+    if (hash !== undefined && config.vmsSentHash[identity.name] === undefined) {
+        config.vmsSentHash[identity.name] = hash;
+        if (!keepOld) {
+            delete config.vmsSentHash[oldName];
+        }
+    }
+    for (const song of Object.values(config.mixerStateBySong)) {
+        const {map, from, to} = move(song.coilSettings);
+        song.coilSettings = map;
+        if (from !== undefined && song.sync?.coils) {
+            song.sync.coils = [...new Set(song.sync.coils.flatMap((key) =>
+                key !== from ? [key] : keepOld ? [from, to] : [to]))];
+        }
+    }
+}
+
+/** Before a song's settings are used: coils with an ID adopt what an older version saved under their name */
+export function adoptSongSettings(mediaFile: string, coils: Iterable<CoilID>) {
+    const map = getUIConfig().mixerStateBySong[mediaFile]?.coilSettings;
+    const identities = [...coils].map(getCoilIdentity).filter((coil) => coil?.uid);
+    for (const coil of [...identities.filter(ownsName), ...identities]) {
+        configDirty = adoptSaved(map, coil) || configDirty;
+    }
+}
+
+/**
+ * A coil's mixer settings for a song, for all that happens in this session. The first time they are the saved ones in
+ * `saved` (default: Teslaterm's for the song)
+ */
+export function getSongCoilSettings(
+    mediaFile: string, coil: CoilID, saved: SavedMixerState = getDefaultVolumes(mediaFile),
+): CoilMixerState | undefined {
+    const session = getSessionCoil(coil);
+    const identity = getCoilIdentity(coil);
+    if (session && identity && session.songs.get(mediaFile) === undefined) {
+        session.songs.set(mediaFile, structuredClone(readSaved(saved.coilSettings, identity)) ?? null);
+    }
+    return session?.songs.get(mediaFile) ?? undefined;
+}
+
+/** Puts a coil's settings into a song's saved ones (in place) and into the session; returns their key */
+export function setSongCoilSettings(
+    mediaFile: string, coil: CoilID, saved: SavedMixerState, settings: CoilMixerState,
+): string | undefined {
+    getSessionCoil(coil)?.songs.set(mediaFile, structuredClone(settings));
+    const identity = getCoilIdentity(coil);
+    if (!identity) {
+        return undefined;
+    }
+    const {map, key} = writeSaved(saved.coilSettings, identity, settings, ownsName(identity));
+    saved.coilSettings = map;
+    return key;
+}
+
+/** The key of the coil's entry in a song's saved settings */
+export function songCoilKey(saved: SavedMixerState, coil: CoilID): string | undefined {
+    const identity = getCoilIdentity(coil);
+    return identity && savedKey(saved.coilSettings, identity);
 }
 
 export function setUIConfig(newConfig: Partial<SyncedUIConfig>) {
@@ -394,6 +593,7 @@ export function markSongSaved(mediaFile: string, savedAs: string, file: string, 
     if (changedAt > capturedAt) {
         settings.sync.changedAt = changedAt;
     }
+    copySessionSong(mediaFile, savedAs);
     overwriteStoredMixerState(savedAs, settings);
 }
 
@@ -406,15 +606,13 @@ export function updateDefaultVolumes(mediaFile: string, key: VolumeKey, update: 
     if (key.coil === undefined) {
         newDefaults.masterSettings = updateVolume(key.channel, newDefaults.masterSettings, update);
     } else {
-        const coilName = getOptionalUD3Connection(key.coil)?.getUDName();
-        if (coilName) {
-            newDefaults.coilSettings = {
-                ...newDefaults.coilSettings,
-                [coilName]: updateVolume(key.channel, newDefaults.coilSettings[coilName], update),
-            };
+        const settings = updateVolume(key.channel, getSongCoilSettings(mediaFile, key.coil), update);
+        const coilKey = setSongCoilSettings(mediaFile, key.coil, newDefaults, settings);
+        if (coilKey !== undefined) {
             // From now on the file's settings for this coil are older
-            const coils = new Set(newDefaults.sync?.coils || []);
-            newDefaults.sync = {...newDefaults.sync, coils: [...coils.add(coilName)]};
+            newDefaults.sync = {
+                ...newDefaults.sync, coils: [...new Set([...(newDefaults.sync?.coils || []), coilKey])],
+            };
         }
     }
     storeChangedSettings(mediaFile, newDefaults);

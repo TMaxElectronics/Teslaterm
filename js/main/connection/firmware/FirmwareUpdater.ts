@@ -563,8 +563,12 @@ class FirmwareUpdater {
         const stamp = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}_` +
             `${two(now.getHours())}-${two(now.getMinutes())}-${two(now.getSeconds())}`;
         const name = (job.state.udName || job.request.name || 'UD3').replace(/[^\w.-]+/g, '_');
-        const file = path.join(settingsBackupFolder(), `${name}_${stamp}.json`);
-        await fs.promises.writeFile(file, JSON.stringify(settings, null, 2));
+        // Not over the backup of another coil with the same name
+        let file = path.join(settingsBackupFolder(), `${name}_${stamp}.json`);
+        for (let i = 2; fs.existsSync(file); ++i) {
+            file = path.join(settingsBackupFolder(), `${name}_${stamp}_${i}.json`);
+        }
+        fs.writeFileSync(file, JSON.stringify(settings, null, 2));
         this.addLog('ok', `Settings saved (${options.length} values): ${path.basename(file)}`, job);
     }
 

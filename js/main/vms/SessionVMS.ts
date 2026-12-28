@@ -24,6 +24,7 @@ import {
     usesRangeScale,
     withoutRangeScale,
 } from "../../common/vms/VMSRanges";
+import {getSessionCoil} from "../connection/SessionCoils";
 import {CoilVMSSupport, vmsSupportOf} from "./VMSCoilSupport";
 import {convertOldJumps, JumpConversion, usesDelayBlocks} from "../../common/vms/VMSDelays";
 import {applyLayout} from "../../common/vms/VMSLayout";
@@ -91,7 +92,7 @@ function listText(items: string[], max: number) {
 function showFirmwareLimits(coil: CoilID, coilName: string, programs: FullVMSData, support: CoilVMSSupport) {
     const hash = wireHash(programs);
     const once = (what: string, message: string) => {
-        const key = `${coilName}|${what}|${hash}`;
+        const key = `${getSessionCoil(coil)?.id}|${what}|${hash}`;
         if (!firmwareHintsShown.has(key)) {
             firmwareHintsShown.add(key);
             ipcs.coilMisc(coil).openToast('VMS presets', message, ToastSeverity.warning, `vms-firmware-${what}`);
@@ -382,7 +383,7 @@ async function doUpload(coil: CoilID, programs: FullVMSData): Promise<boolean> {
         }
         return false;
     }
-    setVMSSentHash(connection.getUDName(), hash);
+    setVMSSentHash(coil, hash);
     foundEmpty.delete(coil);
     setUploadProblem(coil, undefined);
     ipcs.misc.sendVMSProgress({
@@ -396,7 +397,7 @@ export function uploadToCoils() {
     for (const coil of getConnectedCoils()) {
         const name = getOptionalUD3Connection(coil)?.getUDName();
         const hash = wireHash(session.programs, vmsSupportOf(coil));
-        if (name && (getVMSSentHash(name) !== hash || uploadProblems.has(coil) || foundEmpty.has(coil))) {
+        if (name && (getVMSSentHash(coil) !== hash || uploadProblems.has(coil) || foundEmpty.has(coil))) {
             void uploadTo(coil, session.programs);
         }
     }
@@ -458,8 +459,8 @@ export function checkCoilVMS(coil: CoilID, hashOnly: boolean = false) {
     if (!name) {
         return;
     }
-    if (getVMSSentHash(name) !== wireHash(session.programs, vmsSupportOf(coil))) {
-        ipcs.misc.askVMSSync({coil, coilName: name, known: getVMSSentHash(name) !== undefined, vmsName: session.name});
+    if (getVMSSentHash(coil) !== wireHash(session.programs, vmsSupportOf(coil))) {
+        ipcs.misc.askVMSSync({coil, coilName: name, known: getVMSSentHash(coil) !== undefined, vmsName: session.name});
         return;
     }
     // The hash only says what Teslaterm last sent to this UD3: its memory may have been erased since (reflash)
@@ -529,10 +530,7 @@ export async function loadVMSFromCoil(coil: CoilID) {
         };
         ++loadId;
         sessionChanged();
-        const name = connection.getUDName();
-        if (name) {
-            setVMSSentHash(name, wireHash(programs, support));
-        }
+        setVMSSentHash(coil, wireHash(programs, support));
         setUploadProblem(coil, undefined);
         ipcs.misc.sendVMSProgress({
             current: 1, operation: 'download', state: 'done', target: coilName, total: 1,

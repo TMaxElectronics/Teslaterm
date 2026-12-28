@@ -23,6 +23,7 @@ import {announceMediaKeyProblem, applyMediaKeys, sendMediaKeyState} from "../Med
 import {previewRouter} from "../preview/PreviewRouter";
 import {getUIConfig, setUIConfig} from "../UIConfigHandler";
 import {sendSessionState} from "../vms/SessionVMS";
+import {getCoilIdentity, getSessionCoil} from "../connection/SessionCoils";
 import {ipcs, MainIPC} from "./IPCProvider";
 import {stopAllSignalMonitors} from "./signals";
 import {TemporaryIPC} from "./TemporaryIPC";
@@ -76,6 +77,12 @@ export class ByCoilMiscIPC {
     public sendSync() {
         if (this.udName) {
             this.processIPC.send(this.renderIPCs.udName, this.udName);
+        }
+        const session = getSessionCoil(this.coil);
+        if (session) {
+            this.processIPC.send(
+                this.renderIPCs.coilIdentity, {session: session.id, uid: getCoilIdentity(this.coil)?.uid},
+            );
         }
         this.processIPC.send(this.renderIPCs.updateConnectionState, this.lastConnectionState);
     }

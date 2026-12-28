@@ -24,11 +24,13 @@ export type SimConfigSource = 'default' | 'small' | 'cached' | 'file' | 'empty';
 
 export interface SimConnectionOptions {
     // default: the firmware's default settings, saved in the EEPROM; small: the demo settings of a small coil (both
-    // assets/sim-presets); cached: the settings Teslaterm cached at the last connect of a real coil (by its name, read
+    // assets/sim-presets); cached: the settings Teslaterm cached at the last connect of a real coil (read
     // only; default if there are none any more); file: a settings file (Export JSON of the UD3 settings); empty: an empty
     // EEPROM like a new UD3 (reports an EEPROM fault)
     configSource: SimConfigSource;
+    // The name the coil's settings were cached under, and its UD3 ID ('': it has no unique one)
     cachedCoil: string;
+    cachedCoilID: string;
     configFile: string;
     // Settings file only: "Save to EEPROM" on the simulated UD3 writes into the file
     writeBack: boolean;

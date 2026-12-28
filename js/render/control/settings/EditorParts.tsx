@@ -10,8 +10,9 @@ import {CoilSettingsState, SettingsStore} from "./SettingsStore";
 export interface EditorProps {
     state: CoilSettingsState;
     store: SettingsStore;
-    // The UD3's name (for what Teslaterm remembers per UD3)
+    // The UD3's ID, else its name (for what Teslaterm remembers per UD3), and its name (older versions used that)
     coilKey: string;
+    coilName: string;
     // Values of the UD3 itself were sent to it (and are not in its EEPROM yet)
     onSent: () => any;
 }

@@ -23,6 +23,10 @@ export interface CoilInfo {
     // Position in the coil list, used for the coil's identity colour
     index: number;
     name: string;
+    // Which coil of this session it is, also after the coils were closed and opened again
+    session?: number;
+    // The UD3's unique ID
+    uid?: string;
     // Name shown in the UI; numbered if several coils report the same name
     label?: string;
     connection: ConnectionStatus;
@@ -265,6 +269,10 @@ export function useCoilInfos(coilIDs: CoilID[]): CoilInfo[] {
     useIPCListeners<CoilID, string>(coilIDs, (coil) => ({
         channel: getToRenderIPCPerCoil(coil).udName,
         listener: (name) => updateCoil(setCoils, coil, index(coil), () => ({name})),
+    }));
+    useIPCListeners<CoilID, {session: number, uid?: string}>(coilIDs, (coil) => ({
+        channel: getToRenderIPCPerCoil(coil).coilIdentity,
+        listener: (identity) => updateCoil(setCoils, coil, index(coil), () => ({session: identity.session, uid: identity.uid})),
     }));
     useIPCListeners<CoilID, StereoSettings | null>(coilIDs, (coil) => ({
         channel: getToRenderIPCPerCoil(coil).stereo,

@@ -4,6 +4,7 @@ import {songSettingsKey} from "../SongSettingsKey";
 import {DroppedFile} from "../../../common/IPCConstantsToMain";
 import {EndOfSongMode} from "../../../common/MixerTypes";
 import {SavedMixerState} from "../../../common/UIConfig";
+import {forgetSessionSong} from "../../connection/SessionCoils";
 import {getUIConfig, overwriteStoredMixerState} from "../../UIConfigHandler";
 import {isMediaFile} from "../media_player";
 
@@ -74,6 +75,7 @@ export async function readShowBundle(zip: JSZip): Promise<LoadedShow | undefined
             songs.push({bytes: Array.from(await entry.async('uint8array')), name: song.name});
         }
         for (const [title, settings] of Object.entries(show.settings || {})) {
+            forgetSessionSong(title);
             overwriteStoredMixerState(title, settings);
         }
         return {endMode: show.endMode, loop: show.loop, songs};

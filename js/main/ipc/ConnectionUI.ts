@@ -60,11 +60,16 @@ export class ConnectionUIIPC {
 
     /** Coils a simulated UD3 can take the settings of (cached at their last connect) */
     public suggestCachedCoils() {
-        const cache = getUIConfig().coilCache || {};
+        const coils = Object.entries(getUIConfig().coilCache || {}).map(([key, entry]) => ({
+            key, name: entry.coilName ?? key, savedAt: entry.savedAt, uid: entry.uid ?? '',
+        }));
         this.processIPC.send(
             IPC_CONSTANTS_TO_RENDERER.connect.setCachedCoils,
-            Object.entries(cache).map(([name, entry]) => ({name, savedAt: entry.savedAt}))
-                .sort((a, b) => a.name.localeCompare(b.name)),
+            coils.map(({name, ...coil}) => ({
+                ...coil,
+                label: coil.uid && coils.some((c) => c.name === name && c.key !== coil.key) ?
+                    `${name} [${coil.uid.slice(-6)}]` : name,
+            })).sort((a, b) => a.label.localeCompare(b.label)),
         );
     }
 

@@ -385,6 +385,11 @@ export class MixerState {
         return true;
     }
 
+    /** The coil's volume fader (percent) */
+    public getCoilVolume(coil: CoilID): number {
+        return this.volumes.getVolumeSetting({coil}).volumePercent;
+    }
+
     public getCoilVolumeMultiplier(coil: CoilID) {
         return this.volumes.getCoilMasterFraction(coil);
     }

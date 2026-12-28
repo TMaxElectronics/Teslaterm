@@ -38,9 +38,9 @@ export function suggestedSoftStartTime(frequencyKHz: number, min: number, max: n
  */
 const LEVEL_STORE_PREFIX = 'tt-softstart-current:';
 
-function rememberedLevel(coilKey: string) {
+function rememberedLevel({coilKey, coilName}: EditorProps) {
     try {
-        const value = Number(localStorage.getItem(LEVEL_STORE_PREFIX + coilKey));
+        const value = Number(localStorage.getItem(LEVEL_STORE_PREFIX + coilKey) ?? localStorage.getItem(LEVEL_STORE_PREFIX + coilName));
         return Number.isInteger(value) && value > 0 ? value : undefined;
     } catch {
         return undefined;
@@ -123,7 +123,7 @@ export function SoftStartEditor(props: EditorProps) {
     const maxCurrent = editorNumber(store, 'max_tr_current');
     const frequency = hasOptions(state, ['start_freq']) ? editorNumber(store, 'start_freq') : 0;
     const on = level > 0;
-    const remembered = rememberedLevel(props.coilKey);
+    const remembered = rememberedLevel(props);
     // Never above the max primary current (the UD3 would limit it to that)
     const switchOnLevel = Math.max(1, Math.min(maxCurrent, remembered ?? suggestedSoftStartCurrent(maxCurrent)));
     const minTime = range('softstart_time').min ?? 5;

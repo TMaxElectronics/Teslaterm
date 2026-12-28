@@ -9,7 +9,10 @@ import {loadVMSFromFile} from "../../common/vms/VMSFileIO";
 import {EngineRequest, exactRelease, FixedEngine, PreviewEngineFile} from "../../common/PreviewEngines";
 import {CoilVersion, versionFromFeatures} from "../../common/UpdateTypes";
 import {twinFramesFor, vmsFramesFor, vmsSupportOf} from "../vms/VMSCoilSupport";
-import {getConnectedCoils, getCoilCommands, getMixer, getOptionalUD3Connection} from "../connection/connection";
+import {
+    getCoils, getConnectedCoils, getCoilCommands, getMixer, getOptionalUD3Connection,
+} from "../connection/connection";
+import {getCoilIdentity} from "../connection/SessionCoils";
 import {requestConfig} from "../connection/telemetry/TelemetryFrame";
 import {getUD3State} from "../connection/telemetry/UD3State";
 import {ipcs, MainIPC} from "../ipc/IPCProvider";
@@ -154,8 +157,6 @@ class PreviewRouter implements PreviewHooks {
     // Simulated coils (docs 01): offline coils emulated from the settings cached at their last connect. They stay
     // simulated when the real coil connects again, until the user switches to it.
     private readonly simulatedCoils = new Set<CoilID>();
-    // UD3 name per coil (the cache key), remembered while connected
-    private readonly coilNames = new Map<CoilID, string>();
     // Coils whose kill bit Teslaterm set ("kill set" sent, no "kill reset" since)
     private readonly killedCoils = new Set<CoilID>();
 
@@ -247,8 +248,7 @@ class PreviewRouter implements PreviewHooks {
         if (!this.twins.has(coil)) {
             return;
         }
-        const name = getOptionalUD3Connection(coil)?.getUDName() || this.coilNames.get(coil);
-        const position = withStereoDefaults(name ? getCoilSettings(name).stereo : undefined).position;
+        const position = withStereoDefaults(getCoilSettings(coil).stereo).position;
         this.send({coil, position, type: 'stereo'});
     }
 
@@ -347,7 +347,7 @@ class PreviewRouter implements PreviewHooks {
 
     /** A twin made before its coil connected (or with other firmware) gets the presets as this coil reads them */
     private refreshTwinVMS(coil: CoilID) {
-        const support = vmsSupportOf(coil, this.coilNames.get(coil));
+        const support = vmsSupportOf(coil);
         if (this.twins.has(coil) && !this.twins.get(coil).fixed && (this.twinRangeScale.get(coil) !== support.rangeScale ||
             this.twinBurst.get(coil) !== support.burst)) {
             this.sendVMS(coil);
@@ -359,7 +359,7 @@ class PreviewRouter implements PreviewHooks {
         if (!this.vms) {
             return;
         }
-        const support = vmsSupportOf(coil, this.coilNames.get(coil));
+        const support = vmsSupportOf(coil);
         this.twinRangeScale.set(coil, support.rangeScale);
         this.twinBurst.set(coil, support.burst);
         const twin = this.twins.get(coil);
@@ -447,11 +447,6 @@ class PreviewRouter implements PreviewHooks {
         if (!getConnectedCoils().includes(coil)) {
             this.previewCoils.delete(coil);
             this.realNotes.delete(coil);
-        } else {
-            const name = getOptionalUD3Connection(coil)?.getUDName();
-            if (name) {
-                this.coilNames.set(coil, name);
-            }
         }
         this.updateTwins();
         this.refreshTwinVMS(coil);
@@ -461,16 +456,14 @@ class PreviewRouter implements PreviewHooks {
 
     /** The coil's configuration was read at connect: cache it for simulating the coil while it is offline */
     public cacheConfig(coil: CoilID, config: UD3ConfigOption[]) {
-        const name = getOptionalUD3Connection(coil)?.getUDName() || this.coilNames.get(coil);
-        if (!name) {
+        if (!getCoilIdentity(coil)) {
             return;
         }
-        this.coilNames.set(coil, name);
         // The UD3's features are known by now
         this.releases.set(coil, exactRelease(this.reportedVersion(coil)));
         this.refreshTwinVMS(coil);
         this.refreshEngine(coil);
-        setCoilCache(name, {
+        setCoilCache(coil, {
             config: config
                 .filter((o) => o.type !== UD3ConfigType.TYPE_STRING && !/\s/.test(o.current))
                 .map((o) => [o.name, o.current]),
@@ -485,7 +478,7 @@ class PreviewRouter implements PreviewHooks {
             return;
         }
         if (on) {
-            if (!this.cacheFor(coil)) {
+            if (!getCoilCache(coil)) {
                 return;
             }
             this.simulatedCoils.add(coil);
@@ -513,15 +506,9 @@ class PreviewRouter implements PreviewHooks {
         this.syncState();
     }
 
-    private cacheFor(coil: CoilID) {
-        const name = this.coilNames.get(coil);
-        return name ? getCoilCache(name) : undefined;
-    }
-
     public clear() {
         this.previewCoils.clear();
         this.simulatedCoils.clear();
-        this.coilNames.clear();
         this.releases.clear();
         this.listen.clear();
         this.realNotes.clear();
@@ -707,7 +694,7 @@ class PreviewRouter implements PreviewHooks {
             this.sendCoilVolumes(coil);
         }
         // A simulated coil uses the settings cached at its last connect
-        const cached = this.simulatedCoils.has(coil) ? this.cacheFor(coil) : undefined;
+        const cached = this.simulatedCoils.has(coil) ? getCoilCache(coil) : undefined;
         if (cached) {
             cached.config.forEach(([name, value]) => this.sendCommandToTwin(coil, `set ${name} ${value}`));
             this.sendMissingDefaults(coil, cached.config.map(([name]) => name));
@@ -831,7 +818,7 @@ class PreviewRouter implements PreviewHooks {
         trackNotes(twin.notes, bytes);
         // The built-in engine always has the velocity gain: undone for a coil whose firmware doesn't have it
         if (adaptsToCoil(twin) && (bytes[0] & 0xf0) === NOTE_ON && bytes[2] > 0 &&
-            !vmsSupportOf(coil, this.coilNames.get(coil)).velocityGain) {
+            !vmsSupportOf(coil).velocityGain) {
             bytes = [bytes[0], bytes[1], undoVelocityGain(bytes[2])];
         }
         // The time the message belongs to: song events keep their exact timing, anything else is "now". Live mode:
@@ -852,8 +839,8 @@ class PreviewRouter implements PreviewHooks {
 
     private syncState() {
         const cached: {[coil: number]: string} = {};
-        for (const [coil, name] of this.coilNames) {
-            const entry = getCoilCache(name);
+        for (const coil of getCoils()) {
+            const entry = getCoilCache(coil);
             if (entry) {
                 cached[coil] = entry.savedAt;
             }

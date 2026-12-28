@@ -459,7 +459,8 @@ export function SettingsTab(props: SettingsTabProps) {
         }
     };
     const editorProps: EditorProps = {
-        coilKey: coil.name || `coil ${coil.index + 1}`,
+        coilKey: coil.uid || coil.name || `coil ${coil.index + 1}`,
+        coilName: coil.name,
         onSent: () => sent(true, false),
         state,
         store,

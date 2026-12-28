@@ -7,15 +7,20 @@ import * as crypto from "crypto";
 import fs from "fs";
 import * as path from "path";
 import {MidiData, MidiEvent, parseMidi, writeMidi} from "midi-file";
+import {CoilID} from "../../common/constants";
 import {DroppedFile} from "../../common/IPCConstantsToMain";
 import {ChannelID, ToastSeverity} from "../../common/IPCConstantsToRenderer";
 import {MediaFileType} from "../../common/MediaTypes";
 import {VolumeSetting} from "../../common/MixerTypes";
 import {CoilMixerState, SavedMixerState} from "../../common/UIConfig";
-import {forEachCoil, getMixer, getOptionalUD3Connection, isMulticoil} from "../connection/connection";
+import {getCoils, getMixer, isMulticoil} from "../connection/connection";
+import {getSessionCoil, isUniqueUID} from "../connection/SessionCoils";
 import {ipcs, processIPC} from "../ipc/IPCProvider";
 import {LoadedMixerState, media_state} from "../media/media_player";
-import {getDefaultVolumes, getSongSettingsEdits, getUIConfig, markSongSaved} from "../UIConfigHandler";
+import {
+    getDefaultVolumes, getSongCoilSettings, getSongSettingsEdits, getUIConfig, markSongSaved, setSongCoilSettings,
+    songCoilKey,
+} from "../UIConfigHandler";
 import {songSettingsKey} from "../media/SongSettingsKey";
 import {midiControls, startCurrentMidiFile, stopMidiFile} from "./MidiComms";
 import {PAN_CC_KEY, VOLUME_CC_KEY} from "./MidiMessages";
@@ -34,7 +39,8 @@ let currentMidiSource: string;
  *
  * Coils are stored with their unique ID (the UD3's PSoC die ID) and their name. On load a stored coil is only matched
  * by its ID; a coil without an ID (old firmware, connection without MIN) is matched by its name, with a hint to check
- * the matching. Stored coils that aren't connected stay in the file.
+ * the matching. Simulators all have the same ID, so the name decides which one is meant. Each stored coil is used for
+ * one connected coil. Stored coils that aren't connected stay in the file.
  */
 interface StoredCoil {
     uid?: string;
@@ -64,7 +70,7 @@ export interface PendingMidiSettings {
     midi: MidiData;
     state: MIDIStoredMixerState;
     json: string;
-    // Key of the settings in Teslaterm, the time they were read, and the connected coils that are part of them
+    // Key of the settings in Teslaterm, the time they were read, and the coils (keys) that are part of them
     key: string;
     capturedAt: number;
     coils: string[];
@@ -123,34 +129,42 @@ function addStoredMixerData(originalData: MidiData, stateToStore: MIDIStoredMixe
     return modifiedData;
 }
 
-/** A connected coil as stored in files */
-interface CoilIdentity {
+/** An open coil as stored in files */
+interface FileCoil {
+    coil: CoilID;
     uid?: string;
     name: string;
 }
 
-function connectedCoilIdentities(): CoilIdentity[] {
-    const result: CoilIdentity[] = [];
-    forEachCoil((coil) => {
-        const connection = getOptionalUD3Connection(coil);
-        const name = connection?.getUDName();
-        if (name) {
-            result.push({name, uid: connection.getUID()});
-        }
+function openCoils(): FileCoil[] {
+    return [...getCoils()].flatMap((coil) => {
+        const {name, reportedUID} = getSessionCoil(coil) ?? {};
+        return name ? [{coil, name, uid: reportedUID}] : [];
     });
-    return result;
 }
 
-/** The stored coil that belongs to a connected coil: by unique ID; by name only if one of them has no ID */
-function findStoredCoil(stored: StoredCoil[], coil: CoilIdentity): {entry: StoredCoil, byName: boolean} | undefined {
-    if (coil.uid) {
-        const byId = stored.find((s) => s.uid === coil.uid);
-        if (byId) {
-            return {byName: false, entry: byId};
+/**
+ * The stored coil of each open one: by unique ID; by name only if one of them has none. Simulators: by name, and if
+ * `loading` a single one left also gets the settings of a single simulator under another name
+ */
+function matchStoredCoils(stored: StoredCoil[], coils: FileCoil[], loading: boolean) {
+    const result = new Map<FileCoil, {entry: StoredCoil, byName: boolean}>();
+    const match = (byName: boolean, fits: (entry: StoredCoil, coil: FileCoil) => boolean) => {
+        for (const coil of coils) {
+            const used = [...result.values()].map((found) => found.entry);
+            const entry = result.has(coil) ? undefined : stored.find((s) => !used.includes(s) && fits(s, coil));
+            if (entry) {
+                result.set(coil, {byName, entry});
+            }
         }
+    };
+    match(false, (s, coil) => coil.uid && s.uid === coil.uid && (isUniqueUID(coil.uid) || s.name === coil.name));
+    match(true, (s, coil) => s.name === coil.name && (!s.uid || !coil.uid));
+    const simulated = (c: StoredCoil | FileCoil) => c.uid !== undefined && !isUniqueUID(c.uid);
+    if (loading && stored.filter(simulated).length === 1 && coils.filter(simulated).length === 1) {
+        match(false, (s, coil) => simulated(s) && simulated(coil));
     }
-    const byName = stored.find((s) => s.name === coil.name && (!s.uid || !coil.uid));
-    return byName ? {byName: true, entry: byName} : undefined;
+    return result;
 }
 
 // The current song's settings as the file holds them (loaded or last saved; JSON): different now = unsaved changes.
@@ -272,13 +286,15 @@ function currentStoredState(): MIDIStoredMixerState | undefined {
     const previous = getStoredMixerData(currentMidiFile);
     // Coils in the file that aren't connected now keep their entries; connected ones get their current settings
     const coils: StoredCoil[] = [...(previous?.coils || [])];
-    for (const identity of connectedCoilIdentities()) {
-        const settings = mixerData.coilSettings[identity.name];
+    const open = openCoils();
+    const matches = matchStoredCoils(coils, open, false);
+    for (const coil of open) {
+        const settings = getSongCoilSettings(media_state.loadedSongKey, coil.coil);
         if (!settings) {
             continue;
         }
-        const existing = findStoredCoil(coils, identity);
-        const entry: StoredCoil = {name: identity.name, settings, uid: identity.uid};
+        const entry: StoredCoil = {name: coil.name, settings, uid: coil.uid};
+        const existing = matches.get(coil);
         if (existing) {
             coils[coils.indexOf(existing.entry)] = entry;
         } else {
@@ -299,10 +315,10 @@ function currentStoredState(): MIDIStoredMixerState | undefined {
 }
 
 function makePending(state: MIDIStoredMixerState, json: string): PendingMidiSettings {
-    const {coilSettings} = getDefaultVolumes(media_state.loadedSongKey);
+    const saved = getDefaultVolumes(media_state.loadedSongKey);
     return {
         capturedAt: Date.now(),
-        coils: connectedCoilIdentities().map((c) => c.name).filter((name) => coilSettings[name]),
+        coils: [...getCoils()].map((coil) => songCoilKey(saved, coil)).filter((key) => key !== undefined),
         json,
         key: media_state.loadedSongKey,
         midi: currentMidiFile,
@@ -458,7 +474,7 @@ export function midiFileEdited() {
  * - Not known yet (first load, or stored by an older version): the file's.
  * A coil whose settings in the file never applied here (it wasn't connected) gets those in any case.
  */
-function applyMixerStateFromMIDI(state: SavedMixerState, midi: MidiData) {
+function applyMixerStateFromMIDI(state: SavedMixerState, midi: MidiData, song: string) {
     const midiData = getStoredMixerData(midi);
     if (!midiData) {
         return;
@@ -469,7 +485,7 @@ function applyMixerStateFromMIDI(state: SavedMixerState, midi: MidiData) {
     if (!keepOurs) {
         applySongSettings(state, midiData);
     }
-    const applied = applyCoilSettings(state, midiData.coils || [], keepOurs ? coils : []);
+    const applied = applyCoilSettings(state, midiData.coils || [], keepOurs ? coils : [], song);
     state.sync = {coils: keepOurs ? [...coils, ...applied] : applied, file};
     if (keepOurs && changedAt !== undefined) {
         state.sync.changedAt = changedAt;
@@ -523,17 +539,15 @@ function applySongSettings(state: SavedMixerState, midiData: MIDIStoredMixerStat
     });
 }
 
-/** Coil assignments and per-coil volumes of the connected coils, except `skip`; returns the coils that got theirs */
-function applyCoilSettings(state: SavedMixerState, stored: StoredCoil[], skip: string[]): string[] {
+/** Coil assignments and per-coil volumes of the open coils, except `skip` (keys); returns the keys that got theirs */
+function applyCoilSettings(state: SavedMixerState, stored: StoredCoil[], skip: string[], song: string): string[] {
     const applied: string[] = [];
     const matchedByName: string[] = [];
-    for (const identity of connectedCoilIdentities()) {
-        const found = skip.includes(identity.name) ? undefined : findStoredCoil(stored, identity);
-        if (found) {
-            state.coilSettings[identity.name] = structuredClone(found.entry.settings);
-            applied.push(identity.name);
+    for (const [coil, found] of matchStoredCoils(stored, openCoils(), true)) {
+        if (!skip.includes(songCoilKey(state, coil.coil))) {
+            applied.push(setSongCoilSettings(song, coil.coil, state, structuredClone(found.entry.settings)));
             if (found.byName) {
-                matchedByName.push(identity.name);
+                matchedByName.push(coil.name);
             }
         }
     }
@@ -598,7 +612,7 @@ function warnAndCleanMultivalues<K, T>(
 function updateMixerState(mixer: SavedMixerState): LoadedMixerState {
     // TODO probably add a reset button
     try {
-        applyMixerStateFromMIDI(mixer, currentMidiFile);
+        applyMixerStateFromMIDI(mixer, currentMidiFile, media_state.loadedSongKey);
     } catch (e) {
         console.error("While loading mixer state from MIDI", e);
         ipcs.misc.openGenericToast(

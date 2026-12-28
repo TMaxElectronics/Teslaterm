@@ -37,9 +37,9 @@ const DEFAULT_ATTACK = 20;
  */
 const ATTACK_STORE_PREFIX = 'tt-comp-attack:';
 
-function rememberedAttack(coilKey: string) {
+function rememberedAttack({coilKey, coilName}: EditorProps) {
     try {
-        const value = Number(localStorage.getItem(ATTACK_STORE_PREFIX + coilKey));
+        const value = Number(localStorage.getItem(ATTACK_STORE_PREFIX + coilKey) ?? localStorage.getItem(ATTACK_STORE_PREFIX + coilName));
         return Number.isInteger(value) && value > 0 && value <= 255 ? value : undefined;
     } catch {
         return undefined;
@@ -170,7 +170,7 @@ export function DutyCompressorEditor(props: EditorProps) {
     const maxDuty = maxDutyText !== '' ? Number.parseFloat(maxDutyText) : undefined;
     const hardDuty = maxDuty !== undefined ? Math.min(99, maxDuty * values.offset / 64) : undefined;
     const fullDrop = attack > 0 ? UNITY / attack * TICK_MS / 1000 : undefined;
-    const switchOnAttack = rememberedAttack(props.coilKey) ?? DEFAULT_ATTACK;
+    const switchOnAttack = rememberedAttack(props) ?? DEFAULT_ATTACK;
     const toggle = () => {
         if (hasSwitch) {
             // The attack stays in the UD3; an attack of 0 also means off, so switching on needs one
@@ -191,7 +191,7 @@ export function DutyCompressorEditor(props: EditorProps) {
                 `The attack is 0, which also means off: switching on sets the attack to ${switchOnAttack}`;
         }
         return on ? 'Switches the compressor off (attack 0); Teslaterm remembers the attack for later.' :
-            `Switching it on brings back the attack it had before (${rememberedAttack(props.coilKey) ??
+            `Switching it on brings back the attack it had before (${rememberedAttack(props) ??
                 `default ${DEFAULT_ATTACK}`}); the other values were kept`;
     })();
     // With an on/off setting the values can be prepared while it is off; without one the attack slider is the switch

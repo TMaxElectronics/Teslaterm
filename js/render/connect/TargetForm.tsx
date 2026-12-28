@@ -12,7 +12,9 @@ import {
 } from "../../common/ConnectionConfig";
 import {isSimulatorType, UD3ConnectionType} from "../../common/constants";
 import {IPC_CONSTANTS_TO_MAIN} from "../../common/IPCConstantsToMain";
-import {AvailableSerialPort, IPC_CONSTANTS_TO_RENDERER, IUDPConnectionSuggestion} from "../../common/IPCConstantsToRenderer";
+import {
+    AvailableSerialPort, CachedCoilChoice, IPC_CONSTANTS_TO_RENDERER, IUDPConnectionSuggestion,
+} from "../../common/IPCConstantsToRenderer";
 import {SerialConnectionOptions, SimConnectionOptions, UDPConnectionOptions} from "../../common/SingleConnectionOptions";
 import {describeReleaseList, describeSimProgram, getSimProblem, SimChoice, simChoiceKey, SimState} from "../../common/SimProgram";
 import {isNewer} from "../../common/UpdateTypes";
@@ -26,7 +28,7 @@ export interface DeviceSuggestions {
     serialPorts: AvailableSerialPort[];
     udpDevices: IUDPConnectionSuggestion[];
     // Coils Teslaterm cached the settings of (for a simulated coil); undefined: not known yet
-    cachedCoils: Array<{name: string, savedAt: string}> | undefined;
+    cachedCoils: CachedCoilChoice[] | undefined;
     // The simulator program chosen last ('' if none yet): new simulated coils start with it
     lastSimProgram: string;
     // The simulators Teslaterm has or can get
@@ -517,8 +519,9 @@ function SimFields(props: TargetFormProps) {
     const cached = props.suggestions.cachedCoils;
     const cachedCoil = sim.cachedCoil.trim();
     // A coil whose settings are gone gets the defaults (main/connection/simulator/Simulator.ts)
-    const source = sim.configSource === 'cached' && cached && !cached.some((coil) => coil.name === cachedCoil) ?
-        'default' : sim.configSource;
+    const chosen = cached?.find((coil) => coil.uid && coil.uid === sim.cachedCoilID) ??
+        cached?.find((coil) => coil.key === cachedCoil);
+    const source = sim.configSource === 'cached' && cached && !chosen ? 'default' : sim.configSource;
     const chooseFile = () => processIPC.send(IPC_CONSTANTS_TO_MAIN.connect.chooseSimConfigFile, id);
     const sourceNote = {
         cached: 'Starts with this coil\'s settings from its last connection; "Save to EEPROM" keeps changes until ' +
@@ -546,11 +549,15 @@ function SimFields(props: TargetFormProps) {
         >
             <Form.Select
                 id={`${id}-simconfig`}
-                value={source === 'cached' ? 'cached:' + cachedCoil : source}
+                value={source === 'cached' ? 'cached:' + (chosen?.key ?? cachedCoil) : source}
                 onChange={(ev) => {
                     const value = ev.target.value;
                     if (value.startsWith('cached:')) {
-                        set({cachedCoil: value.substring('cached:'.length), configSource: 'cached'});
+                        const key = value.substring('cached:'.length);
+                        set({
+                            cachedCoil: key, cachedCoilID: cached?.find((coil) => coil.key === key)?.uid ?? '',
+                            configSource: 'cached',
+                        });
                     } else {
                         set({configSource: value as SimConnectionOptions['configSource']});
                     }
@@ -561,8 +568,8 @@ function SimFields(props: TargetFormProps) {
                     <option value={'small'}>Small coil (demo)</option>
                 </optgroup>
                 {(source === 'cached' || cached?.length > 0) && <optgroup label={'Like a coil you connected before'}>
-                    {cached?.map((coil) => <option key={coil.name} value={'cached:' + coil.name}>
-                        {coil.name}{formatCacheDate(coil.savedAt) && ` (${formatCacheDate(coil.savedAt)})`}
+                    {cached?.map((coil) => <option key={coil.key} value={'cached:' + coil.key}>
+                        {coil.label}{formatCacheDate(coil.savedAt) && ` (${formatCacheDate(coil.savedAt)})`}
                     </option>)}
                     {!cached && <option value={'cached:' + cachedCoil}>{cachedCoil}</option>}
                 </optgroup>}

@@ -9,7 +9,7 @@ import {SimConnectionOptions} from "../../../common/SingleConnectionOptions";
 import {locateSimProgram} from "../../../common/SimProgram";
 import {ToastSeverity} from "../../../common/IPCConstantsToRenderer";
 import {ipcs} from "../../ipc/IPCProvider";
-import {getCoilCache, setLastSimProgram} from "../../UIConfigHandler";
+import {findCachedCoil, setLastSimProgram} from "../../UIConfigHandler";
 import {disconnectFrom} from "../connection";
 import {connectStep} from "../ConnectSteps";
 import {ensureSimulatorProgram, resolveSimulator} from "./SimBuild";
@@ -245,19 +245,19 @@ function writePreset(name: 'simulator-default' | 'small-coil'): string {
 }
 
 /** The settings Teslaterm cached for a coil as a settings file */
-function writeCachedSettings(coilName: string): string {
-    const cache = getCoilCache(coilName);
-    if (!cache) {
-        console.warn(`No settings of the coil "${coilName}" are kept any more: the simulated coil gets the defaults`);
+function writeCachedSettings(key: string, uid: string | undefined): string {
+    const cached = findCachedCoil(key, uid);
+    if (!cached) {
+        console.warn(`No settings of the coil "${key}" are kept any more: the simulated coil gets the defaults`);
         return writePreset('simulator-default');
     }
     const settings: {[name: string]: string} = {};
-    for (const [name, value] of cache.config) {
+    for (const [name, value] of cached.entry.config) {
         settings[name] = value;
     }
-    // Text settings aren't cached; the name is what the cache is kept under
-    settings.ud_name = coilName;
-    const file = path.join(simulatorFolder(), `cached-${coilName.replace(/[^\w.-]+/g, '_')}.json`);
+    // Text settings aren't cached; the name is kept with the cache
+    settings.ud_name = cached.name;
+    const file = path.join(simulatorFolder(), `cached-${(key + (uid || '')).replace(/[^\w.-]+/g, '_')}.json`);
     fs.writeFileSync(file, JSON.stringify(settings, null, 2));
     return file;
 }
@@ -275,7 +275,7 @@ function start(
     }
     let settingsFile = '';
     if (options.configSource === 'cached') {
-        settingsFile = writeCachedSettings(options.cachedCoil.trim());
+        settingsFile = writeCachedSettings(options.cachedCoil.trim(), options.cachedCoilID);
         args.push('--config-readonly');
     } else if (options.configSource === 'file') {
         settingsFile = options.configFile.trim();

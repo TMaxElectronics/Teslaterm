@@ -8,7 +8,7 @@ import {CoilID, isSimulatorType} from "../../common/constants";
 import {FlightEventType} from "../../common/FlightRecorderTypes";
 import {ConnectionStatus, IPC_CONSTANTS_TO_RENDERER, ToastSeverity} from "../../common/IPCConstantsToRenderer";
 import {PlayerActivity} from "../../common/MediaTypes";
-import {ConnectRequest, fixSimOptions, toUD3Options} from "../../common/ConnectionConfig";
+import {ConnectionTarget, ConnectRequest, fixSimOptions, toUD3Options} from "../../common/ConnectionConfig";
 import {AdvancedOptions} from "../../common/Options";
 import {MultiConnectionOptions, SingleConnectionOptions} from "../../common/SingleConnectionOptions";
 import {sleep} from "../../common/helper";
@@ -19,7 +19,7 @@ import {MixerState} from "../media/mixer/MixerState";
 import {clearMidiFile} from "../midi/midi_file";
 import {previewRouter} from "../preview/PreviewRouter";
 import {clearSidFile} from "../sid/sid";
-import {renameCoilData, setUIConfig} from "../UIConfigHandler";
+import {coilIdentified, renameCoilData, setUIConfig} from "../UIConfigHandler";
 import {CommandInterface} from "./commands";
 import {ExtraConnections} from "./ExtraConnections";
 import {getFlightRecorder} from "./flightrecorder/FlightRecorder";
@@ -31,6 +31,9 @@ import {clearFibernetLinks} from "./FibernetLink";
 import {checkSimulators} from "./simulator/SimBuild";
 import {stopAllSimulators} from "./simulator/Simulator";
 import {needsMissingWSL} from "./simulator/WSL";
+import {
+    closeSessionCoils, getCoilIdentity, getSessionCoil, identifySessionCoil, openSessionCoil,
+} from "./SessionCoils";
 import {sendStereoToUD3} from "./StereoSync";
 import {requestConfig} from "./telemetry/TelemetryFrame";
 import {UD3Connection} from "./types/UD3Connection";
@@ -59,44 +62,78 @@ export function initializeExtraConnections(options: AdvancedOptions, multicoil: 
     extraConnections = new ExtraConnections(options, multicoil);
 }
 
-/** A connected coil got a new name (ud_name): its data moves along, the mixer shows the new name */
-export function coilRenamed(coil: CoilID, oldName: string, newName: string) {
-    console.log(`Coil ${coil} renamed from "${oldName}" to "${newName}"`);
-    // Another coil with the old name still uses that data: this one gets a copy
-    renameCoilData(oldName, newName, findCoilByName(oldName) !== undefined);
-    const mixer = getMixer();
-    mixer?.sendFullState();
-    mixer?.updatePhysicalMixer();
+/** A UD3 told its name and ID (when connecting, and after it was renamed) */
+export function receivedCoilInfo(coil: CoilID, name: string, uid: string | undefined) {
+    const session = getSessionCoil(coil);
+    if (!session) {
+        // The firmware updater's
+        return;
+    }
+    const oldName = session.identified ? session.name : undefined;
+    keepVolumes();
+    if (identifySessionCoil(coil, name, uid)) {
+        // (two coils may have changed places)
+        forEachCoil(restoreVolume);
+        forEachCoil((c) => ipcs.coilMisc(c).sendSync());
+    }
+    coilIdentified(coil, coilsWithSameData(coil).length > 0);
+    if (oldName && oldName !== name) {
+        console.log(`Coil ${coil} renamed from "${oldName}" to "${name}"`);
+        const others = [...getCoils()].filter((c) => c !== coil).map(getCoilIdentity);
+        renameCoilData(coil, oldName, others.some((other) => other?.name === oldName && !other.uid));
+        const mixer = getMixer();
+        mixer?.sendFullState();
+        mixer?.updatePhysicalMixer();
+    }
 }
 
-export function findCoilByName(name: string): CoilID | undefined {
-    for (const coil of getCoils()) {
-        if (name === getOptionalUD3Connection(coil)?.getUDName()) {
-            return coil;
+/** Other open coils whose saved data is the same: no unique ID and the same name, or (never seen) the same ID */
+function coilsWithSameData(coil: CoilID): CoilID[] {
+    const own = getCoilIdentity(coil);
+    return [...getCoils()].filter((c) => {
+        const other = c === coil ? undefined : getCoilIdentity(c);
+        return own && other && own.uid === other.uid && (own.uid !== undefined || own.name === other.name);
+    });
+}
+
+/** The volume faders of the coils outlast the mixer (SessionCoils.ts) */
+function keepVolumes() {
+    const mixer = getMixer();
+    forEachCoil((coil) => {
+        const session = getSessionCoil(coil);
+        if (mixer && session) {
+            session.volumePercent = mixer.getCoilVolume(coil);
         }
-    }
-    return undefined;
+    });
+}
+
+function restoreVolume(coil: CoilID) {
+    getMixer()?.updateVolume({coil}, {volumePercent: getSessionCoil(coil)?.volumePercent ?? 100}, false);
 }
 
 // Told once per connect
 const warnedNames = new Set<string>();
 
-/** Coils with the same name share the settings Teslaterm keeps by name (songs, sent presets ...) */
-function warnSameName(coil: CoilID) {
-    const name = getOptionalUD3Connection(coil)?.getUDName();
-    const sameName = getConnectedCoils().filter((c) => getOptionalUD3Connection(c)?.getUDName() === name);
-    if (name && sameName.length > 1 && !warnedNames.has(name)) {
-        warnedNames.add(name);
+/** Two coils that can't be told apart share what is saved for a later start of Teslaterm (not this session's state) */
+function warnSharedData(coil: CoilID) {
+    const identity = getCoilIdentity(coil);
+    const connected = getConnectedCoils();
+    if (identity && coilsWithSameData(coil).some((c) => connected.includes(c)) && !warnedNames.has(identity.name)) {
+        warnedNames.add(identity.name);
         ipcs.misc.openGenericToast(
-            'Same coil name',
-            `Several coils are named "${name}": give each its own name in its Settings, so their settings stay apart.`,
+            'Coils not told apart',
+            identity.uid ?
+                `Two coils have the same UD3 ID ("${identity.name}"), so their saved song settings can't be kept apart.` :
+                `Two coils named "${identity.name}" have no unique ID, so their saved song settings can't be kept apart.`,
             ToastSeverity.warning,
-            'same-coil-name',
+            'same-coil-data',
         );
     }
 }
 
 export function clearCoils() {
+    keepVolumes();
+    closeSessionCoils();
     warnedNames.clear();
     clearFibernetLinks();
     connectionState.clear();
@@ -148,7 +185,7 @@ export function setConnectionState(coil: CoilID, newState: IConnectionState) {
             stopTelemetryStream(coil);
             coilDisconnected(coil);
         } else {
-            warnSameName(coil);
+            warnSharedData(coil);
         }
     }
 }
@@ -348,32 +385,36 @@ async function openCoils(request: ConnectRequest) {
     const ud3Options = request.targets.map(toUD3Options);
     if (ud3Options.length === 1) {
         // The X-Touch works with a single coil too (transport, playlist, coil and track faders)
-        await singleConnect({...ud3Options[0], advanced: request.advanced});
+        await singleConnect({...ud3Options[0], advanced: request.advanced}, request.targets[0]);
     } else {
-        await multiConnect({advanced: request.advanced, ud3Options});
+        await multiConnect({advanced: request.advanced, ud3Options}, request.targets);
     }
 }
 
-async function singleConnect(args: SingleConnectionOptions) {
+async function singleConnect(args: SingleConnectionOptions, target: ConnectionTarget) {
     initializeExtraConnections(args.advanced, false);
-    await new Idle(args).connect(makeNewCoilID());
+    await new Idle(args).connect(makeNewCoilID(target));
 }
 
-async function multiConnect(args: MultiConnectionOptions) {
+async function multiConnect(args: MultiConnectionOptions, targets: ConnectionTarget[]) {
     initializeExtraConnections(args.advanced, true);
     await Promise.all(args.ud3Options.map(
         async (coilArg, i) => {
             await sleep(100 * i);
-            await new Idle(coilArg).connect(makeNewCoilID());
+            await new Idle(coilArg).connect(makeNewCoilID(targets[i]));
         },
     ));
 }
 
 let nextCoilID = 0;
 
-function makeNewCoilID(): CoilID {
+function makeNewCoilID(target: ConnectionTarget): CoilID {
     const id: CoilID = nextCoilID++;
+    openSessionCoil(id, target);
     ipcs.initCoilIPC(id);
+    if (getSessionCoil(id).volumePercent !== undefined) {
+        restoreVolume(id);
+    }
     return id;
 }
 

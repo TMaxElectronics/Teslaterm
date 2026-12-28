@@ -53,7 +53,8 @@ export const IPC_CONSTANTS_TO_RENDERER = {
         setUDPSuggestions: makeKey<IUDPConnectionSuggestion[]>('suggest-udp'),
         // Coils whose settings Teslaterm cached (by UD3 name, with the time of their last connect): a simulated UD3 can
         // start with them
-        setCachedCoils: makeKey<Array<{name: string, savedAt: string}>>('suggest-cached-coils'),
+        // key: what the settings are kept under; label: the coil's name, with its ID if the name isn't unique
+        setCachedCoils: makeKey<CachedCoilChoice[]>('suggest-cached-coils'),
         // The settings file chosen for a simulated UD3 (requestId: as sent with chooseSimConfigFile)
         simConfigFileChosen: makeKey<{requestId: string, path: string}>('sim-config-file-chosen'),
         // The simulator program chosen in the file dialog (for the form that asked)
@@ -157,6 +158,8 @@ export function getToRenderIPCPerCoil(coil: CoilID) {
         udConfig: makeCoilKey<UD3ConfigOption[]>('ud-config'),
         coilSettings: makeCoilKey<CoilSettings>('coil-settings'),
         udName: makeCoilKey<string>('ud-name'),
+        // Which coil of this session it is (main/connection/SessionCoils.ts), and its unique UD3 ID if it has one
+        coilIdentity: makeCoilKey<{session: number, uid?: string}>('coil-identity'),
         // The coil's stereo placement as its UD3 plays it; null: the UD3 has no stereo settings (every pan at full volume)
         stereo: makeCoilKey<StereoSettings | null>('coil-stereo'),
         // The coil's max glide time (UD3 setting porta_max, ms: the glide time at MIDI CC 5 = 127); null: the UD3 has
@@ -165,6 +168,13 @@ export function getToRenderIPCPerCoil(coil: CoilID) {
         udState: makeCoilKey<UD3State>('menu-ud3-state'),
         updateConnectionState: makeCoilKey<ConnectionStatus>('update-connection-state'),
     };
+}
+
+export interface CachedCoilChoice {
+    key: string;
+    label: string;
+    uid: string;
+    savedAt: string;
 }
 
 export type PerCoilRenderIPCs = ReturnType<typeof getToRenderIPCPerCoil>;

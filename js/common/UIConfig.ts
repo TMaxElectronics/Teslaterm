@@ -77,8 +77,14 @@ export interface CoilMixerState {
     sidSpecialSettings: Partial<VolumeSetting>;
 }
 
+/** In every entry of the maps by coil: which UD3 it belongs to (main/SavedCoilData.ts) */
+export interface SavedForCoil {
+    uid?: string;
+    coilName?: string;
+}
+
 export interface SavedMixerState {
-    coilSettings: { [coilName: string]: CoilMixerState; };
+    coilSettings: { [coil: string]: CoilMixerState & SavedForCoil; };
     masterSettings: CoilMixerState;
     channelPrograms: string[];
     // Pan per MIDI channel set by the user (CC 10 value 0..127), overrides the file's own pan
@@ -98,7 +104,7 @@ export interface SavedMixerState {
 export interface SongSync {
     // Hash of the settings in the MIDI file when it was last loaded or saved: another one now = changed elsewhere
     file?: string;
-    // Coils (by UD3 name) whose settings here already include the file's
+    // Coils (their keys in coilSettings) whose settings here already include the file's
     coils?: string[];
     // Time (ms) of the last change that isn't in the file
     changedAt?: number;
@@ -110,12 +116,17 @@ export interface FullUIConfig {
     // The VMS map last sent to the coils from this PC (file name and content). The PC preview plays with it, because
     // Teslaterm can't read the map back from a UD3.
     lastSentVMS?: {name: string, content: string};
-    // Settings of each coil (by UD3 name) from its last connect, for simulating it while it is offline
-    coilCache?: {[coilName: string]: CachedCoil};
-    // Hash of the VMS presets Teslaterm last sent to each coil (by UD3 name), see main/vms/SessionVMS.ts
+    // Settings of each coil from its last connect, for simulating it while it is offline
+    coilCache?: {[coil: string]: CachedCoil & SavedForCoil};
+    // Hash of the VMS presets Teslaterm last sent to each coil, see main/vms/SessionVMS.ts. By UD3 name: for older
+    // versions, and for coils without a unique ID
     vmsSentHash?: {[coilName: string]: string};
-    // Teslaterm's own settings per coil (by UD3 name)
-    coilSettings?: {[coilName: string]: CoilSettings};
+    // The same by UD3 ID
+    vmsSentByID?: {[uid: string]: {coilName: string, hash: string}};
+    // Teslaterm's own settings per coil
+    coilSettings?: {[coil: string]: CoilSettings & SavedForCoil};
+    // The coil (UD3 ID) that adopts what older versions saved under a name
+    nameOwners?: {[coilName: string]: string};
     // The UD3 simulator program chosen last: new simulated coils start with it
     lastSimProgram?: string;
     // The UD3 firmware source folder Teslaterm builds its own simulator from, if the user chose one

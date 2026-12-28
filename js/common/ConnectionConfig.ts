@@ -66,7 +66,8 @@ export function makeDefaultUDPOptions(): UDPConnectionOptions {
 
 export function makeDefaultSimOptions(): SimConnectionOptions {
     return {
-        cachedCoil: '', configFile: '', configSource: 'default', ownProgram: false, program: '', release: '',
+        cachedCoil: '', cachedCoilID: '', configFile: '', configSource: 'default', ownProgram: false, program: '',
+        release: '',
         simSource: 'release', sourceFolder: '', writeBack: false, wslDistro: '',
     };
 }
