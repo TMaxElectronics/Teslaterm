@@ -207,9 +207,12 @@ export function getCoilStatus(
         return make('Preview mode', 'Preview mode: plays on the PC, the coil does not fire', 'headphones',
             'var(--tt-warn)');
     } else if (coil.ud.killBitSet) {
+        // Resetting is not enough then: the UD3 sets the kill bit again until valid settings are saved
+        const eepromFault = killReasons.some((reason) => /eeprom/i.test(reason));
         // The UD3's status bit is set for any fault for now (firmware to-do: separate kill bit and fault bits)
         return make(armed ? 'Armed · killed' : 'Killed', 'Kill bit set: the coil will not fire' +
-            (killReasons.length > 0 ? ` (faults: ${killReasons.join(', ')})` : '') + '; "Reset kill" clears it', 'x',
+            (killReasons.length > 0 ? ` (faults: ${killReasons.join(', ')})` : '') + (eepromFault ?
+                '; "Save to EEPROM" clears it' : '; "Reset kill" clears it'), 'x',
             'var(--tt-live)');
     } else if (ui.keptOff) {
         return make('Kept off', 'Excluded from arming (Keep off is switched on)', 'lock', 'var(--tt-off)');
