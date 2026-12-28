@@ -28,9 +28,8 @@ import {
 import {formatTime, isPaused, isPlaying, positionNow, ScreenModel, useTicker} from "../ScreenModel";
 import {SeekBar} from "./SeekBar";
 import {
-    BarRuler, clampWindow, ControllerBar, ControllerDrawLane, CueLine, defaultWindow, NoiseLane, NoteLane, PanBar,
-    Playhead, TrackViewWindow, ZoomBar,
-    zoomWindow,
+    BarRuler, clampWindow, ControllerBar, ControllerDrawLane, CueLine, NoiseLane, NoteLane, PanBar, Playhead,
+    referenceLengthMs, TrackViewWindow, wholeSongWindow, ZoomBar, zoomWindow,
 } from "./TrackView";
 import {isTyping} from "../MainScreen";
 import {setSurfaceScrubStep, useSurfaceScroll, useSurfaceZoom} from "../SurfaceBridge";
@@ -1093,6 +1092,46 @@ function ControllerNumberInput(props: {onChange: (value: number) => any}) {
 // The controller in the bar under the notes, kept for the session (the track list is gone while a coil's tab shows)
 let shownLaneParam = PAN_CC;
 
+// The part of the song the track view shows, with the song it belongs to (SongTimeline.song) and that song's length.
+// Kept for the window (session storage): the track list is mounted again after a coil's tab or the VMS editor, and the
+// window can be reloaded
+const VIEW_STORAGE_KEY = 'tt.track-view';
+
+interface SongView {
+    durationMs: number;
+    song?: string;
+    view: TrackViewWindow;
+}
+
+function loadSongView(): SongView | undefined {
+    try {
+        return JSON.parse(sessionStorage.getItem(VIEW_STORAGE_KEY) ?? 'null') ?? undefined;
+    } catch (e) {
+        return undefined;
+    }
+}
+
+function storeSongView(state: SongView) {
+    try {
+        sessionStorage.setItem(VIEW_STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+        // Only for a reload of the window
+    }
+}
+
+/**
+ * The view for a timeline: a song that was loaded shows all of it; the same song (after an edit, undo, or loaded again)
+ * keeps the view it had (`before`: as set, with the song's length then), fitted into its new length
+ */
+function viewForTimeline(timeline: SongTimeline, before: SongView | undefined): TrackViewWindow {
+    if (!before || before.song !== timeline.song) {
+        return wholeSongWindow(timeline);
+    }
+    // All of the song was visible: stays so if its length changed (an edit removed or brought back its last notes)
+    const wasWhole = before.view.startMs <= 0 && before.view.lengthMs >= before.durationMs - 0.5;
+    return wasWhole ? wholeSongWindow(timeline) : clampWindow(timeline, before.view);
+}
+
 function TrackList(props: MusicPanelProps) {
     const {model} = props;
     // Live mode: the input's 16 MIDI channels, without note lanes
@@ -1159,8 +1198,43 @@ function TrackList(props: MusicPanelProps) {
     const songCcs = useMemo(() => Object.entries(timeline?.ccs ?? {})
         .filter(([cc, byChannel]) => Number(cc) !== GLIDE_CC && Object.values(byChannel).some((l) => l.length > 1))
         .map(([cc]) => Number(cc)).sort((a, b) => a - b), [timeline]);
-    const [view, setView] = useState<TrackViewWindow>(() => defaultWindow(timeline));
-    useEffect(() => setView(defaultWindow(timeline)), [timeline]);
+    // The view as the user (or loading the song) set it, with its song and the song's length then. An edit of the
+    // song (it sends a new timeline) only fits it into the new length and keeps it, so undo brings back a zoom that a
+    // shorter song had to cut. Only a different song resets it (to all of it)
+    const wanted = useRef<SongView>(undefined);
+    // The view last fitted to a timeline (any other view comes from the user, or follows the play position)
+    const fitted = useRef<TrackViewWindow>(undefined);
+    const [view, setView] = useState<TrackViewWindow>(() => {
+        if (!timeline) {
+            return wholeSongWindow(timeline);
+        }
+        const stored = loadSongView();
+        const initial = viewForTimeline(timeline, stored);
+        wanted.current = stored?.song === timeline.song ? stored :
+            {durationMs: timeline.durationMs, song: timeline.song, view: initial};
+        fitted.current = initial;
+        return initial;
+    });
+    useEffect(() => {
+        // No timeline: no song, or a SID song's notes are still being worked out (the view stays until they arrive)
+        if (!timeline) {
+            return;
+        }
+        const next = viewForTimeline(timeline, wanted.current);
+        if (wanted.current?.song !== timeline.song) {
+            wanted.current = {durationMs: timeline.durationMs, song: timeline.song, view: next};
+        }
+        fitted.current = next;
+        setView(next);
+    }, [timeline]);
+    useEffect(() => {
+        if (timeline && view !== fitted.current) {
+            wanted.current = {durationMs: timeline.durationMs, song: timeline.song, view};
+        }
+        if (wanted.current) {
+            storeSongView(wanted.current);
+        }
+    }, [view]);
     const lanes = !live && !!timeline && timeline.durationMs > 0 && width >= MIN_WIDTH_FOR_LANES;
     // X-Touch jog wheel (Scrub off): scrolls the lanes, 1/32 of the visible part per tick
     useSurfaceScroll((ticks) => setView((old) => clampWindow(timeline, {
@@ -1173,9 +1247,9 @@ function TrackList(props: MusicPanelProps) {
             position : undefined;
         return zoomWindow(timeline, old, Math.pow(JOG_ZOOM_PER_TICK, -ticks), center);
     }), lanes);
-    // Scrubbing with the jog wheel moves by a step that fits the zoom (250 ms per tick at the default zoom)
+    // Scrubbing with the jog wheel moves by a step that fits the zoom (250 ms per tick when 16 bars are shown)
     useEffect(() => {
-        const defaultLength = defaultWindow(timeline).lengthMs;
+        const defaultLength = referenceLengthMs(timeline);
         setSurfaceScrubStep(lanes && defaultLength > 0 ? 250 * view.lengthMs / defaultLength : 0);
     }, [lanes, view.lengthMs, timeline]);
     const [headWidth, setHeadWidth] = useStoredState('tt.tracks.headWidth', TRACK_HEAD_WIDTH);

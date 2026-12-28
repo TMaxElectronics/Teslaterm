@@ -235,7 +235,8 @@ function requestSidTimeline(file: DroppedFile, dump: boolean, subtune: number | 
         }
         const timeline = await sidTimeline(file.bytes, dump, subtune, known);
         if (timeline && media_state.currentFile === file) {
-            setSongTimeline(timeline);
+            // A copy: the built timeline is cached
+            setSongTimeline({...timeline, song: `${file.path ?? file.name}#${dump ? 'dump' : subtune ?? 0}`});
             if (!dump && known === undefined) {
                 media_state.durationMs = timeline.durationMs;
                 media_state.durationOpenEnded = !!timeline.openEnded;

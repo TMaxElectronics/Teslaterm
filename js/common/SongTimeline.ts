@@ -36,6 +36,9 @@ export interface SongTimeline {
     noisy?: {[channel: number]: number[]};
     // SID: the tune was still playing at the end of the scan (probably loops), so the real length is unknown
     openEnded?: boolean;
+    // Which song this is (its file, and the subtune of a SID file): edits of the song keep it, so the track view keeps
+    // its zoom; a different song has a different one
+    song?: string;
 }
 
 export const NOTE_FIELDS = 4;

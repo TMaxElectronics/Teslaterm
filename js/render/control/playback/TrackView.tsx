@@ -22,16 +22,24 @@ export interface TrackViewWindow {
 const FOLLOW_EDGE_LATER = 0.85;
 const FOLLOW_EDGE_EARLIER = 0.15;
 
-// Bars shown when a song is loaded (or the whole song if it is shorter)
-const DEFAULT_BARS = 16;
+// Bars of the zoom the jog wheel's scrub step is measured against (or the whole song if it is shorter)
+const REFERENCE_BARS = 16;
 const MIN_LENGTH_MS = 500;
 
-export function defaultWindow(timeline: SongTimeline | undefined): TrackViewWindow {
+/** Length of the zoom the jog wheel's scrub step is measured against (250 ms per tick there) */
+export function referenceLengthMs(timeline: SongTimeline | undefined) {
+    if (!timeline || timeline.durationMs <= 0) {
+        return 0;
+    }
+    return timeline.bars.length > REFERENCE_BARS ? timeline.bars[REFERENCE_BARS] : timeline.durationMs;
+}
+
+/** The view of a song that was loaded: all of it */
+export function wholeSongWindow(timeline: SongTimeline | undefined): TrackViewWindow {
     if (!timeline || timeline.durationMs <= 0) {
         return {lengthMs: 10_000, startMs: 0};
     }
-    const end = timeline.bars.length > DEFAULT_BARS ? timeline.bars[DEFAULT_BARS] : timeline.durationMs;
-    return {lengthMs: end, startMs: 0};
+    return {lengthMs: timeline.durationMs, startMs: 0};
 }
 
 function clampWindow(timeline: SongTimeline, view: TrackViewWindow): TrackViewWindow {

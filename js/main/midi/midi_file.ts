@@ -426,7 +426,8 @@ export function replaceCurrentMidiData(data: MidiData, undoable = true) {
         mixer.setFileGlides(findStartGlides(data));
     }
     currentTempoMap = new TempoMap(currentMidiFile);
-    currentTimeline = currentTempoMap.buildTimeline(currentMidiFile);
+    // The same song as before the edit (SongTimeline.song)
+    currentTimeline = {...currentTempoMap.buildTimeline(currentMidiFile), song: currentTimeline?.song};
     media_state.durationMs = currentTempoMap.durationMs;
     sendSongTimeline();
     ipcs.misc.updateMediaInfo();
@@ -699,7 +700,7 @@ export async function loadMidiFile(file: DroppedFile) {
     currentMidiFile = parseMidi(file.bytes);
     currentMidiSource = file.path;
     currentTempoMap = new TempoMap(currentMidiFile);
-    currentTimeline = currentTempoMap.buildTimeline(currentMidiFile);
+    currentTimeline = {...currentTempoMap.buildTimeline(currentMidiFile), song: file.path ?? file.name};
     sendSongTimeline();
     ipcs.misc.updateMediaInfo();
     await media_state.loadFile(
