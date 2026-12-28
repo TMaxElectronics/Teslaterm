@@ -62,7 +62,8 @@ export function initializeExtraConnections(options: AdvancedOptions, multicoil: 
 /** A connected coil got a new name (ud_name): its data moves along, the mixer shows the new name */
 export function coilRenamed(coil: CoilID, oldName: string, newName: string) {
     console.log(`Coil ${coil} renamed from "${oldName}" to "${newName}"`);
-    renameCoilData(oldName, newName);
+    // Another coil with the old name still uses that data: this one gets a copy
+    renameCoilData(oldName, newName, findCoilByName(oldName) !== undefined);
     const mixer = getMixer();
     mixer?.sendFullState();
     mixer?.updatePhysicalMixer();
@@ -77,7 +78,26 @@ export function findCoilByName(name: string): CoilID | undefined {
     return undefined;
 }
 
+// Told once per connect
+const warnedNames = new Set<string>();
+
+/** Coils with the same name share the settings Teslaterm keeps by name (songs, sent presets ...) */
+function warnSameName(coil: CoilID) {
+    const name = getOptionalUD3Connection(coil)?.getUDName();
+    const sameName = getConnectedCoils().filter((c) => getOptionalUD3Connection(c)?.getUDName() === name);
+    if (name && sameName.length > 1 && !warnedNames.has(name)) {
+        warnedNames.add(name);
+        ipcs.misc.openGenericToast(
+            'Same coil name',
+            `Several coils are named "${name}": give each its own name in its Settings, so their settings stay apart.`,
+            ToastSeverity.warning,
+            'same-coil-name',
+        );
+    }
+}
+
 export function clearCoils() {
+    warnedNames.clear();
     clearFibernetLinks();
     connectionState.clear();
     ipcs.clearCoils();
@@ -127,6 +147,8 @@ export function setConnectionState(coil: CoilID, newState: IConnectionState) {
         if (newStatus !== ConnectionStatus.CONNECTED) {
             stopTelemetryStream(coil);
             coilDisconnected(coil);
+        } else {
+            warnSameName(coil);
         }
     }
 }
