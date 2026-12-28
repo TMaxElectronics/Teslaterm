@@ -342,7 +342,9 @@ function MasterStrip(props: {model: ScreenModel, knobs: boolean}) {
     const {model, knobs} = props;
     const Control = knobs ? FaderKnob : VFader;
     const usable = model.coils.filter((c) => !model.ui(c.id).keptOff);
-    const ready = usable.filter((c) => model.status(c).ready).length;
+    // An armed coil was ready to be armed: it still counts, unless something keeps it from firing
+    const ready = usable.filter((c) => model.status(c).ready ||
+        (isArmed(c) && !c.ud.killBitSet && !model.inPreview(c.id))).length;
     const armed = model.coils.filter(isArmed).length;
     const live = model.coils.filter((c) => isArmed(c) && model.firing(c)).length;
     const allReady = usable.length > 0 && ready === usable.length;
