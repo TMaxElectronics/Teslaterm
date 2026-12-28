@@ -415,6 +415,8 @@ export async function uploadSessionTo(target: CoilID | 'all', programs: FullVMSD
 export async function retryUpload(coil: CoilID) {
     if (getUD3State(coil).busActive) {
         await getCoilCommands(coil).busOff();
+        // No longer waiting for the disarm: otherwise busStateChanged would send the presets a second time
+        setUploadProblem(coil, undefined);
         // Telemetry shows the new state a moment later; the upload doesn't wait for it
         setUD3State(coil, {...getUD3State(coil), busActive: false});
     }
