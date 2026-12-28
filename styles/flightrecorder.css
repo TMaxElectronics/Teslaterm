@@ -25,7 +25,7 @@
     grid-template-rows: 100px auto;
     /*TODO definitely a hack, how does height work*/
     height: calc(100vh - 40px);
-    width: 100vw;
+    width: 100%;
 }
 
 .tt-fr-telemetry-control {
