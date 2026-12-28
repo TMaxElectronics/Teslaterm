@@ -301,6 +301,8 @@ export function editSessionVMS(programs: FullVMSData) {
  */
 const uploadProblems = new Map<CoilID, VMSUploadProblem>();
 const uploading = new Map<CoilID, Promise<boolean>>();
+// Coils whose memory was read and held no presets: what Teslaterm sent to a UD3 of that name earlier says nothing then
+const foundEmpty = new Set<CoilID>();
 
 function setUploadProblem(coil: CoilID, problem: VMSUploadProblem | undefined) {
     if (problem) {
@@ -376,6 +378,7 @@ async function doUpload(coil: CoilID, programs: FullVMSData): Promise<boolean> {
         return false;
     }
     setVMSSentHash(connection.getUDName(), hash);
+    foundEmpty.delete(coil);
     setUploadProblem(coil, undefined);
     ipcs.misc.sendVMSProgress({
         current: lastCurrent, operation: 'upload', state: 'done', target: coilName, total: lastTotal,
@@ -388,7 +391,7 @@ export function uploadToCoils() {
     for (const coil of getConnectedCoils()) {
         const name = getOptionalUD3Connection(coil)?.getUDName();
         const hash = wireHash(session.programs, vmsSupportOf(coil));
-        if (name && (getVMSSentHash(name) !== hash || uploadProblems.has(coil))) {
+        if (name && (getVMSSentHash(name) !== hash || uploadProblems.has(coil) || foundEmpty.has(coil))) {
             void uploadTo(coil, session.programs);
         }
     }
@@ -436,6 +439,7 @@ export function busStateChanged(coil: CoilID, busActive: boolean) {
 
 /** The coil disconnected: nothing to retry there any more (it is checked again at the next connect) */
 export function coilDisconnected(coil: CoilID) {
+    foundEmpty.delete(coil);
     setUploadProblem(coil, undefined);
 }
 
@@ -475,6 +479,7 @@ async function checkCoilVMSEmpty(coil: CoilID, connection: ReturnType<typeof get
         return;
     }
     if (blocks === 0 && getOptionalUD3Connection(coil) === connection) {
+        foundEmpty.add(coil);
         ipcs.misc.askVMSSync({coil, coilName: name, empty: true, known: true, vmsName: session.name});
     }
 }
@@ -500,6 +505,7 @@ export async function loadVMSFromCoil(coil: CoilID) {
         const frames = await connection.readVMSFrames();
         const programs = parseVMSFrames(frames);
         if (programs.length === 0) {
+            foundEmpty.add(coil);
             throw new Error('the coil did not return any VMS programs');
         }
         // Older firmware: its Jumps wait their period first. As Delay blocks, as Teslaterm has them now
