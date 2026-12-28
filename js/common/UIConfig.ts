@@ -1,4 +1,4 @@
-import {ConnectionSetup, ConnectionTarget, Favourite} from "./ConnectionConfig";
+import {ConnectionSetup, ConnectionTarget, Favourite, SimulatorChoice} from "./ConnectionConfig";
 import {SimpleQCWPulseKey} from "./IPCConstantsToMain";
 import {VolumeSetting} from "./MixerTypes";
 import {AdvancedOptions} from "./Options";
@@ -51,6 +51,8 @@ export interface SyncedUIConfig {
     setups: ConnectionSetup[];
     // The coil list as it was last connected, restored on the connect screen
     connectionList: ConnectionTarget[];
+    // The simulator the user chose last, for a new simulated coil when the list has no other one. Missing: none yet
+    lastSimulator?: SimulatorChoice;
     darkMode: boolean;
     colorPalette?: ColorPalette;
     // Main screen after connecting: simplified "standard" view or the full "advanced" one

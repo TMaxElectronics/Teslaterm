@@ -6,10 +6,14 @@ import {
     ConnectRequest,
     describeTarget,
     Favourite,
+    getSimulatorChoice,
     getTargetProblem,
+    hasNoSimulatorChoice,
     makeDefaultTarget,
     makeId,
     sameCoilAs,
+    sameSimulatorChoice,
+    SimulatorChoice,
     targetsEqual,
 } from "../../common/ConnectionConfig";
 import {IPC_CONSTANTS_TO_MAIN} from "../../common/IPCConstantsToMain";
@@ -52,8 +56,29 @@ export interface ConnectScreenProps {
     firmwareFibernet?: boolean;
 }
 
+let editCount = 0;
+
 function makeEntry(target: ConnectionTarget, pristine: boolean): CoilEntry {
-    return {key: makeId(), pristine, target: structuredClone(target)};
+    return {
+        edited: ++editCount, key: makeId(), pristine, target: structuredClone(target),
+        wasSimulated: isSimulatorType(target.type),
+    };
+}
+
+/** The entry with another target */
+function changeEntry(entry: CoilEntry, target: ConnectionTarget): CoilEntry {
+    return {
+        ...entry, edited: ++editCount, pristine: false, target,
+        wasSimulated: entry.wasSimulated || isSimulatorType(target.type),
+    };
+}
+
+/** The simulator in use: of the simulated coil that was added or edited last, else the one chosen last */
+function simulatorInUse(entries: CoilEntry[], last: SimulatorChoice | undefined): SimulatorChoice | undefined {
+    const choices = entries.filter((entry) => isSimulatorType(entry.target.type))
+        .sort((a, b) => b.edited - a.edited)
+        .map((entry) => getSimulatorChoice(entry.target.simOptions));
+    return choices.find((choice) => choice) ?? (last && getSimulatorChoice(last));
 }
 
 function sameList(targets: ConnectionTarget[], entries: CoilEntry[]) {
@@ -253,9 +278,23 @@ export function ConnectScreen(props: ConnectScreenProps) {
     );
 
     // ---- Coil list ----
-    const setTarget = (key: string, target: ConnectionTarget) => setEntries((old) => old.map(
-        (entry) => entry.key === key ? {...entry, pristine: false, target} : entry,
-    ));
+    const setTarget = (key: string, target: ConnectionTarget) => {
+        const entry = entries.find((e) => e.key === key);
+        if (entry && isSimulatorType(target.type)) {
+            if (isSimulatorType(entry.target.type)) {
+                const choice = getSimulatorChoice(target.simOptions);
+                if (choice && !sameSimulatorChoice(choice, getSimulatorChoice(entry.target.simOptions))) {
+                    saveConfig({lastSimulator: choice});
+                }
+            } else if (!entry.wasSimulated && hasNoSimulatorChoice(target.simOptions)) {
+                // Becomes a simulated coil: starts with the simulator in use, but with its own settings
+                target = {
+                    ...target, simOptions: {...target.simOptions, ...simulatorInUse(entries, config.lastSimulator)},
+                };
+            }
+        }
+        setEntries((old) => old.map((e) => e.key === key ? changeEntry(e, target) : e));
+    };
     const addEntry = (target?: ConnectionTarget, pristine: boolean = true) => {
         const defaultPort = suggestions.serialPorts[0]?.path || '';
         const entry = makeEntry(target || makeDefaultTarget(defaultPort), pristine);
@@ -338,7 +377,7 @@ export function ConnectScreen(props: ConnectScreenProps) {
         if (selected?.pristine) {
             // Fill the empty slot the user just added instead of adding yet another coil
             setEntries((old) => old.map((entry) => entry.key === selected.key ?
-                {...entry, pristine: false, target: structuredClone(fav.target)} :
+                changeEntry(entry, structuredClone(fav.target)) :
                 entry,
             ));
         } else {

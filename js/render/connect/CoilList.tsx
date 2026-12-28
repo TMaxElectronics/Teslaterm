@@ -16,6 +16,10 @@ export interface CoilEntry {
     target: ConnectionTarget;
     // Freshly added and not edited yet: loading a favourite fills this entry instead of adding a new one
     pristine: boolean;
+    // Higher = added or edited later
+    edited: number;
+    // Is or was a simulated coil in this list: keeps its simulator when it becomes one again
+    wasSimulated: boolean;
 }
 
 export function findFavourite(favourites: Favourite[], target: ConnectionTarget): Favourite | undefined {

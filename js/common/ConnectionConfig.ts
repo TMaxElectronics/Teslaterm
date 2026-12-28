@@ -72,6 +72,33 @@ export function makeDefaultSimOptions(): SimConnectionOptions {
     };
 }
 
+/** Which simulator runs a simulated coil (the "Simulator" field), without the settings it starts with */
+export type SimulatorChoice = Pick<
+    SimConnectionOptions, 'ownProgram' | 'program' | 'release' | 'simSource' | 'sourceFolder' | 'wslDistro'
+>;
+
+/** The choice of these options, for another coil (what isn't in use is left out); undefined if a path is missing */
+export function getSimulatorChoice(options: Partial<SimConnectionOptions> | undefined): SimulatorChoice | undefined {
+    const {ownProgram, program, release, simSource, sourceFolder, wslDistro} = {...makeDefaultSimOptions(), ...options};
+    const none = {ownProgram: false, program: '', release: '', simSource: 'release', sourceFolder: '', wslDistro: ''} as const;
+    if (ownProgram) {
+        return isBlankText(program) ? undefined : {...none, ownProgram, program, wslDistro};
+    } else if (simSource === 'folder') {
+        return isBlankText(sourceFolder) ? undefined : {...none, simSource, sourceFolder};
+    }
+    return {...none, release};
+}
+
+export function sameSimulatorChoice(a: SimulatorChoice | undefined, b: SimulatorChoice | undefined): boolean {
+    return a === b || (!!a && !!b && Object.keys(a).every((key) => a[key] === b[key]));
+}
+
+/** No simulator was ever chosen in these options (one kept for later, behind another choice, counts as chosen) */
+export function hasNoSimulatorChoice(options: SimConnectionOptions): boolean {
+    return !options.ownProgram && options.simSource === 'release' && isBlankText(options.release) &&
+        isBlankText(options.program) && isBlankText(options.sourceFolder);
+}
+
 export function makeDefaultTarget(serialPort: string = ''): ConnectionTarget {
     return {
         serialOptions: makeDefaultSerialOptions(serialPort),
