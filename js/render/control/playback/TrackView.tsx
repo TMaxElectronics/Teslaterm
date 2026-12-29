@@ -437,6 +437,10 @@ export function controllerValueText(cc: number, value: number) {
     return String(value);
 }
 
+// Lanes with a stroke being drawn: the view doesn't page along with the playing song meanwhile (Playhead), so the mouse
+// stays over the time it is drawing
+const activeStrokes = new Set<object>();
+
 /**
  * A track's pan, volume or other controller as a tall curve to draw on (pan: top is left; else top is 127). Dragging
  * paints the value over the time it covers; releasing writes it into the file (onDrawn): after the drawn part the line
@@ -462,8 +466,10 @@ export function ControllerDrawLane(props: {
     // Where the button went down (x px): a click moves less than CLICK_PX
     const downX = useRef(0);
     const last = useRef<{ms: number, value: number}>(undefined);
-    // The view's start at the last point: the view paged (follows the playing song) or scrolled while drawing
-    const lastViewStart = useRef(0);
+    const strokeToken = useRef({});
+    useEffect(() => () => {
+        activeStrokes.delete(strokeToken.current);
+    }, []);
     // The change of the line under the mouse (index in values; not the first value, the one from the start)
     const [hovered, setHovered] = useState<number>();
     const [version, redraw] = useState(0);
@@ -585,9 +591,7 @@ export function ControllerDrawLane(props: {
     };
     const paint = (point: {ms: number, value: number}) => {
         const drawn = stroke.current;
-        // After the view moved the mouse is over another time without having been dragged there: no fill across it
-        const previous = last.current && lastViewStart.current === view.startMs ? last.current : point;
-        lastViewStart.current = view.startMs;
+        const previous = last.current ?? point;
         // Fill the time between two mouse events, so a fast drag leaves no gaps
         const from = Math.min(previous.ms, point.ms);
         const to = Math.max(previous.ms, point.ms);
@@ -623,6 +627,7 @@ export function ControllerDrawLane(props: {
             ev.stopPropagation();
             ev.currentTarget.setPointerCapture(ev.pointerId);
             stroke.current = new Map();
+            activeStrokes.add(strokeToken.current);
             carry.current = ev.button === 2;
             downX.current = ev.clientX;
             last.current = undefined;
@@ -644,7 +649,16 @@ export function ControllerDrawLane(props: {
                 setHovered(undefined);
             }
         }}
+        onPointerCancel={() => {
+            // Given up (nothing written)
+            activeStrokes.delete(strokeToken.current);
+            stroke.current = undefined;
+            last.current = undefined;
+            redraw((n) => n + 1);
+        }}
+        onLostPointerCapture={() => activeStrokes.delete(strokeToken.current)}
         onPointerUp={(ev) => {
+            activeStrokes.delete(strokeToken.current);
             const drawn = stroke.current;
             stroke.current = undefined;
             last.current = undefined;
@@ -797,7 +811,7 @@ export function Playhead(props: {
             const outside = position >= view.startMs + view.lengthMs || position < view.startMs;
             const moved = lastPosition.current !== undefined && position !== lastPosition.current;
             lastPosition.current = position;
-            if (playing && outside) {
+            if (playing && outside && activeStrokes.size === 0) {
                 onPage(barStartMs(timeline, barAt(timeline, position)));
             } else if (!playing && outside && moved && scrubMs === undefined) {
                 // Moved out of view while stopped (jog wheel, keys, seek bar): the view follows, keeping the position
