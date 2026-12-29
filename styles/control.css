@@ -990,7 +990,9 @@
     min-width: 0;
 }
 
-.tt-track-silent { opacity: 0.45; }
+/* A muted / silent track: its contents are dimmed, not the row, so the track menu that opens inside the row
+   (TrackToolsMenu) looks as usual */
+.tt-track-silent > :not(.tt-track-menu) { opacity: 0.45; }
 .tt-track-buttons { display: flex; gap: 4px; }
 
 .tt-mini {
