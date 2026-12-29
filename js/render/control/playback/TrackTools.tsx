@@ -11,7 +11,7 @@ import {processIPC} from "../../ipc/IPCProvider";
 import {Hint, Icon} from "../../TTWidgets";
 import {actions} from "../Actions";
 import {HFader} from "../Controls";
-import {formatTime, isPaused, isPlaying, positionNow, ScreenModel, useTicker} from "../ScreenModel";
+import {formatTime, isPlaying, positionNow, ScreenModel, useTicker} from "../ScreenModel";
 
 /*
  * Track tools of the Music tab (main/midi/MidiEdits.ts): a right-click menu on a MIDI track (transpose, simplify
@@ -212,7 +212,6 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
     }, []);
     // While the song plays: the play position (the glide fader, "Add ... at", the change to remove) moves on
     useTicker(isPlaying(model.media), 200);
-    const stopped = !isPlaying(model.media) && !isPaused(model.media);
     const position = positionNow(model.media) ?? 0;
     // Changes are added after the track's first note only (before it, the dropdown and fader set the start values)
     const firstNoteMs = model.timeline?.notes?.[at.channel]?.[0];
@@ -239,9 +238,8 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
     const customChanges = custom === undefined ? 0 :
         Math.max(0, (model.timeline?.ccs?.[custom]?.[at.channel]?.length ?? 1) - 1);
     const drawItem = (cc: number, label: string, enabled = true, hint?: string) => props.onDraw &&
-        <Hint hint={!stopped ? 'Stop the song first' : hint ?? 'Turns the track\'s lane into a curve you can draw on.'}
-            placement={'right'}>
-            <button type={'button'} className={'dropdown-item'} disabled={!stopped || !enabled} onClick={() => {
+        <Hint hint={hint ?? 'Turns the track\'s lane into a curve you can draw on.'} placement={'right'}>
+            <button type={'button'} className={'dropdown-item'} disabled={!enabled} onClick={() => {
                 props.onDraw(cc);
                 props.close();
             }}>{label}</button>
@@ -256,7 +254,6 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
         return hint ? <Hint hint={hint} placement={'right'}>{element}</Hint> : element;
     };
     const header = (text: string) => <div className={'dropdown-header'}>{text}</div>;
-    const editHint = stopped ? undefined : 'Stop the song first';
     const style: React.CSSProperties = {
         left: Math.max(0, at.x + shift.x),
         maxHeight: '100vh',
@@ -269,22 +266,21 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
         {header('Transpose')}
         <div className={'tt-track-menu-row'}>
             {[[-12, '−12'], [-1, '−1'], [1, '+1'], [12, '+12']].map(([n, label]) =>
-                <button key={label} type={'button'} className={'btn btn-outline-secondary btn-sm'} disabled={!stopped}
+                <button key={label} type={'button'} className={'btn btn-outline-secondary btn-sm'}
                     onClick={() => run({channel: at.channel, kind: 'transpose', semitones: n as number})}>
                     {label}
                 </button>)}
         </div>
         {header('Chords')}
         {item('Simplify chords: keep the highest note', {channel: at.channel, keep: 'highest', kind: 'simplifyChords'},
-            stopped, editHint ?? 'Notes starting together become one: the highest (usually the melody)')}
+            true, 'Notes starting together become one: the highest (usually the melody)')}
         {item('Simplify chords: keep the lowest note', {channel: at.channel, keep: 'lowest', kind: 'simplifyChords'},
-            stopped, editHint ?? 'Notes starting together become one: the lowest (the bass)')}
+            true, 'Notes starting together become one: the lowest (the bass)')}
         {header('Limit to notes at once')}
         <div className={'tt-track-menu-row'}>
             {[1, 2, 3, 4].map((n) =>
-                <Hint key={n} hint={editHint ??
-                    `At most ${n} note${n === 1 ? '' : 's'} at once: a new note ends the oldest one`}>
-                    <button type={'button'} className={'btn btn-outline-secondary btn-sm'} disabled={!stopped}
+                <Hint key={n} hint={`At most ${n} note${n === 1 ? '' : 's'} at once: a new note ends the oldest one`}>
+                    <button type={'button'} className={'btn btn-outline-secondary btn-sm'}
                         onClick={() => run({channel: at.channel, kind: 'limitVoices', voices: n})}>{n}</button>
                 </Hint>)}
         </div>
@@ -295,8 +291,8 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
         <GlideFader model={model} channel={at.channel} startGlide={props.startGlide} coils={props.glideCoils}/>
         {drawItem(GLIDE_CC, 'Draw the glide time on the lane')}
         {item(`Keep glide time constant${glideChanges > 0 ? ` (${glideChanges} changes)` : ''}`,
-            {cc: GLIDE_CC, channel: at.channel, kind: 'ccConstant'}, stopped && glideChanges > 0,
-            editHint ?? (glideChanges > 0 ? 'Removes the changes; the glide time fader applies to the whole song.' :
+            {cc: GLIDE_CC, channel: at.channel, kind: 'ccConstant'}, glideChanges > 0,
+            (glideChanges > 0 ? 'Removes the changes; the glide time fader applies to the whole song.' :
                 'The glide time of this track doesn\'t change during the song.'))}
         <div className={'dropdown-divider'}/>
         {header('Pan')}
@@ -304,48 +300,48 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
             on: !panArmed}, true, 'Records turning this track\'s Pan knob into the file while the song plays.')}
         {drawItem(PAN_CC, 'Draw the pan on the lane')}
         {item(`Keep pan constant${panChanges > 0 ? ` (${panChanges} pan changes)` : ''}`,
-            {cc: PAN_CC, channel: at.channel, kind: 'ccConstant'}, stopped && panChanges > 0,
-            editHint ?? (panChanges > 0 ? 'Removes the pan changes; the track stays where the Pan knob is.' :
+            {cc: PAN_CC, channel: at.channel, kind: 'ccConstant'}, panChanges > 0,
+            (panChanges > 0 ? 'Removes the pan changes; the track stays where the Pan knob is.' :
                 'This track has no pan changes.'))}
         <div className={'dropdown-divider'}/>
         {header('Volume')}
         {drawItem(VOLUME_CC, 'Draw the volume on the lane', !volumeHint, volumeHint ??
             'Draws the volume over the song on top of the Volume knob (100 % = as the knob says).')}
         {item(`Keep volume constant${volumeChanges > 0 ? ` (${volumeChanges} changes)` : ''}`,
-            {cc: VOLUME_CC, channel: at.channel, kind: 'ccConstant'}, stopped && volumeChanges > 0 && !volumeHint,
-            editHint ?? volumeHint ?? (volumeChanges > 0 ? 'Sets every volume change to 100 %; only the Volume knob acts.' :
+            {cc: VOLUME_CC, channel: at.channel, kind: 'ccConstant'}, volumeChanges > 0 && !volumeHint,
+            volumeHint ?? (volumeChanges > 0 ? 'Sets every volume change to 100 %; only the Volume knob acts.' :
                 'The volume of this track doesn\'t change during the song.'))}
         {custom !== undefined && <>
             <div className={'dropdown-divider'}/>
             {header(controllerLabel(custom))}
             {drawItem(custom, `Draw ${controllerLabel(custom)} on the lane`)}
             {item(`Keep ${controllerLabel(custom)} constant${customChanges > 0 ? ` (${customChanges} changes)` : ''}`,
-                {cc: custom, channel: at.channel, kind: 'ccConstant'}, stopped && customChanges > 0,
-                editHint ?? (customChanges > 0 ? 'Keeps the value at the play position for the whole song.' :
+                {cc: custom, channel: at.channel, kind: 'ccConstant'}, customChanges > 0,
+                (customChanges > 0 ? 'Keeps the value at the play position for the whole song.' :
                     'This track doesn\'t change it during the song.'))}
         </>}
         <div className={'dropdown-divider'}/>
         {header('Program changes')}
         {item(`Add a program change at ${formatTime(position)}`, {channel: at.channel, kind: 'programAt', ms: position,
-            program: props.currentProgram ?? 0}, stopped && afterStart,
-            !stopped ? 'Stop the song first' : !afterStart ? 'Go past the track\'s first note first' :
+            program: props.currentProgram ?? 0}, afterStart,
+            !afterStart ? 'Go past the track\'s first note first' :
                 'Adds a program change here; pick its program with the preset dropdown.')}
         {item(active ? `Remove the program change at ${formatTime(active.ms)} (P${active.program + 1})` :
             'Remove the program change here', {channel: at.channel, kind: 'removeProgram', ms: active?.ms},
-            stopped && !!active, editHint ?? (active ? 'From there on the program before it applies' :
+            !!active, (active ? 'From there on the program before it applies' :
                 'No program change at or before the play position'))}
         {item(`Remove all program changes (${programs.length})`, {channel: at.channel, kind: 'removeProgram'},
-            stopped && programs.length > 0, editHint ?? 'The preset dropdown applies to the whole song then')}
+            programs.length > 0, 'The preset dropdown applies to the whole song then')}
         <div className={'dropdown-divider'}/>
         {header('Track')}
         {sharedBy > 1 && item(`Move to free channels (${sharedBy} tracks of the file share this one)`,
-            {channel: at.channel, kind: 'splitChannel'}, stopped,
-            editHint ?? 'Gives every track of the file on this channel a channel of its own.')}
-        {item('Delete this track', {channel: at.channel, kind: 'deleteTrack'}, stopped, editHint ?? 'Removes the ' +
+            {channel: at.channel, kind: 'splitChannel'}, true,
+            'Gives every track of the file on this channel a channel of its own.')}
+        {item('Delete this track', {channel: at.channel, kind: 'deleteTrack'}, true, 'Removes the ' +
             'channel with all its notes and settings from the file (undo with Ctrl+Z)')}
         {header('Whole file')}
         {item(`Remove all program changes in this file (${allPrograms})`, {kind: 'removeAllPrograms'},
-            stopped && allPrograms > 0, editHint ?? 'Removes the program changes during the song in every track.')}
+            allPrograms > 0, 'Removes the program changes during the song in every track.')}
         {props.normalize && <>
             {header('Mixer')}
             <Hint hint={props.normalize.hint} placement={'right'}>
@@ -357,7 +353,7 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
             </Hint>
         </>}
         <div className={'dropdown-divider'}/>
-        {item('Undo', {kind: 'undo'}, state.canUndo && stopped)}
+        {item('Undo', {kind: 'undo'}, state.canUndo)}
     </div>;
 }
 
@@ -419,14 +415,12 @@ export function SharedChannelsOffer(props: {model: ScreenModel}) {
     const tracks = shared.reduce((sum, s) => sum + s.n, 0);
     const channels = shared.map((s) => s.channel + 1).join(', ');
     const volumes = (model.timeline?.sharedVolumes?.length ?? 0) > 0;
-    const stopped = !isPlaying(model.media) && !isPaused(model.media);
     return <div className={'tt-log-prompt'}>
         {tracks} tracks of this file share channel{shared.length === 1 ? '' : 's'} {channels}, so they share one set
         of settings{volumes ? ' and their different volumes are ignored' : ''}.
         <span className={'tt-spacer'}/>
-        <Hint hint={stopped ? 'Gives every track of the file a channel of its own (undo with Ctrl+Z).' :
-            'Stop the song first'}>
-            <button type={'button'} className={'btn btn-outline-primary btn-sm'} disabled={!stopped}
+        <Hint hint={'Gives every track of the file a channel of its own (undo with Ctrl+Z).'}>
+            <button type={'button'} className={'btn btn-outline-primary btn-sm'}
                 onClick={() => answer(true)}>
                 Move to free channels
             </button>

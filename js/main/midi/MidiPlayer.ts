@@ -15,6 +15,54 @@ interface TimedEvent {
     event: MidiEvent;
 }
 
+// A note that sounds at a position: its note on (and when), and the note off that came while the sustain pedal held it
+interface HeldNote {
+    ms: number;
+    on: MidiEvent & {type: 'noteOn'};
+    off?: MidiEvent;
+}
+
+// The state of the channels at a position: the last program, controllers (by "channel:cc") and pitch bend
+interface ChannelState {
+    programs: Map<number, MidiEvent>;
+    controllers: Map<string, MidiEvent>;
+    bends: Map<number, MidiEvent>;
+}
+
+/** The events of each channel as text (for comparing two versions of a file), notes and the rest apart */
+function channelSignatures(events: TimedEvent[]) {
+    const lists = new Map<number, {notes: string[], other: string[]}>();
+    for (const {ms, event} of events) {
+        if (!('channel' in event)) {
+            continue;
+        }
+        let entry = lists.get(event.channel);
+        if (!entry) {
+            entry = {notes: [], other: []};
+            lists.set(event.channel, entry);
+        }
+        if (event.type === 'noteOn' || event.type === 'noteOff') {
+            entry.notes.push(`${ms}${event.type === 'noteOn' ? '+' : '-'}${event.noteNumber}/${event.velocity}`);
+        } else if (event.type === 'controller') {
+            entry.other.push(`${ms}c${event.controllerType}/${event.value}`);
+        } else {
+            const {deltaTime, ...rest} = event;
+            entry.other.push(ms + JSON.stringify(rest));
+        }
+    }
+    return new Map([...lists].map(([channel, entry]) =>
+        [channel, entry.notes.join('|') + '#' + entry.other.join('|')]));
+}
+
+/** The value an event sets (program, controller value, bend), for comparing */
+function valueOf(event: MidiEvent | undefined) {
+    if (!event) {
+        return undefined;
+    }
+    return event.type === 'programChange' ? event.programNumber : event.type === 'controller' ? event.value :
+        event.type === 'pitchBend' ? event.value : undefined;
+}
+
 // Events within this time of each other are sent together
 const SCHEDULE_SLACK_MS = 1;
 
@@ -72,8 +120,10 @@ export function playingEventTime(): number | undefined {
  * still sound there start again (e.g. from a cue point in the middle of a note).
  */
 export class MidiPlayer {
-    public readonly tempo: TempoMap;
+    public tempo: TempoMap;
     private events: TimedEvent[];
+    // channelSignatures of `events`, once needed (replaceData)
+    private signatures: Map<number, string> | undefined;
     private readonly playCallback: (ev: MidiEvent) => any;
     private readonly endCallback: () => any;
     private readonly ignoresPedal: (channel: number) => boolean;
@@ -149,18 +199,155 @@ export class MidiPlayer {
     }
 
     /**
-     * The loaded file was edited while this player plays it, and only values changed (e.g. the program of a program
-     * change): the edited events are played from now on, at the same position. False (nothing changed) if any event
-     * was added, removed or moved: then the edit has to wait until the song is stopped.
+     * The loaded file was edited (track tools, undo, redo) while this player has it: from now on it plays the edited
+     * data, from the same position and in time.
+     * - Paused (or about to start): it only takes the data; play() sends the state and the notes there.
+     * - Playing: only the channels whose events changed are touched. First what is due of the old data plays, so both
+     *   versions are cut at the same moment. Then their notes that no longer sound stop (note off, one by one: all
+     *   notes off would silence every channel on the UD3; a sustain pedal that is down is lifted for that), `resend`
+     *   sends the mixer's track state of these channels (program, pan, glide time, volume), their programs,
+     *   controllers and pitch bend are brought to the edited file's at the position, and the notes the edited file
+     *   holds there start, like on resume. Notes that sound in both versions go on. Past the end of the edited file
+     *   the song ends.
      */
-    public adoptData(data: MidiData): boolean {
-        const events = MidiPlayer.timedEvents(data, this.tempo);
-        if (events.length !== this.events.length ||
-            events.some((e, i) => e.ms !== this.events[i].ms || e.event.type !== this.events[i].event.type)) {
-            return false;
+    public replaceData(data: MidiData, tempo: TempoMap, resend: (channels: number[], atMs: number) => any) {
+        const events = MidiPlayer.timedEvents(data, tempo);
+        const before = this.signatures ?? channelSignatures(this.events);
+        const after = channelSignatures(events);
+        this.signatures = after;
+        if (!this.active) {
+            this.events = events;
+            this.tempo = tempo;
+            if (this.pausedAt !== undefined) {
+                this.pausedAt = Math.max(0, Math.min(this.durationMs, this.pausedAt));
+                this.moveTo(this.pausedAt);
+            }
+            return;
         }
-        this.events = events;
-        return true;
+        const changed = MidiPlayer.changedChannels(before, after);
+        if (this.heldNotesDue) {
+            // Started, but the clock still waits for the state play() sent (MAX_LEAD_MS): the notes at the start
+            // position come from the edited data; the changed channels get their state again
+            const oldEvents = this.events;
+            const oldState = MidiPlayer.channelStateIn(oldEvents, this.nextIndex, this.ignoresPedal);
+            this.events = events;
+            this.tempo = tempo;
+            this.moveTo(this.startedAt);
+            const setup = this.setupEventsAt(this.startedAt);
+            setup.filter((event) => !('channel' in event) || !changed.has(event.channel))
+                .forEach((event) => this.sentEarly.add(event));
+            resend([...changed], this.startedAt);
+            this.sendStateChanges(changed, oldState, MidiPlayer.channelStateIn(events, this.nextIndex, this.ignoresPedal),
+                new Set(), (event) => this.playEarly(event));
+            setup.filter((event) => 'channel' in event && changed.has(event.channel))
+                .forEach((event) => this.playEarly(event));
+            this.schedule();
+            return;
+        }
+        const cut = Date.now() - this.wallAtZero + SCHEDULE_SLACK_MS;
+        this.playDue(cut);
+        if (!this.active) {
+            return;
+        }
+        const oldEvents = this.events;
+        const oldEnd = this.nextIndex;
+        const firstAfter = events.findIndex((e) => e.ms > cut);
+        const newEnd = firstAfter < 0 ? events.length : firstAfter;
+        if (changed.size > 0) {
+            const oldHeld = MidiPlayer.heldNotesIn(oldEvents, oldEnd, this.ignoresPedal);
+            const newHeld = MidiPlayer.heldNotesIn(events, newEnd, this.ignoresPedal);
+            const oldState = MidiPlayer.channelStateIn(oldEvents, oldEnd, this.ignoresPedal);
+            const newState = MidiPlayer.channelStateIn(events, newEnd, this.ignoresPedal);
+            const same = (a: HeldNote | undefined, b: HeldNote | undefined) => !!a && !!b && a.ms === b.ms &&
+                a.on.velocity === b.on.velocity && !a.off === !b.off;
+            // 1. The notes of the changed channels that don't sound in the edited file (or sound differently) stop
+            const lifted = new Set<number>();
+            for (const [key, note] of oldHeld) {
+                const channel = note.on.channel;
+                if (!changed.has(channel) || same(note, newHeld.get(key))) {
+                    continue;
+                }
+                const pedal = oldState.controllers.get(`${channel}:${SUSTAIN_CC}`);
+                if (!lifted.has(channel) && pedal?.type === 'controller' && pedal.value >= 64 &&
+                    !this.ignoresPedal(channel)) {
+                    lifted.add(channel);
+                    this.playCallback({channel, controllerType: SUSTAIN_CC, deltaTime: 0, type: 'controller', value: 0});
+                }
+                this.playCallback({channel, deltaTime: 0, noteNumber: note.on.noteNumber, type: 'noteOff', velocity: 0});
+            }
+            this.events = events;
+            this.tempo = tempo;
+            this.nextIndex = newEnd;
+            this.sentEarly = new WeakSet();
+            // 2. The state of the changed channels at the position: the mixer's, then the file's
+            resend([...changed], cut);
+            this.sendStateChanges(changed, oldState, newState, lifted, (event) => this.playCallback(event));
+            // 3. The notes the edited file holds there start (a lifted pedal also ended the ones it held)
+            for (const [key, note] of newHeld) {
+                const channel = note.on.channel;
+                if (changed.has(channel) && (!same(note, oldHeld.get(key)) || (lifted.has(channel) && note.off))) {
+                    this.playCallback(note.on);
+                    if (note.off) {
+                        this.playCallback(note.off);
+                    }
+                }
+            }
+        } else {
+            this.events = events;
+            this.tempo = tempo;
+            this.nextIndex = newEnd;
+            this.sentEarly = new WeakSet();
+        }
+        this.schedule();
+    }
+
+    /** MIDI channels whose events differ between two versions of the file (channelSignatures) */
+    private static changedChannels(before: Map<number, string>, after: Map<number, string>) {
+        const changed = new Set<number>();
+        for (const channel of new Set([...before.keys(), ...after.keys()])) {
+            if (before.get(channel) !== after.get(channel)) {
+                changed.add(channel);
+            }
+        }
+        return changed;
+    }
+
+    /**
+     * Brings the state of the channels from `before` to `after` (only what differs; `lifted`: channels whose sustain
+     * pedal was lifted, it goes down again if `after` has it down). What `after` doesn't set any more goes back to the
+     * start value: controllers 0 (not volume and pan: the mixer sends those), pitch bend to the middle.
+     */
+    private sendStateChanges(channels: Set<number>, before: ChannelState, after: ChannelState, lifted: Set<number>,
+                             send: (event: MidiEvent) => any) {
+        const inChannels = (channel: number) => channels.has(channel);
+        for (const [channel, event] of after.programs) {
+            if (inChannels(channel) && valueOf(event) !== valueOf(before.programs.get(channel))) {
+                send(event);
+            }
+        }
+        const controllerKeys = new Set([...before.controllers.keys(), ...after.controllers.keys()]);
+        for (const key of controllerKeys) {
+            const [channel, cc] = key.split(':').map(Number);
+            if (!inChannels(channel)) {
+                continue;
+            }
+            const event = after.controllers.get(key);
+            const pedalAgain = cc === SUSTAIN_CC && lifted.has(channel);
+            if (valueOf(event) === valueOf(before.controllers.get(key)) && !pedalAgain) {
+                continue;
+            }
+            if (event) {
+                send(event);
+            } else if (cc !== VOLUME_CC_KEY && cc !== PAN_CC_KEY && !pedalAgain) {
+                send({channel, controllerType: cc, deltaTime: 0, type: 'controller', value: 0});
+            }
+        }
+        for (const channel of new Set([...before.bends.keys(), ...after.bends.keys()])) {
+            const event = after.bends.get(channel);
+            if (inChannels(channel) && valueOf(event) !== valueOf(before.bends.get(channel))) {
+                send(event ?? {channel, deltaTime: 0, type: 'pitchBend', value: 0});
+            }
+        }
     }
 
     public get durationMs() {
@@ -270,20 +457,29 @@ export class MidiPlayer {
         return this.playCallback(event);
     }
 
-    /** The last program, controllers (not the channel mode messages) and pitch bend of every channel so far */
-    private channelState() {
+    /** The last program, controllers (not the channel mode messages) and pitch bend of every channel before `end` */
+    private static channelStateIn(events: TimedEvent[], end: number, ignoresPedal: (channel: number) => boolean):
+        ChannelState {
         const programs = new Map<number, MidiEvent>();
         const controllers = new Map<string, MidiEvent>();
         const bends = new Map<number, MidiEvent>();
-        for (const {event} of this.events.slice(0, this.nextIndex)) {
+        for (let i = 0; i < end; i++) {
+            const event = events[i].event;
             if (event.type === 'programChange') {
                 programs.set(event.channel, event);
-            } else if (event.type === 'controller' && !isChannelMode(event)) {
+            } else if (event.type === 'controller' && !isChannelMode(event) &&
+                !(event.controllerType === SUSTAIN_CC && ignoresPedal(event.channel))) {
                 controllers.set(`${event.channel}:${event.controllerType}`, event);
             } else if (event.type === 'pitchBend') {
                 bends.set(event.channel, event);
             }
         }
+        return {bends, controllers, programs};
+    }
+
+    /** The last program, controllers (not the channel mode messages) and pitch bend of every channel so far */
+    private channelState() {
+        const {programs, controllers, bends} = MidiPlayer.channelStateIn(this.events, this.nextIndex, () => false);
         // The panic before every jump and resume left the controllers at 0 (MidiProcessor_resetMidi): only the others
         // are sent. Not volume and pan (the UD3 has other start values), nor an RPN after an NRPN (which changes it)
         const changed = [...controllers.values()].filter((event) => event.type === 'controller' && (
@@ -299,15 +495,22 @@ export class MidiPlayer {
      * if only the sustain pedal holds it (the pedal's state was sent before)
      */
     private heldNotes(): MidiEvent[] {
-        const held = new Map<string, {on: MidiEvent, off?: MidiEvent}>();
+        const held = MidiPlayer.heldNotesIn(this.events, this.nextIndex, this.ignoresPedal);
+        return [...held.values()].flatMap(({on, off}) => off ? [on, off] : [on]);
+    }
+
+    /** The notes that sound before `end` (key "channel:note"), see heldNotes */
+    private static heldNotesIn(events: TimedEvent[], end: number, ignoresPedal: (channel: number) => boolean) {
+        const held = new Map<string, HeldNote>();
         const pedals = new Set<number>();
-        for (const {event} of this.events.slice(0, this.nextIndex)) {
+        for (let i = 0; i < end; i++) {
+            const {ms, event} = events[i];
             if (event.type === 'noteOn' && event.velocity > 0) {
-                held.set(`${event.channel}:${event.noteNumber}`, {on: event});
+                held.set(`${event.channel}:${event.noteNumber}`, {ms, on: event});
             } else if (event.type === 'noteOff' || event.type === 'noteOn') {
                 const key = `${event.channel}:${event.noteNumber}`;
                 const note = held.get(key);
-                if (note && pedals.has(event.channel) && !this.ignoresPedal(event.channel)) {
+                if (note && pedals.has(event.channel) && !ignoresPedal(event.channel)) {
                     note.off = event;
                 } else {
                     held.delete(key);
@@ -318,7 +521,7 @@ export class MidiPlayer {
                 } else {
                     pedals.delete(event.channel);
                     held.forEach((note, key) => {
-                        if (note.off && 'channel' in note.on && note.on.channel === event.channel) {
+                        if (note.off && note.on.channel === event.channel) {
                             held.delete(key);
                         }
                     });
@@ -328,7 +531,7 @@ export class MidiPlayer {
                 held.clear();
             }
         }
-        return [...held.values()].flatMap(({on, off}) => off ? [on, off] : [on]);
+        return held;
     }
 
     private schedule() {
@@ -352,16 +555,20 @@ export class MidiPlayer {
             const due = this.wallAtZero + this.startedAt;
             this.heldNotes().forEach((event) => eventTime.run(due, () => this.playCallback(event)));
         }
-        const now = Date.now() - this.wallAtZero + SCHEDULE_SLACK_MS;
+        this.playDue(Date.now() - this.wallAtZero + SCHEDULE_SLACK_MS);
+        if (this.active) {
+            this.schedule();
+        }
+    }
+
+    /** Plays the events up to song position `now` */
+    private playDue(now: number) {
         while (this.active && this.nextIndex < this.events.length && this.events[this.nextIndex].ms <= now) {
             const next = this.events[this.nextIndex++];
             if (this.sentEarly.has(next.event)) {
                 continue;
             }
             eventTime.run(this.wallAtZero + next.ms, () => this.playCallback(next.event));
-        }
-        if (this.active) {
-            this.schedule();
         }
     }
 

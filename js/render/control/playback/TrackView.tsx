@@ -442,7 +442,7 @@ export function controllerValueText(cc: number, value: number) {
  * paints the value over the time it covers; releasing writes it into the file (onDrawn): after the drawn part the line
  * returns to what it was there. Dragging with the right button keeps the last drawn value instead (carry), to the end
  * of the song (the later changes go). A click without dragging sets the value from there to the next change.
- * Right-clicking a change, or Delete while the mouse is on it, removes it (onRemove). Only while the song is stopped.
+ * Right-clicking a change, or Delete while the mouse is on it, removes it (onRemove). Not in show mode (`enabled`).
  */
 export function ControllerDrawLane(props: {
     timeline: SongTimeline, cc: number, view: TrackViewWindow, enabled: boolean,

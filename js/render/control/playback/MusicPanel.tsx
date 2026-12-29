@@ -727,7 +727,6 @@ function TrackRow(props: MusicPanelProps & {track: TrackInfo, isSid: boolean, vi
     // Track tools menu (right-click), and the program at the play position (program changes after the start)
     const [menu, setMenu] = useState<TrackMenuPosition>();
     const editState = useMidiEditState();
-    const stopped = !isPlaying(model.media) && !isPaused(model.media);
     const activeChange = midiChannel !== undefined ?
         programChangeAt(model.timeline, midiChannel, positionNow(model.media) ?? 0) : undefined;
     // The file changes this track's pan during the song (bar under its notes); the knob replaces those changes
@@ -802,7 +801,7 @@ function TrackRow(props: MusicPanelProps & {track: TrackInfo, isSid: boolean, vi
         view={props.view}
         values={line}
         valueText={drawCc === GLIDE_CC ? glideText : undefined}
-        enabled={stopped && !model.showMode && !sharedVolume}
+        enabled={!model.showMode && !sharedVolume}
         onDrawn={(fromMs, toMs, points, carry) => sendMidiEdit({
             carry, cc: drawCc, channel: midiChannel, fromMs, kind: 'ccRange', points, toMs,
         })}

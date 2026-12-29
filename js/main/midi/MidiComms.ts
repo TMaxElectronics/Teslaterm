@@ -86,6 +86,25 @@ export const midiControls = {
     },
 };
 
+/**
+ * The loaded file was edited (track tools, undo, redo; currentMidiFile and its tempo map are the edited ones): a song
+ * that plays or is paused goes on with the edited data, at the same position (MidiPlayer.replaceData), the mixer's
+ * state of the changed tracks with it
+ */
+export function adoptEditedMidiFile() {
+    const player = activeMidiPlayer;
+    if (!player || !currentMidiFile || !currentTempoMap) {
+        return;
+    }
+    player.replaceData(currentMidiFile, currentTempoMap, (channels, atMs) => {
+        if (channels.length > 0) {
+            getMixer()?.resendChannelState(atMs, channels).catch((e) => console.error('Sending the track state', e));
+        }
+    });
+    media_state.progress = 100 * player.estimatePlayedFraction();
+    ipcs.misc.updateMediaInfo();
+}
+
 export function stopMidiFile() {
     if (!activeMidiPlayer) {
         return;

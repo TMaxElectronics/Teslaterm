@@ -2,7 +2,7 @@ import {dialog} from "electron";
 import * as path from "path";
 import {IPC_CONSTANTS_TO_MAIN} from "../../common/IPCConstantsToMain";
 import {IPC_CONSTANTS_TO_RENDERER, ToastSeverity} from "../../common/IPCConstantsToRenderer";
-import {MediaFileType, PlayerActivity} from "../../common/MediaTypes";
+import {MediaFileType} from "../../common/MediaTypes";
 import {drumPresetIndex} from "../../common/DrumPreset";
 import {MidiEditRequest, MidiEditState} from "../../common/MidiEditTypes";
 import {ipcs, MainIPC} from "../ipc/IPCProvider";
@@ -13,7 +13,7 @@ import {media_state} from "../media/media_player";
 import {getDefaultVolumes, getUIConfig, setSongSustainOff} from "../UIConfigHandler";
 import {getMixer} from "../connection/connection";
 import {buildControllerMessage} from "./MidiMessages";
-import {activeMidiPlayer, playMidiEvent, playMidiMessage, sendGlide} from "./MidiComms";
+import {adoptEditedMidiFile, playMidiEvent, playMidiMessage, sendGlide} from "./MidiComms";
 import {SendThrottle} from "../SendThrottle";
 import {channelVolumes, firstNoteTicks, isTrackStart} from "./SongStart";
 import {GLIDE_CC, PAN_CC, VOLUME_CC} from "../../common/ControllerNames";
@@ -53,9 +53,8 @@ import {
 /*
  * The track tools of the Music tab (right-click on a track): edits of the notes and program changes go into the
  * loaded file's data (undo / redo, saved with Save / Save as, asked about like the song settings); "sustain off" is a
- * song setting. Edits only while the song is stopped: the player plays the data it started with. Exception: the program
- * and the glide time of a track (changeTrackProgram, changeTrackGlide) also while playing, as they move no event
- * (MidiPlayer.adoptData).
+ * song setting. Edits also while the song plays or is paused: the player goes on with the edited data at the same
+ * position (adoptEdits, MidiPlayer.replaceData). Show mode refuses them.
  */
 
 const SUSTAIN_CC = 64;
@@ -99,28 +98,44 @@ export function isSustainOff(channel: number) {
 const EDIT_MERGE_MS = 2000;
 let lastMerge: {key: string, at: number} | undefined;
 
+// The file was edited and the player doesn't have the edited data yet (adoptEdits)
+let editPending = false;
+// Edits in quick succession (Ctrl+Z held, a fader dragged) reach the player together, at most this much later
+const ADOPT_DELAY_MS = 40;
+let adoptTimer: NodeJS.Timeout | undefined;
+
 /**
- * An edit of the notes / program changes on a copy of the data; only while stopped, unless `whilePlaying` (an edit
- * that only changes values: the player plays the edited data from then on). Edits with the same `mergeKey` shortly
- * after each other (a fader being dragged) are one undo step. False if nothing was edited.
+ * The player (playing or paused) goes on with the edited file. Called once the edit and what goes with it outside the
+ * file (a moved track's preset, a knob that undo sets back) are done, so the changed tracks start with their settings.
  */
-function editData(edit: (data: typeof currentMidiFile) => string | undefined, mergeKey?: string, whilePlaying = false) {
-    if (!currentMidiFile || media_state.type !== MediaFileType.midi) {
-        return false;
+function adoptEdits() {
+    if (!editPending || adoptTimer !== undefined) {
+        return;
     }
-    if (media_state.state !== PlayerActivity.idle && !whilePlaying) {
-        toast('Stop the song first to edit its tracks', ToastSeverity.warning);
+    adoptTimer = setTimeout(() => {
+        adoptTimer = undefined;
+        if (editPending) {
+            editPending = false;
+            adoptEditedMidiFile();
+        }
+    }, ADOPT_DELAY_MS);
+}
+
+/**
+ * An edit of the notes / program changes on a copy of the data (also while the song plays or is paused: adoptEdits).
+ * Edits with the same `mergeKey` shortly after each other (a fader being dragged) are one undo step. False if nothing
+ * was edited.
+ */
+function editData(edit: (data: typeof currentMidiFile) => string | undefined, mergeKey?: string) {
+    if (!currentMidiFile || media_state.type !== MediaFileType.midi) {
         return false;
     }
     const merge = mergeKey !== undefined && lastMerge?.key === mergeKey && Date.now() - lastMerge.at < EDIT_MERGE_MS &&
         canUndoMidiEdit();
     const copy = structuredClone(currentMidiFile);
     const message = edit(copy);
-    if (media_state.state !== PlayerActivity.idle && activeMidiPlayer && !activeMidiPlayer.adoptData(copy)) {
-        toast('Stop the song first to edit its tracks', ToastSeverity.warning);
-        return false;
-    }
     replaceCurrentMidiData(copy, !merge);
+    editPending = true;
     lastMerge = mergeKey !== undefined ? {at: Date.now(), key: mergeKey} : undefined;
     if (message) {
         toast(message);
@@ -166,10 +181,11 @@ export function changeTrackProgram(channel: number, program: number): string | u
         const edited = editData((data) => {
             setProgramChangeAt(data, channel, change.tick, program);
             return undefined;
-        }, `program ${channel} ${change.tick}`, true);
+        }, `program ${channel} ${change.tick}`);
         if (!edited) {
             return undefined;
         }
+        adoptEdits();
         // In effect at the position: the coils switch at once (also paused, and stopped at a cue point after it)
         playMidiEvent({channel, deltaTime: 0, programNumber: program, type: 'programChange'})
             .catch((e) => console.error('Sending program change', e));
@@ -238,7 +254,8 @@ export function changeTrackGlide(channel: number, value: number): string | undef
             const edited = editData((data) => {
                 setGlideAt(data, channel, change.tick, cc);
                 return undefined;
-            }, `glide ${channel} ${change.tick}`, true);
+            }, `glide ${channel} ${change.tick}`);
+            adoptEdits();
             if (edited) {
                 // In effect at the position: the coils get it at once (in every state, like the program)
                 sendGlide(channel, cc).catch((e) => console.error('Sending glide', e));
@@ -257,7 +274,10 @@ function writeRecordedPan() {
     if (isShowMode()) {
         return;
     }
-    const stretches = takeFinishedPanStretches();
+    // Not for a track that was deleted (or moved) while it was recorded: that would bring its channel back
+    const present = new Set(currentMidiFile?.tracks.flatMap((track) => track.filter((e) => e.type === 'noteOn')
+        .map((e) => (e as {channel: number}).channel)) ?? []);
+    const stretches = takeFinishedPanStretches().filter((s) => present.has(s.channel));
     if (stretches.length === 0 || !currentMidiFile || media_state.type !== MediaFileType.midi) {
         return;
     }
@@ -270,6 +290,7 @@ function writeRecordedPan() {
         return `Pan recorded: ${written} value${written === 1 ? '' : 's'} in ${stretches.length} stretch` +
             `${stretches.length === 1 ? '' : 'es'} (Undo takes it back)`;
     });
+    adoptEdits();
     for (const channel of new Set(stretches.map((s) => s.channel))) {
         getMixer()?.clearPanOverride(channel, filePanAt(channel, media_state.positionMs ?? 0));
     }
@@ -634,7 +655,7 @@ async function handle(request: MidiEditRequest) {
             if (needed && !editData((data) => {
                 changed = setAllPrograms(data, programFor);
                 return undefined;
-            }, undefined, true)) {
+            })) {
                 break;
             }
             // Sent to the coils at once (the program in effect is now the same everywhere on the channel)
@@ -664,27 +685,24 @@ async function handle(request: MidiEditRequest) {
         case 'panRecord':
             setPanRecordArmed(request.channel, request.on);
             break;
-        case 'undo':
+        case 'undo': {
             lastMerge = undefined;
-            if (media_state.state !== PlayerActivity.idle) {
-                toast('Stop the song first to undo track edits', ToastSeverity.warning);
+            const effect = editEffects.get(currentMidiFile);
+            if (!undoMidiEdit()) {
+                toast('Nothing to undo');
             } else {
-                const effect = editEffects.get(currentMidiFile);
-                if (!undoMidiEdit()) {
-                    toast('Nothing to undo');
-                } else {
-                    effect?.undo();
-                    refreshFilePans();
-                }
+                editPending = true;
+                effect?.undo();
+                refreshFilePans();
             }
             break;
+        }
         case 'redo':
             lastMerge = undefined;
-            if (media_state.state !== PlayerActivity.idle) {
-                toast('Stop the song first to redo track edits', ToastSeverity.warning);
-            } else if (!redoMidiEdit()) {
+            if (!redoMidiEdit()) {
                 toast('Nothing to redo');
             } else {
+                editPending = true;
                 editEffects.get(currentMidiFile)?.redo();
                 refreshFilePans();
             }
@@ -703,6 +721,7 @@ async function handle(request: MidiEditRequest) {
             await saveAs();
             break;
     }
+    adoptEdits();
     sendEditState();
 }
 

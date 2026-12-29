@@ -319,14 +319,18 @@ export class MixerState {
      * Sends every track's state to the coils again: volume per coil (incl. mute and solo), pan, program and glide
      * time (the one in effect at the play position, if the track has one). The UD3
      * resets all of them on a MIDI panic (MidiProcessor_resetMidi), which Teslaterm sends on stop, pause and jumps; so
-     * this runs before MIDI playback starts, continues or jumps (`atMs`: the position it jumps to).
+     * this runs before MIDI playback starts, continues or jumps (`atMs`: the position it jumps to). `only`: these
+     * tracks (the file was edited while playing, MidiPlayer.replaceData).
      */
-    public async resendChannelState(atMs?: number) {
+    public async resendChannelState(atMs?: number, only?: ChannelID[]) {
         if (!media_state.midiLike) {
             return;
         }
         const sends: Array<Promise<any>> = [];
         for (const channel of this.volumes.getChannelMap()) {
+            if (only && !only.includes(channel)) {
+                continue;
+            }
             const fileVolume = typeof channel === 'number' ?
                 fileVolumeAt(channel, atMs ?? media_state.positionMs ?? 0) : undefined;
             if (fileVolume !== undefined) {
