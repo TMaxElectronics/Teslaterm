@@ -462,6 +462,8 @@ export function ControllerDrawLane(props: {
     // Where the button went down (x px): a click moves less than CLICK_PX
     const downX = useRef(0);
     const last = useRef<{ms: number, value: number}>(undefined);
+    // The view's start at the last point: the view paged (follows the playing song) or scrolled while drawing
+    const lastViewStart = useRef(0);
     // The change of the line under the mouse (index in values; not the first value, the one from the start)
     const [hovered, setHovered] = useState<number>();
     const [version, redraw] = useState(0);
@@ -583,7 +585,9 @@ export function ControllerDrawLane(props: {
     };
     const paint = (point: {ms: number, value: number}) => {
         const drawn = stroke.current;
-        const previous = last.current ?? point;
+        // After the view moved the mouse is over another time without having been dragged there: no fill across it
+        const previous = last.current && lastViewStart.current === view.startMs ? last.current : point;
+        lastViewStart.current = view.startMs;
         // Fill the time between two mouse events, so a fast drag leaves no gaps
         const from = Math.min(previous.ms, point.ms);
         const to = Math.max(previous.ms, point.ms);

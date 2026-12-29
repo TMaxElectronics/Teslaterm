@@ -81,6 +81,9 @@ const SILENCING_CCS = [120, 123];
 const SUSTAIN_CC = 64;
 const NRPN_CCS = [98, 99];
 const RPN_CCS = [100, 101];
+// Data entry (MSB, LSB, increment, decrement) and the (N)RPN numbers: not reset to 0 when an edit removes them (data
+// entry 0 would set e.g. the pitch bend range to 0)
+const PARAMETER_CCS = [6, 38, 96, 97, ...NRPN_CCS, ...RPN_CCS];
 
 // The channel state sent when playback starts goes to the UD3s at a limited rate (MidiSendQueue): the song's clock starts
 // this much later. A few messages go at once
@@ -139,6 +142,8 @@ export class MidiPlayer {
     private heldNotesDue = false;
     // Events from nextIndex on that were played already
     private sentEarly = new WeakSet<MidiEvent>();
+    // prepare() ran, play() is still to come (playFrom sends the mixer's track state in between)
+    private starting = false;
     // Playing (not stopped or paused); checked after every event, which may stop or pause the player
     private active = false;
 
@@ -215,16 +220,25 @@ export class MidiPlayer {
         const before = this.signatures ?? channelSignatures(this.events);
         const after = channelSignatures(events);
         this.signatures = after;
+        const changed = MidiPlayer.changedChannels(before, after);
         if (!this.active) {
+            const modeSent = this.pausedAt !== undefined && this.channelModeSentAt(this.pausedAt);
             this.events = events;
             this.tempo = tempo;
             if (this.pausedAt !== undefined) {
                 this.pausedAt = Math.max(0, Math.min(this.durationMs, this.pausedAt));
                 this.moveTo(this.pausedAt);
+                // prepare() sent them already: again after the track state, they would reset it (older UD3 firmware)
+                if (modeSent) {
+                    this.markChannelModeSent(this.pausedAt);
+                }
+                // About to start (playFrom): the mixer's track state it sent was for the old data
+                if (this.starting && changed.size > 0) {
+                    resend([...changed], this.pausedAt);
+                }
             }
             return;
         }
-        const changed = MidiPlayer.changedChannels(before, after);
         if (this.heldNotesDue) {
             // Started, but the clock still waits for the state play() sent (MAX_LEAD_MS): the notes at the start
             // position come from the edited data; the changed channels get their state again
@@ -233,6 +247,8 @@ export class MidiPlayer {
             this.events = events;
             this.tempo = tempo;
             this.moveTo(this.startedAt);
+            // prepare() or play() sent the channel mode messages there; not again (they would reset the state)
+            this.markChannelModeSent(this.startedAt);
             const setup = this.setupEventsAt(this.startedAt);
             setup.filter((event) => !('channel' in event) || !changed.has(event.channel))
                 .forEach((event) => this.sentEarly.add(event));
@@ -301,6 +317,25 @@ export class MidiPlayer {
         this.schedule();
     }
 
+    /** Whether a channel mode message due at the position was sent already (prepare, play) */
+    private channelModeSentAt(position: number) {
+        for (let i = this.nextIndex; i < this.events.length && this.events[i].ms <= position + SCHEDULE_SLACK_MS; i++) {
+            if (isChannelMode(this.events[i].event) && this.sentEarly.has(this.events[i].event)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The channel mode messages due at the position count as sent */
+    private markChannelModeSent(position: number) {
+        for (let i = this.nextIndex; i < this.events.length && this.events[i].ms <= position + SCHEDULE_SLACK_MS; i++) {
+            if (isChannelMode(this.events[i].event)) {
+                this.sentEarly.add(this.events[i].event);
+            }
+        }
+    }
+
     /** MIDI channels whose events differ between two versions of the file (channelSignatures) */
     private static changedChannels(before: Map<number, string>, after: Map<number, string>) {
         const changed = new Set<number>();
@@ -314,8 +349,10 @@ export class MidiPlayer {
 
     /**
      * Brings the state of the channels from `before` to `after` (only what differs; `lifted`: channels whose sustain
-     * pedal was lifted, it goes down again if `after` has it down). What `after` doesn't set any more goes back to the
-     * start value: controllers 0 (not volume and pan: the mixer sends those), pitch bend to the middle.
+     * pedal was lifted, it goes down again if `after` has it down). The file's volume and pan always (`resend` sent the
+     * mixer's, which may be the file's first pan). What `after` doesn't set any more goes back to the start value:
+     * controllers 0 (not volume and pan: the mixer sent those; nor data entry and parameter numbers), pitch bend to
+     * the middle.
      */
     private sendStateChanges(channels: Set<number>, before: ChannelState, after: ChannelState, lifted: Set<number>,
                              send: (event: MidiEvent) => any) {
@@ -333,12 +370,13 @@ export class MidiPlayer {
             }
             const event = after.controllers.get(key);
             const pedalAgain = cc === SUSTAIN_CC && lifted.has(channel);
-            if (valueOf(event) === valueOf(before.controllers.get(key)) && !pedalAgain) {
+            const mixed = cc === VOLUME_CC_KEY || cc === PAN_CC_KEY;
+            if (valueOf(event) === valueOf(before.controllers.get(key)) && !pedalAgain && !(mixed && event)) {
                 continue;
             }
             if (event) {
                 send(event);
-            } else if (cc !== VOLUME_CC_KEY && cc !== PAN_CC_KEY && !pedalAgain) {
+            } else if (!mixed && !PARAMETER_CCS.includes(cc) && !pedalAgain) {
                 send({channel, controllerType: cc, deltaTime: 0, type: 'controller', value: 0});
             }
         }
@@ -364,16 +402,19 @@ export class MidiPlayer {
         this.clearTimer();
         this.pausedAt = Math.max(0, Math.min(this.durationMs, ms));
         this.moveTo(this.pausedAt);
+        this.starting = true;
         await Promise.all(this.setupEventsAt(this.pausedAt).filter(isChannelMode).map((event) => this.playEarly(event)));
     }
 
     public stop() {
+        this.starting = false;
         this.active = false;
         this.clearTimer();
         this.pausedAt = undefined;
     }
 
     public pause() {
+        this.starting = false;
         if (this.active) {
             this.pausedAt = this.positionMs();
             this.active = false;
@@ -391,6 +432,7 @@ export class MidiPlayer {
         if (this.pausedAt === undefined) {
             return;
         }
+        this.starting = false;
         const position = this.pausedAt;
         const state = [...this.channelState(), ...this.setupEventsAt(position)];
         state.forEach((event) => this.playEarly(event));
@@ -405,6 +447,7 @@ export class MidiPlayer {
 
     /** Jumps to a position without playing (play() continues there) */
     public seek(ms: number) {
+        this.starting = false;
         this.active = false;
         this.clearTimer();
         this.pausedAt = Math.max(0, Math.min(this.durationMs, ms));

@@ -112,7 +112,8 @@ export function TopBar(props: TopBarProps) {
     const [modeMessage, setModeMessage] = useState(false);
     const [shortcutsOpen, setShortcutsOpen] = useState(false);
     const [updatesOpen, setUpdatesOpen] = useState(false);
-    const [viewMessage, setViewMessage] = useState(false);
+    // Why the view can't be switched now (shown for a moment)
+    const [viewMessage, setViewMessage] = useState<string>();
     const killed = model.coils.filter((c) => isConnected(c) && c.ud.killBitSet);
     const anyArmedNow = model.coils.some(isArmed);
     // "Disarm all" was clicked: show "Arm" at once instead of waiting for the telemetry (the state indicator on the
@@ -233,7 +234,7 @@ export function TopBar(props: TopBarProps) {
         {modeMessage && <span className={'tt-inline-msg'}>Stop playback/TR before switching mode</span>}
         <div className={'tt-spacer'}/>
         {props.alarmBell}
-        {viewMessage && <span className={'tt-inline-msg'}>Disarm all coils before switching the view</span>}
+        {viewMessage && <span className={'tt-inline-msg'}>{viewMessage}</span>}
         <div className={'tt-seg'} role={'group'} aria-label={'View'}>
             {(['standard', 'advanced'] as MainView[]).map((view) => <Hint
                 key={view}
@@ -249,9 +250,11 @@ export function TopBar(props: TopBarProps) {
                     onClick={() => {
                         if (view === props.view) {
                             return;
-                        } else if (anyArmedNow) {
-                            setViewMessage(true);
-                            window.setTimeout(() => setViewMessage(false), 2500);
+                        } else if (model.showMode || anyArmedNow) {
+                            // Show mode: the Standard view can switch all tracks to the first preset
+                            setViewMessage(model.showMode ? 'Leave show mode before switching the view' :
+                                'Disarm all coils before switching the view');
+                            window.setTimeout(() => setViewMessage(undefined), 2500);
                         } else {
                             props.setView(view);
                         }
