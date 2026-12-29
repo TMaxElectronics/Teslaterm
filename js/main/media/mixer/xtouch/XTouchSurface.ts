@@ -12,6 +12,7 @@ import {
 } from "../../../ipc/sliders";
 import {PAN_CENTRE} from "../../../midi/MidiMessages";
 import {changeTrackGlide, changeTrackProgram} from "../../../midi/MidiEdits";
+import {refusedInShowMode} from "../../../ShowMode";
 import {formatGlide, GLIDE_CC_MAX} from "../../../../common/Glide";
 import {glideMaxForTrack} from "../../../connection/GlideMax";
 import {getUIConfig} from "../../../UIConfigHandler";
@@ -1121,6 +1122,10 @@ export class XTouchSurface {
         // Live mode, programs on the knobs: pushing the knob goes back to "externally selected"
         if (fader && this.currentBank().kind !== 'coils' && this.mode() === 'program' && media_state.live &&
             typeof fader.key.channel === 'number') {
+            if (refusedInShowMode('Changing presets')) {
+                this.flash(strip, 'Locked');
+                return;
+            }
             this.mixer.setProgramForChannel(fader.key.channel, -1);
             this.flash(strip, 'Extern');
             return;
@@ -1175,11 +1180,10 @@ export class XTouchSurface {
             const current = this.mixer.getProgramInEffect(key.channel) ?? lowest;
             const next = Math.max(lowest, Math.min(count - 1, current + ticks));
             if (next !== current) {
-                if (media_state.live) {
-                    this.mixer.setProgramForChannel(key.channel, next);
-                } else {
-                    // Like the preset dropdown: the file's program change at the play position, else the start
-                    changeTrackProgram(key.channel, next);
+                // Like the preset dropdown: the file's program change at the play position, else the start (Live mode:
+                // the channel's program); show mode: locked
+                if (changeTrackProgram(key.channel, next)) {
+                    this.flash(strip, 'Locked');
                 }
             }
         } else if (this.mode() === 'glide') {

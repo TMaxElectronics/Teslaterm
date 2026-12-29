@@ -896,10 +896,12 @@ function TrackRow(props: MusicPanelProps & {track: TrackInfo, isSid: boolean, vi
                         <span className={'tt-track-flag'}>No sustain</span>
                     </Hint>}
                 {noise && <span className={'tt-track-sub'}>not a real channel, applies to all voices</span>}
-                {!props.isSid && programs.length > 0 && <Hint hint={programHint}>
+                {!props.isSid && programs.length > 0 &&
+                    <Hint hint={model.showMode ? 'Presets are locked in show mode.' : programHint}>
                     <select
                         className={'form-select form-select-sm tt-program' + (activeChange ? ' tt-program-changed' : '')}
                         aria-label={'Sound preset'}
+                        disabled={model.showMode}
                         value={shownProgram ?? ''}
                         onChange={(ev) => ev.target.value === '' ? actions.setProgram(track.id as number, -1) :
                             pickProgram(Number(ev.target.value))}

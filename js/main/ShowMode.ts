@@ -4,8 +4,8 @@ import {ipcs, MainIPC} from "./ipc/IPCProvider";
 
 /*
  * Show mode (switched on in the top bar): changes that could go wrong during a show are refused (firmware and VMS files,
- * edits of MIDI files, save questions popping up, closing the window). Volume, duty, the mix, the player and TR keep
- * working. The window disables the matching controls itself; this is the main process's part.
+ * edits of MIDI files, track presets and glide times, save questions popping up, closing the window). Volume, duty, the
+ * mix (volumes, pan, mute / solo, coil routing), the player and TR keep working. The window disables the matching controls itself; this is the main process's part.
  */
 
 let showMode = false;

@@ -15,7 +15,8 @@ export class MixerIPC {
         this.processIPC = processIPC;
         processIPC.onAsync(
             IPC_CONSTANTS_TO_MAIN.centralTab.setMIDIProgramOverride,
-            async ([fader, program]) => getMixer()?.setProgramForFader(fader, program),
+            async ([fader, program]) => !refusedInShowMode('Changing presets') &&
+                getMixer()?.setProgramForFader(fader, program),
         );
         processIPC.onAsync(
             IPC_CONSTANTS_TO_MAIN.centralTab.setMixerLayer,
@@ -45,9 +46,12 @@ export class MixerIPC {
         processIPC.on(playback.setShuffle, (shuffle) => getMixer()?.setShuffle(shuffle));
         processIPC.on(playback.setForcedProgram, (program) => getMixer()?.setForcedProgram(program));
         processIPC.on(playback.setVolumeTemporary, ([key, volume]) => getMixer()?.updateVolume(key, volume, false));
-        processIPC.on(playback.setProgram, ([channel, program]) => getMixer()?.setProgramForChannel(channel, program));
+        // Presets and glide times are song settings: locked in show mode (song loads still set them, MixerState)
+        processIPC.on(playback.setProgram, ([channel, program]) => !refusedInShowMode('Changing presets') &&
+            getMixer()?.setProgramForChannel(channel, program));
         processIPC.on(playback.setPan, ([channel, pan]) => getMixer()?.setPanForChannel(channel, pan));
-        processIPC.on(playback.setGlide, ([channel, cc]) => getMixer()?.setGlideForChannel(channel, cc));
+        processIPC.on(playback.setGlide, ([channel, cc]) => !refusedInShowMode('Changing the glide time') &&
+            getMixer()?.setGlideForChannel(channel, cc));
         processIPC.onAsync(playback.setSidSubtune, (subtune) => setSidSubtune(subtune));
         processIPC.onAsync(playback.saveShow, () => saveShowBundle());
         processIPC.onAsync(

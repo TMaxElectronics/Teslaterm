@@ -7,7 +7,7 @@ import {drumPresetIndex} from "../../common/DrumPreset";
 import {MidiEditRequest, MidiEditState} from "../../common/MidiEditTypes";
 import {ipcs, MainIPC} from "../ipc/IPCProvider";
 import {mainWindow} from "../main_electron";
-import {refusedInShowMode} from "../ShowMode";
+import {isShowMode, refusedInShowMode} from "../ShowMode";
 import {armedPanChannels, setPanRecordArmed, takeFinishedPanStretches} from "./PanRecorder";
 import {media_state} from "../media/media_player";
 import {getDefaultVolumes, getUIConfig, setSongSustainOff} from "../UIConfigHandler";
@@ -143,14 +143,18 @@ function songTime(ms: number) {
  * The preset dropdown of a track or its X-Touch encoder picked a program: it replaces the program in effect at the
  * play position: the file's program change there (also while playing or paused: the coils get it at once; later
  * changes stay), else the track's program at the start (its preset, saved with the song). The first time per track and
- * song a note says that the track changes its program during the song and only this one was replaced.
+ * song a note says that the track changes its program during the song and only this one was replaced. Returns why
+ * nothing changed, if so (show mode: presets are locked, also in Live mode).
  */
-export function changeTrackProgram(channel: number, program: number) {
+export function changeTrackProgram(channel: number, program: number): string | undefined {
+    if (refusedInShowMode('Changing presets')) {
+        return 'Changing presets is locked in show mode';
+    }
     const mixer = getMixer();
     const live = media_state.type !== MediaFileType.midi || media_state.live || !currentMidiFile || !currentTempoMap;
     if (live) {
         mixer?.setProgramForChannel(channel, program);
-        return;
+        return undefined;
     }
     const position = media_state.positionMs ?? 0;
     const changes = laterProgramChanges(currentMidiFile, channel)
@@ -159,15 +163,12 @@ export function changeTrackProgram(channel: number, program: number) {
     if (!change) {
         mixer?.setProgramForChannel(channel, program);
     } else if (change.program !== program) {
-        if (refusedInShowMode('Editing tracks')) {
-            return;
-        }
         const edited = editData((data) => {
             setProgramChangeAt(data, channel, change.tick, program);
             return undefined;
         }, `program ${channel} ${change.tick}`, true);
         if (!edited) {
-            return;
+            return undefined;
         }
         // In effect at the position: the coils switch at once (also paused, and stopped at a cue point after it)
         playMidiEvent({channel, deltaTime: 0, programNumber: program, type: 'programChange'})
@@ -175,6 +176,7 @@ export function changeTrackProgram(channel: number, program: number) {
         getMixer()?.updatePhysicalMixer();
     }
     noteChangesOnce('program', channel, changes, change);
+    return undefined;
 }
 
 /**
@@ -207,9 +209,12 @@ const glideEditThrottle = new SendThrottle<string>(100);
  * The glide fader of a track (menu) or its X-Touch encoder was moved: like the preset dropdown, it changes the file's
  * glide changes (CC 5) in effect at the play position if there is one (also while playing or paused: the coils get it
  * at once; later changes stay), else the track's glide time at the start (sent to the coils at once, saved with the
- * song). Returns why nothing changed, if so (show mode).
+ * song). Returns why nothing changed, if so (show mode: glide times are locked, also in Live mode).
  */
 export function changeTrackGlide(channel: number, value: number): string | undefined {
+    if (refusedInShowMode('Changing the glide time')) {
+        return 'Changing the glide time is locked in show mode';
+    }
     const mixer = getMixer();
     const live = media_state.type !== MediaFileType.midi || media_state.live || !currentMidiFile || !currentTempoMap;
     if (live) {
@@ -223,9 +228,6 @@ export function changeTrackGlide(channel: number, value: number): string | undef
     if (!change) {
         mixer?.setGlideForChannel(channel, value);
     } else {
-        if (refusedInShowMode('Editing tracks')) {
-            return 'Editing tracks is locked in show mode';
-        }
         const cc = Math.max(0, Math.min(127, Math.round(value)));
         const song = media_state.settingsKey;
         glideEditThrottle.run(`${channel}:${change.tick}`, () => {
@@ -251,6 +253,10 @@ export function changeTrackGlide(channel: number, value: number): string | undef
 
 /** Pan recorded during playback (PanRecorder.ts) into the file, once the song is stopped: one undo step */
 function writeRecordedPan() {
+    // Recorded with Record pan armed before show mode: written once show mode is off
+    if (isShowMode()) {
+        return;
+    }
     const stretches = takeFinishedPanStretches();
     if (stretches.length === 0 || !currentMidiFile || media_state.type !== MediaFileType.midi) {
         return;
@@ -505,12 +511,11 @@ async function saveAs() {
 }
 
 async function handle(request: MidiEditRequest) {
-    // The track's program at the start can be changed in show mode too (it checks itself for edits of the file)
+    // The preset and the glide time check show mode themselves (also for the X-Touch)
     if (request.kind === 'trackProgram') {
         changeTrackProgram(request.channel, request.program);
         return;
     }
-    // Same for the glide time
     if (request.kind === 'trackGlide') {
         changeTrackGlide(request.channel, request.value);
         return;
