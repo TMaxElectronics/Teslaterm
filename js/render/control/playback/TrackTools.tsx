@@ -5,7 +5,7 @@ import {drumPresetIndex} from "../../../common/DrumPreset";
 import {MidiEditRequest, MidiEditState} from "../../../common/MidiEditTypes";
 import {glideChangeAt, programChangeAt} from "../../../common/SongTimeline";
 import {formatGlide, GLIDE_CC_MAX, glideMaxOrDefault} from "../../../common/Glide";
-import {controllerLabel, GLIDE_CC, PAN_CC, VOLUME_CC} from "../../../common/ControllerNames";
+import {controllerLabel, controllerText, GLIDE_CC, PAN_CC, VOLUME_CC} from "../../../common/ControllerNames";
 import {CoilInfo} from "../CoilModel";
 import {processIPC} from "../../ipc/IPCProvider";
 import {Hint, Icon} from "../../TTWidgets";
@@ -171,8 +171,8 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
     startGlide: number,
     // The coils the track plays on (their max glide times); the first one's times are shown
     glideCoils: CoilInfo[],
-    // Opens drawing a controller (pan, volume, glide time, any CC) on the track's lane
-    onDraw?: (cc: number) => any,
+    // Opens drawing the controller of laneCc on the track's lane
+    onDraw?: () => any,
     // The controller the bars under the notes show (header dropdown): its own group if not pan, volume or glide
     laneCc?: number,
     // "Normalize active tracks" (MusicPanel.tsx planNormalize): the hint says what it does or why it can't
@@ -237,12 +237,20 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
         props.laneCc : undefined;
     const customChanges = custom === undefined ? 0 :
         Math.max(0, (model.timeline?.ccs?.[custom]?.[at.channel]?.length ?? 1) - 1);
-    const drawItem = (cc: number, label: string, enabled = true, hint?: string) => props.onDraw &&
-        <Hint hint={hint ?? 'Turns the track\'s lane into a curve you can draw on.'} placement={'right'}>
-            <button type={'button'} className={'dropdown-item'} disabled={!enabled} onClick={() => {
-                props.onDraw(cc);
+    // Drawing: the controller chosen in "Bar:" (pan, volume, glide time or any CC)
+    const drawCc = props.laneCc ?? PAN_CC;
+    const drawName = [PAN_CC, VOLUME_CC, GLIDE_CC].includes(drawCc) ? `the ${controllerText(drawCc)}` :
+        controllerText(drawCc);
+    const drawShared = drawCc === VOLUME_CC ? volumeHint : undefined;
+    const drawItem = props.onDraw &&
+        <Hint hint={drawShared ?? (drawCc === VOLUME_CC ?
+            'Draws the volume over the song on top of the Volume knob (100 % = as the knob says).' :
+            'Turns the lane into a curve of the controller chosen in "Bar:" to draw on.')}
+            placement={'right'}>
+            <button type={'button'} className={'dropdown-item'} disabled={!!drawShared} onClick={() => {
+                props.onDraw();
                 props.close();
-            }}>{label}</button>
+            }}>{`Draw ${drawName} on the lane`}</button>
         </Hint>;
     const run = (request: MidiEditRequest) => {
         sendMidiEdit(request);
@@ -288,8 +296,9 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
         {item((sustainOff ? '✓ ' : '') + 'Ignore the sustain pedal', {channel: at.channel, kind: 'sustainOff',
             off: !sustainOff}, true, 'Notes of this track end at their note-off, without the sustain pedal.')}
         <div className={'dropdown-divider'}/>
+        {drawItem}
+        <div className={'dropdown-divider'}/>
         <GlideFader model={model} channel={at.channel} startGlide={props.startGlide} coils={props.glideCoils}/>
-        {drawItem(GLIDE_CC, 'Draw the glide time on the lane')}
         {item(`Keep glide time constant${glideChanges > 0 ? ` (${glideChanges} changes)` : ''}`,
             {cc: GLIDE_CC, channel: at.channel, kind: 'ccConstant'}, glideChanges > 0,
             (glideChanges > 0 ? 'Removes the changes; the glide time fader applies to the whole song.' :
@@ -298,15 +307,12 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
         {header('Pan')}
         {item((panArmed ? '✓ ' : '') + 'Record pan while playing', {channel: at.channel, kind: 'panRecord',
             on: !panArmed}, true, 'Records turning this track\'s Pan knob into the file while the song plays.')}
-        {drawItem(PAN_CC, 'Draw the pan on the lane')}
         {item(`Keep pan constant${panChanges > 0 ? ` (${panChanges} pan changes)` : ''}`,
             {cc: PAN_CC, channel: at.channel, kind: 'ccConstant'}, panChanges > 0,
             (panChanges > 0 ? 'Removes the pan changes; the track stays where the Pan knob is.' :
                 'This track has no pan changes.'))}
         <div className={'dropdown-divider'}/>
         {header('Volume')}
-        {drawItem(VOLUME_CC, 'Draw the volume on the lane', !volumeHint, volumeHint ??
-            'Draws the volume over the song on top of the Volume knob (100 % = as the knob says).')}
         {item(`Keep volume constant${volumeChanges > 0 ? ` (${volumeChanges} changes)` : ''}`,
             {cc: VOLUME_CC, channel: at.channel, kind: 'ccConstant'}, volumeChanges > 0 && !volumeHint,
             volumeHint ?? (volumeChanges > 0 ? 'Sets every volume change to 100 %; only the Volume knob acts.' :
@@ -314,7 +320,6 @@ export function TrackToolsMenu(props: {model: ScreenModel, at: TrackMenuPosition
         {custom !== undefined && <>
             <div className={'dropdown-divider'}/>
             {header(controllerLabel(custom))}
-            {drawItem(custom, `Draw ${controllerLabel(custom)} on the lane`)}
             {item(`Keep ${controllerLabel(custom)} constant${customChanges > 0 ? ` (${customChanges} changes)` : ''}`,
                 {cc: custom, channel: at.channel, kind: 'ccConstant'}, customChanges > 0,
                 (customChanges > 0 ? 'Keeps the value at the play position for the whole song.' :

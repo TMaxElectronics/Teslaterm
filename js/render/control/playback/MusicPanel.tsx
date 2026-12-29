@@ -732,9 +732,10 @@ function TrackRow(props: MusicPanelProps & {track: TrackInfo, isSid: boolean, vi
     // The file changes this track's pan during the song (bar under its notes); the knob replaces those changes
     const panChanges = midiChannel !== undefined ? (model.timeline?.pans?.[midiChannel]?.length ?? 1) - 1 : 0;
     const [panConfirm, askPan] = useConfirm();
-    // Drawing a controller on the lane (its CC number); "Record pan" armed (the knob's movements go into the file
-    // while playing)
-    const [drawCc, setDrawCc] = useState<number>();
+    // Drawing on the lane: the controller chosen in "Bar:" (it follows a change there); "Record pan" armed (the knob's
+    // movements go into the file while playing)
+    const [drawing, setDrawing] = useState(false);
+    const drawCc = drawing ? props.lane ?? PAN_CC : undefined;
     const glideMaxMs = trackGlideMax(routedCoils.length > 0 ? routedCoils : model.coils).maxMs;
     const glideText = (value: number) => `${formatGlide(value, glideMaxMs)} (CC 5 = ${value})`;
     // The line of the controller drawn, or shown in the bar under the notes
@@ -833,7 +834,7 @@ function TrackRow(props: MusicPanelProps & {track: TrackInfo, isSid: boolean, vi
         (menu ? ' tt-track-menu-open' : '')} onContextMenu={openMenu}>
         {menu && <TrackToolsMenu model={model} at={menu} pxPerMs={menu.pxPerMs} currentProgram={shownProgram}
             startGlide={track.glide ?? 0} glideCoils={routedCoils.length > 0 ? routedCoils : model.coils}
-            close={() => setMenu(undefined)} onDraw={setDrawCc} laneCc={props.lane} normalize={(() => {
+            close={() => setMenu(undefined)} onDraw={() => setDrawing(true)} laneCc={props.lane} normalize={(() => {
                 const plan = planNormalize(model, props.trackUI);
                 return {
                     enabled: plan.changes.length > 0,
@@ -882,7 +883,7 @@ function TrackRow(props: MusicPanelProps & {track: TrackInfo, isSid: boolean, vi
                 {drawCc !== undefined && <Hint hint={sharedVolume ? 'Tracks that share a channel have one volume: ' +
                     'move them to free channels first.' : `Drawing ${controllerText(drawCc)} on the lane; click to finish.`}>
                     <button type={'button'} className={'tt-track-flag tt-track-flag-draw'}
-                        onClick={() => setDrawCc(undefined)}>
+                        onClick={() => setDrawing(false)}>
                         <Icon name={'pencil'}/> Done drawing
                     </button>
                 </Hint>}
