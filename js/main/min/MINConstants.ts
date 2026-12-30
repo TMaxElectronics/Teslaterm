@@ -5,10 +5,13 @@ export const RESET = 0xfe;
 export const STUFF_BYTE = 0x55;
 
 export const TRANSPORT_MAX_WINDOW_SIZE = 16;
-export const TRANSPORT_FRAME_RETRANSMIT_TIMEOUT_MS = 50;
+// A lost frame holds back everything behind it until it is sent again, about this long plus the wait for the next tick.
+// Answers normally take about 4 ms, at most 32 ms (black boxes of 2026-12-29, 55000 frames), and in those every lost
+// frame got through the second time, also after 22 ms. With 50 each lost packet delayed the notes by about 60 ms.
+export const TRANSPORT_FRAME_RETRANSMIT_TIMEOUT_MS = 30;
 // A frame sent again more often than this and still not acknowledged this long after it was first sent: the link is
 // broken or the sequence numbers disagree, the transport is reset. Only the count (10 resends in a row) reset it
-// before; with lost frames now sent again every 50 ms (or sooner), the count alone is reached in half a second of
+// before; with lost frames now sent again every 30 ms (or sooner), the count alone is reached in half a second of
 // heavy interference, and a reset throws away every frame waiting.
 export const TRANSPORT_MAX_RESENDS_PER_FRAME = 10;
 export const TRANSPORT_MAX_UNACKED_MS = 2000;
