@@ -4,13 +4,34 @@ import {EndOfSongMode, VolumeKey, VolumeUpdate} from "../../common/MixerTypes";
 import {processIPC} from "../ipc/IPCProvider";
 import {getScopeStore} from "./scope/ScopeStore";
 
+// The last TR start / stop sent to each coil: its telemetry follows a moment later
+const trRequests = new Map<CoilID, {on: boolean, time: number}>();
+const TR_REQUEST_MS = 1000;
+
+/**
+ * Whether TR runs on a coil, given what its telemetry says. A stop counts from the click on until the telemetry shows
+ * it too, a start for a moment.
+ */
+export function trRunsOn(coil: CoilID, reported: boolean) {
+    const request = trRequests.get(coil);
+    const recent = request && Date.now() - request.time < TR_REQUEST_MS;
+    if (request && !recent && (request.on || !reported)) {
+        trRequests.delete(coil);
+        return reported;
+    }
+    return request ? request.on : reported;
+}
+
 /** Everything the main screen sends to the main process */
 export const actions = {
     allBackToCoils: () => processIPC.send(IPC_CONSTANTS_TO_MAIN.preview.allBackToCoils, undefined),
     arm: (coil: CoilID) => processIPC.send(getToMainIPCPerCoil(coil).commands.setBusState, true),
     disarm: (coil: CoilID) => processIPC.send(getToMainIPCPerCoil(coil).commands.setBusState, false),
     disconnect: (coil: CoilID) => processIPC.send(getToMainIPCPerCoil(coil).menu.disconnect, undefined),
-    emergencyStop: () => processIPC.send(IPC_CONSTANTS_TO_MAIN.commands.emergencyStop, undefined),
+    emergencyStop: (coils: CoilID[]) => {
+        coils.forEach((coil) => trRequests.set(coil, {on: false, time: Date.now()}));
+        processIPC.send(IPC_CONSTANTS_TO_MAIN.commands.emergencyStop, undefined);
+    },
     exportFlightRecording: (coil: CoilID) => processIPC.send(
         getToMainIPCPerCoil(coil).dumpFlightRecorder, {coil, scope: getScopeStore(coil).snapshot()},
     ),
@@ -62,7 +83,10 @@ export const actions = {
     // Track glide time at the start of the song as MIDI CC 5 value, 0..127 (0 = off)
     setGlide: (channel: number, cc: number) =>
         processIPC.send(IPC_CONSTANTS_TO_MAIN.playback.setGlide, [channel, cc]),
-    setTR: (coil: CoilID, on: boolean) => processIPC.send(getToMainIPCPerCoil(coil).commands.setTRState, on),
+    setTR: (coil: CoilID, on: boolean) => {
+        trRequests.set(coil, {on, time: Date.now()});
+        processIPC.send(getToMainIPCPerCoil(coil).commands.setTRState, on);
+    },
     setVolume: (key: VolumeKey, update: VolumeUpdate) =>
         processIPC.send(IPC_CONSTANTS_TO_MAIN.centralTab.setVolume, [key, update]),
     startMedia: () => processIPC.send(IPC_CONSTANTS_TO_MAIN.menu.startMedia, undefined),

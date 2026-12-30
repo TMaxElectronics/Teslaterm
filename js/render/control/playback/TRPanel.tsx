@@ -1,7 +1,7 @@
 import React from "react";
 import {CoilID} from "../../../common/constants";
 import {Hint, Icon, useStoredState} from "../../TTWidgets";
-import {actions} from "../Actions";
+import {actions, trRunsOn} from "../Actions";
 import {CoilInfo, coilColor, coilName, isConnected, isHot} from "../CoilModel";
 import {HFader, isKeyboardClick} from "../Controls";
 import {ScreenModel, useOptimistic} from "../ScreenModel";
@@ -14,9 +14,33 @@ export interface TRPanelProps {
     trRunning: boolean;
 }
 
-function pauseReason(model: ScreenModel, coil: CoilInfo) {
+/** TR runs on this coil (or, in preview, on the PC) */
+export function runsTR(model: ScreenModel, coil: CoilInfo) {
+    return trRunsOn(coil.id, (isConnected(coil) && coil.ud.transientActive) ||
+        model.preview.sync.trCoils.includes(coil.id));
+}
+
+/**
+ * Ticks or unticks a coil of "TR goes to". While TR runs this applies at once, to this coil only: unticked it stops,
+ * ticked it starts with the values the panel shows (not if it is kept off, like Start TR of the standard view).
+ */
+function setTarget(props: TRPanelProps, coil: CoilInfo, on: boolean) {
+    const next = new Set(props.targets);
+    if (on) {
+        next.add(coil.id);
+        if (!props.model.ui(coil.id).keptOff && props.model.coils.some((c) => runsTR(props.model, c))) {
+            actions.setTR(coil.id, true);
+        }
+    } else {
+        next.delete(coil.id);
+        actions.setTR(coil.id, false);
+    }
+    props.setTargets(next);
+}
+
+function pauseReason(model: ScreenModel, coil: CoilInfo, missing: boolean) {
     if (!isConnected(coil)) {
-        return 'No link, joins again when it is back';
+        return missing ? 'No link, tick it again when it is back' : 'No link';
     } else if (coil.ud.killBitSet) {
         return 'Kill bit set, paused until it is reset';
     } else if (model.ui(coil.id).keptOff) {
@@ -25,6 +49,8 @@ function pauseReason(model: ScreenModel, coil: CoilInfo) {
         return 'Hot, paused, resumes when cool';
     } else if (!coil.ud.busActive) {
         return 'Not armed';
+    } else if (missing) {
+        return 'Not running, untick and tick it to start';
     }
     return undefined;
 }
@@ -93,26 +119,20 @@ export function TRPanel(props: TRPanelProps) {
     const targets = model.coils.filter((c) => props.targets.has(c.id));
     const start = () => startTR(model, props.targets);
     const stop = () => stopTR(model);
+    const running = model.coils.some((c) => runsTR(model, c));
     return <div className={'tt-tr'}>
         <div className={'tt-tr-col tt-tr-targets'}>
             <div className={'tt-section-label'}>TR goes to</div>
             {model.coils.map((coil) => {
                 const selected = props.targets.has(coil.id);
-                const reason = pauseReason(model, coil);
+                // TR runs, but not here: the coil was connected again or let go from "Keep off" meanwhile
+                const reason = pauseReason(model, coil, selected && running && !runsTR(model, coil));
                 return <button
                     type={'button'}
                     key={coil.id}
                     className={'tt-target' + (selected ? ' tt-target-on' : '')}
                     aria-pressed={selected}
-                    onClick={() => {
-                        const next = new Set(props.targets);
-                        if (selected) {
-                            next.delete(coil.id);
-                        } else {
-                            next.add(coil.id);
-                        }
-                        props.setTargets(next);
-                    }}
+                    onClick={() => setTarget(props, coil, !selected)}
                 >
                     <span
                         className={'tt-check' + (selected ? ' tt-check-on' : '')}

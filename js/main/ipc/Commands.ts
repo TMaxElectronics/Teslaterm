@@ -72,7 +72,12 @@ export class CommandIPC {
             async (enable) => {
                 if (enable) {
                     // The ontime the TR buttons just set has to be on the coil before TR starts
+                    const stops = commands.trStops;
                     await ipcs.sliders(coil).flushNow();
+                    if (commands.trStops !== stops) {
+                        // Stopped while waiting: its "tr stop" is already out, TR must not start after it
+                        return;
+                    }
                 }
                 await commands.setTransientEnabled(enable);
             },

@@ -8,6 +8,9 @@ import {TerminalHandle} from "./types/UD3Connection";
 // After "set ud_name": the UD3's terminal handles the command, then the info event reports the new name
 const NAME_READBACK_MS = 400;
 
+// Counts the "tr stop" of each coil, see trStops
+const trStopCount = new Map<CoilID, number>();
+
 export class CommandInterface {
     private readonly coil: CoilID;
 
@@ -81,7 +84,15 @@ export class CommandInterface {
         }
     }
 
+    /** How often TR was stopped: a start that had to wait must not go out if a stop came in the meantime */
+    public get trStops() {
+        return trStopCount.get(this.coil) ?? 0;
+    }
+
     public async setTransientEnabled(enable: boolean) {
+        if (!enable) {
+            trStopCount.set(this.coil, this.trStops + 1);
+        }
         getOptionalUD3Connection(this.coil)?.clearLastSynth();
         await this.sendCommand('tr ' + (enable ? 'start' : 'stop') + '\r');
     }

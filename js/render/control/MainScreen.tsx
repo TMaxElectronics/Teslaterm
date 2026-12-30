@@ -39,7 +39,7 @@ import {VMSSyncDialog} from "./VMSSyncDialog";
 import {VMSUploadBanner} from "./VMSUploadBanner";
 import {FaderBank} from "./FaderBank";
 import {MusicPanel, TrackUIState} from "./playback/MusicPanel";
-import {standardTRCoils, startStandardTR, startTR, stopTR, TRPanel} from "./playback/TRPanel";
+import {runsTR, standardTRCoils, startStandardTR, startTR, stopTR, TRPanel} from "./playback/TRPanel";
 import {
     AlarmEntry, AlarmLevel, isPaused, isPlaying, PlayMode, positionNow, ScreenModel, TabKey, useOptimistic,
 } from "./ScreenModel";
@@ -529,7 +529,7 @@ export function MainScreen(props: MainScreenProps) {
 
     // E-stop and black box (saved from the top bar menu; alarms are common, so there is no prompt to save one)
     const emergencyStop = () => {
-        actions.emergencyStop();
+        actions.emergencyStop(coils.map((c) => c.id));
         // The kill bit can't reach a coil without connection (main sends it anyway): the log says so
         const unreached = coils.filter((c) => !isConnected(c) && !preview.sync.simulated.includes(c.id));
         log('err', 'E-stop: kill bit set, all coils disarmed, playback paused, TR stopped' + (unreached.length > 0 ?
@@ -825,6 +825,15 @@ export function MainScreen(props: MainScreenProps) {
     }, [firmwareAfterClose, allIdle]);
     const view = props.config.mainView;
     const standard = view === 'standard';
+    // The Standard view starts TR on every coil that isn't kept off: "TR goes to" of the Advanced view shows them too
+    const viewBefore = useRef(view);
+    useEffect(() => {
+        if (viewBefore.current !== view && !standard) {
+            const running = coils.filter((c) => runsTR(model, c)).map((c) => c.id);
+            setTrTargets((old) => new Set([...old, ...running]));
+        }
+        viewBefore.current = view;
+    }, [view]);
     // Standard view: a MIDI file's VMS presets are kept when they fit the loaded presets; otherwise (and for anything
     // that isn't a MIDI file) all tracks play the first preset ("plain square wave"). Live mode has its own presets.
     // After a reload it stays as it was until the media state is here, and only a change is sent: sending it resets the
