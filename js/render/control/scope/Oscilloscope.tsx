@@ -171,7 +171,7 @@ function MainOscilloscope(props: {
     };
     const history = realTraces.reduce((most, t) => Math.max(most, t.history), 0);
     const setView = (next: ScopeView) => setRawView(withClampedView(next, size.width, history));
-    // Double-click or "Default": time and every channel back to the default scale
+    // Double-click in the picture or "Reset view": time and every channel back to the default view
     const resetView = () => {
         setRawView(DEFAULT_VIEW);
         setScales({});
@@ -267,13 +267,13 @@ function MainOscilloscope(props: {
                 </span>
             </Hint>
             <div className={'tt-scope-toolbar-meta'}/>
-            <Hint hint={'Back to the default scale: newest samples at the right, each channel over its full range.'}>
+            <Hint hint={'Back to the default view: newest samples at the right, each channel over its full range.'}>
                 <button
                     type={'button'}
                     className={'tt-scope-box tt-scope-box-btn-wide' + (isDefaultView(view) && realTraces.every((t) => t.config.isDefaultScale) ? '' : ' tt-scope-box-on')}
                     onClick={resetView}
-                    aria-label={'Default scale'}
-                ><Icon name={'aspect-ratio'}/> Default</button>
+                    aria-label={'Reset view'}
+                ><Icon name={'aspect-ratio'}/> Reset view</button>
             </Hint>
             <TriggerControls traces={realTraces} trigger={trigger} onSingle={single}/>
         </div>
@@ -282,6 +282,7 @@ function MainOscilloscope(props: {
             view={view}
             screenWidth={size.width}
             history={history}
+            totalTicks={props.totalTicks}
             setView={setView}
             markerFromRight={markerFromRight}
             gaps={gaps}

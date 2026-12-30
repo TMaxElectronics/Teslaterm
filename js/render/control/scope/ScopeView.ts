@@ -29,7 +29,12 @@ const DEFAULT_SAMPLES_PER_DIV = DIVISION_PX;
 
 export const DEFAULT_VIEW: ScopeView = {panSamples: 0, samplesPerDiv: DEFAULT_SAMPLES_PER_DIV};
 
-const MIN_SAMPLES_PER_PIXEL = 1 / 20;
+// Zoomed in at most until the screen shows this many samples (on a narrow screen: until a sample is 20 pixels wide)
+const MIN_SAMPLES_ON_SCREEN = 16;
+
+function minSamplesPerPixel(width: number) {
+    return Math.min(1 / 20, MIN_SAMPLES_ON_SCREEN / Math.max(1, width));
+}
 
 export function isDefaultView(view: ScopeView) {
     return view.samplesPerDiv === DEFAULT_SAMPLES_PER_DIV && view.panSamples === 0;
@@ -110,7 +115,7 @@ function clampView(view: ScopeView, width: number, history: number): ScopeView {
     }
     // Zoomed out at most to the whole memory, but always at least as far as the default timebase
     const maxSpp = Math.max(1, history / width, samplesPerPixel(DEFAULT_VIEW, width));
-    const spp = Math.max(MIN_SAMPLES_PER_PIXEL, Math.min(maxSpp, samplesPerPixel(view, width)));
+    const spp = Math.max(minSamplesPerPixel(width), Math.min(maxSpp, samplesPerPixel(view, width)));
     // Not further back than the oldest sample that is kept
     const maxPan = Math.max(0, history - width * spp);
     const panSamples = Math.max(0, Math.min(maxPan, view.panSamples));
@@ -164,7 +169,7 @@ export function viewOfSpan(
 ): ScopeView {
     const w = Math.max(1, width);
     const maxSpp = Math.max(1, history / w, samplesPerPixel(DEFAULT_VIEW, w));
-    const spp = Math.max(MIN_SAMPLES_PER_PIXEL, Math.min(maxSpp, (oldest - newest) / w));
+    const spp = Math.max(minSamplesPerPixel(w), Math.min(maxSpp, (oldest - newest) / w));
     const panSamples = keep === 'newest' ? newest : keep === 'oldest' ? oldest - w * spp :
         (newest + oldest) / 2 - w * spp / 2;
     return clampView({panSamples, samplesPerDiv: samplesPerDivFor(spp, w)}, width, history);
