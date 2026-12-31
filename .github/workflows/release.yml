@@ -1,8 +1,10 @@
 # Every push and pull request: builds Teslaterm for Linux, Windows and macOS and keeps the results as workflow
 # artifacts: the unpacked folders (teslaterm-linux, teslaterm-windows) and the installers
 # (teslaterm-linux-installers, teslaterm-windows-installer, teslaterm-mac).
-# Push of a tag v<version>: also publishes a GitHub release for that tag with generated release notes, but only if
-# the tag is exactly "v" + the "version" in package.json. Teslaterm's update check compares the app version with the
+# Push of a tag v<version>: also makes a DRAFT of a GitHub release for that tag with generated release notes, but only
+# if the tag is exactly "v" + the "version" in package.json. Nobody else sees a draft, and no Teslaterm offers it as an
+# update, until it is published by hand on the repository's "Releases" page: look at its files and text before that (if
+# the macOS files are missing, take the macOS lines out of the text). Teslaterm's update check compares the app version with the
 # newest release tag. An installed Teslaterm (Windows installer, AppImage) can then update itself: it downloads
 # teslaterm-setup-windows.exe or teslaterm-linux-<arch>.AppImage and checks it against SHA256SUMS.txt, so those names
 # must stay as they are (js/main/updates/AppUpdate.ts). Everything else opens the release's page.
@@ -41,7 +43,7 @@ jobs:
         uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - name: NPM install
         run: npm install --dev
@@ -77,7 +79,7 @@ jobs:
         uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - name: NPM install
         run: npm install --dev
@@ -94,7 +96,7 @@ jobs:
           path: dist/teslaterm-setup-windows.exe
           name: teslaterm-windows-installer
           if-no-files-found: error
-  # Not needed for a release: if this job fails, the release is published without the macOS files.
+  # Not needed for a release: if this job fails, the release is made without the macOS files.
   build-mac:
     name: Build on macOS (unsigned)
     runs-on: macos-latest
@@ -103,7 +105,7 @@ jobs:
         uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - name: NPM install
         run: npm install --dev
@@ -121,7 +123,7 @@ jobs:
           name: teslaterm-mac
           if-no-files-found: error
   create-release:
-    name: Create the release (tags v* only)
+    name: Create the draft release (tags v* only)
     # always(): the macOS job may fail; Linux and Windows have to work
     if: >-
       always() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') &&
@@ -179,9 +181,10 @@ jobs:
           ls -l
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
-      - name: Create the release and upload the builds
+      - name: Create the draft and upload the builds
         uses: softprops/action-gh-release@v2
         with:
+          draft: true
           # Above the generated notes
           body: |
             **Windows** warns because Teslaterm is not signed: click "More info", then "Run anyway".
