@@ -45,8 +45,8 @@ export interface ProgressStep {
     expectedMs: number;
 }
 
-// What this Fibernet managed last time (bytes per second), while Teslaterm runs: the second update of a coil (UD3,
-// then Fibernet) and every later one start with the real speeds instead of the assumptions
+// What this Fibernet managed last time (bytes per second), while Teslaterm runs: the second update of a coil
+// (Fibernet, then UD3) and every later one start with the real speeds instead of the assumptions
 const measuredSpeeds = new Map<string, number>();
 
 export function rememberSpeed(host: string, what: 'upload' | 'crc' | 'check', bytes: number, ms: number) {

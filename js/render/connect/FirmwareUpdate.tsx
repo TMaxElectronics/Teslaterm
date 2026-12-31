@@ -277,7 +277,7 @@ function RunningCoil(props: {coil: FirmwareCoilState, index: number, dischargedV
         <div className={'tt-fw-coil-detail'}>
             {coil.part && <div
                 className={'tt-fw-part'}
-                title={coil.part.total > 1 ? 'This coil gets the UD3 firmware first, then the Fibernet firmware.' :
+                title={coil.part.total > 1 ? 'This coil gets the Fibernet firmware first, then the UD3 firmware.' :
                 'The firmware that is being updated on this coil'}
             >
                 {coil.part.total > 1 ? `Update ${coil.part.index} of ${coil.part.total}: ` : 'Updating: '}

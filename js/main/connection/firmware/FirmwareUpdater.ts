@@ -68,7 +68,8 @@ import {TerminalHandle, UD3Connection} from "../types/UD3Connection";
  * Serial (MIN or plain text): the UD3 is sent "bootloader" and the image is written with the Cypress bootloader
  * protocol. Network (Fibernet): the image is uploaded by FTP and Fibernet writes it to the UD3; a Fibernet firmware
  * (.hex) is uploaded by FTP as well and installed by resetting Fibernet. After each update the coil is opened again to
- * see that it runs.
+ * see that it runs. With both chosen the Fibernet goes first: before 1.0.0 it starts its network only once the UD3 has
+ * answered, so an unfinished UD3 update could leave the coil unreachable; 1.0.0 starts it after 10 s in any case.
  *
  * Before anything is flashed, each running UD3's settings are saved as a settings file (the format of the settings
  * export, so it can be imported again) in <user data>/settings-backups: a new firmware can reset them. A coil whose
@@ -349,7 +350,7 @@ class FirmwareUpdater {
         this.jobs = request.targets.map((target, index) => this.makeJob(target, index, !!ud3, !!fibernet));
         const toUpdate = this.jobs.filter((job) => job.state.phase !== 'skipped');
         this.phase = 'securing';
-        const what = [ud3 && `UD3 firmware ${ud3.info.name}`, fibernet && `Fibernet firmware ${fibernet.info.name}`]
+        const what = [fibernet && `Fibernet firmware ${fibernet.info.name}`, ud3 && `UD3 firmware ${ud3.info.name}`]
             .filter((s) => s).join(' and ');
         this.addLog('info', `Updating ${toUpdate.length === 1 ? '1 coil' : `${toUpdate.length} coils`} with ${what}`);
         this.addLog('info', 'Making every coil safe first: kill bit, bus off, bus discharged');
@@ -701,11 +702,12 @@ class FirmwareUpdater {
                 parts.push({run: () => this.flashSerial(job, ud3.bytes), what: 'UD3 firmware'});
             }
         } else {
-            if (job.installUD3 && ud3) {
-                parts.push({run: () => this.flashUD3OverFTP(job, ud3.ftpData), what: 'UD3 firmware'});
-            }
+            // Fibernet first (see the top of this file)
             if (job.installFibernet && fibernet) {
                 parts.push({run: () => this.flashFibernet(job, fibernet.ftpData), what: 'Fibernet firmware'});
+            }
+            if (job.installUD3 && ud3) {
+                parts.push({run: () => this.flashUD3OverFTP(job, ud3.ftpData), what: 'UD3 firmware'});
             }
         }
         const done: string[] = [];
@@ -715,7 +717,13 @@ class FirmwareUpdater {
             job.state.part = {index: index + 1, total: parts.length, what: part.what};
             this.addLog('info', `Updating the ${part.what}${place}`, job);
             // On a failure the part stays set: the window shows which update failed
-            await part.run();
+            try {
+                await part.run();
+            } catch (e) {
+                const next = parts[index + 1];
+                throw next ? new Error(`${errorText(e).replace(/\.$/, '')}. The ${next.what} was not updated, because ` +
+                    `the ${part.what} update failed.`) : e;
+            }
             done.push(part.what);
             job.state.updated = done.join(' and ');
             this.addLog('ok', `${part.what} updated${place}`, job);
@@ -1002,8 +1010,11 @@ class FirmwareUpdater {
         const log = result.log;
         const said = result.messages.length > 0 ? ` (Fibernet: "${result.messages.join(' / ')}")` : '';
         if (result.unfinished) {
+            // A Fibernet before 1.0.0 waits for the UD3 before it starts its network, a restart can lock the coil out
             return `Fibernet did not report back within ${FLASH_TIMEOUT_MS / 60_000} minutes${said}. If the UD3 ` +
-                'doesn\'t connect, restart the coil and update it again with "Already in the bootloader" switched on.';
+                'doesn\'t connect and the Fibernet has version 1.0.0 or newer, restart the coil and update it again ' +
+                'with "Already in the bootloader" switched on. With an older Fibernet, first put Fibernet 1.0.0 on ' +
+                'its SD card as boot.hex (delete bootDone.hex) and switch the coil off and on.';
         }
         if (!log) {
             return `Fibernet did not write the firmware${said}. The UD3 was not changed.`;
@@ -1074,6 +1085,9 @@ class FirmwareUpdater {
         this.barStep(job, 'install', text);
         await this.verify(job, 8000, VERIFY_FIBERNET_MS, text(), FIBERNET_RETRY_OPEN_MS, FIBERNET_RETRY_PAUSE_MS);
         job.barText = undefined;
+        // It can have another address after its restart (a coil connected by name): the UD3 update that follows needs it
+        job.ftpHost = undefined;
+        job.ftpHost = this.ftpAddress(job);
         await this.checkFibernetInstalled(job, image.length);
     }
 
