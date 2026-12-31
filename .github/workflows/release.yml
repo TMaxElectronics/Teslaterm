@@ -1,6 +1,6 @@
 # Every push and pull request: builds Teslaterm for Linux, Windows and macOS and keeps the results as workflow
-# artifacts: the unpacked folders (teslaterm-linux, teslaterm-windows) and the installers
-# (teslaterm-linux-installers, teslaterm-windows-installer, teslaterm-mac).
+# artifacts: the unpacked folder for Windows (teslaterm-windows), the installers (teslaterm-linux-installers,
+# teslaterm-windows-installer, teslaterm-mac) and, with the Linux installers, the unpacked folder as a .tar.gz.
 # Push of a tag v<version>: also makes a DRAFT of a GitHub release for that tag with generated release notes, but only
 # if the tag is exactly "v" + the "version" in package.json. Nobody else sees a draft, and no Teslaterm offers it as an
 # update, until it is published by hand on the repository's "Releases" page: look at its files and text before that (if
@@ -14,7 +14,7 @@
 #   teslaterm-windows.zip            Windows, unpacked folder as a zip (as before)
 #   teslaterm-linux-x86_64.AppImage  Linux, one file to make executable and start
 #   teslaterm-linux-amd64.deb        Linux package for Debian/Ubuntu (only if that step worked, see below)
-#   teslaterm-linux.zip              Linux, unpacked folder as a zip (as before)
+#   teslaterm-linux.tar.gz           Linux, unpacked folder (packed in the Linux job: artifacts lose the executable bits)
 #   teslaterm-mac-arm64.dmg / -x64.dmg (and .zip)   macOS, Apple silicon / Intel (only if the macOS job worked)
 #   SHA256SUMS.txt                   checksums of all of them
 #
@@ -49,11 +49,11 @@ jobs:
         run: npm install --dev
       - name: Build Electron (unpacked folder and AppImage)
         run: npm run dist-linux
-      - name: Upload electron-linux
-        uses: actions/upload-artifact@v4
-        with:
-          path: dist/linux-unpacked
-          name: teslaterm-linux
+      # Before any upload: artifacts lose the executable bits of the files in them, a .tar.gz keeps them
+      - name: Pack the unpacked folder
+        run: >
+          tar -czf dist/teslaterm-linux.tar.gz -C dist --owner=0 --group=0 --numeric-owner
+          --transform 's,^linux-unpacked,teslaterm-linux,' linux-unpacked
       # A .deb needs a maintainer and a homepage, which package.json does not name: the account that owns the
       # repository is used. A failure here does not stop the build or the release.
       - name: Build the Debian package
@@ -69,6 +69,7 @@ jobs:
           path: |
             dist/*.AppImage
             dist/*.deb
+            dist/teslaterm-linux.tar.gz
           name: teslaterm-linux-installers
           if-no-files-found: error
   build-windows:
@@ -150,14 +151,6 @@ jobs:
       - name: Zip the Windows build
         working-directory: windows
         run: mkdir -p ../release && zip -q -r ../release/teslaterm-windows.zip .
-      - name: Download teslaterm-linux
-        uses: actions/download-artifact@v4
-        with:
-          name: teslaterm-linux
-          path: linux
-      - name: Zip the Linux build
-        working-directory: linux
-        run: zip -q -r ../release/teslaterm-linux.zip .
       - name: Download the Windows installer
         uses: actions/download-artifact@v4
         with:

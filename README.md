@@ -13,7 +13,7 @@ Teslaterm is the control program for Tesla coils driven by a [UD3](https://githu
 Get the latest version from the [Releases page](https://github.com/TMaxElectronics/Teslaterm/releases):
 
 - Windows: `teslaterm-setup-windows.exe` (installs for the current user, no administrator rights needed), or `teslaterm-windows.zip`
-- Linux: `teslaterm-linux-x86_64.AppImage` (make it executable and start it), `teslaterm-linux-amd64.deb`, or `teslaterm-linux.zip`
+- Linux: `teslaterm-linux-x86_64.AppImage` (make it executable and start it), `teslaterm-linux-amd64.deb`, or `teslaterm-linux.tar.gz` (unpack it and start `teslaterm` in the folder)
 - macOS: `teslaterm-mac-arm64.dmg` (Apple silicon) or `teslaterm-mac-x64.dmg` (Intel)
 
 The builds are not signed. On Windows, SmartScreen warns at the first start: choose "More info", then "Run anyway". On macOS, allow the first start under System Settings > Privacy & Security > "Open Anyway". The Linux and macOS builds are less tested than the Windows one.

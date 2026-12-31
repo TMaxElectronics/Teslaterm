@@ -23,7 +23,7 @@ import {downloadReleaseAsset, fetchLatestRelease, UpdateRequestError, usesTestSe
  * - Windows, installed with the setup program: the new setup program is started (for this user only, never with
  *   administrator rights). It waits for Teslaterm to end, replaces it and starts it again.
  * - Linux AppImage: the file is replaced and started again.
- * - Everything else keeps the way to the release's page: a run from the source folder, the unpacked zip builds, a .deb
+ * - Everything else keeps the way to the release's page: a run from the source folder, the unpacked builds, a .deb
  *   (needs root), macOS (only signed programs can update themselves there).
  *
  * Only ever from Teslaterm's own repository on github.com (APP_REPO; with another "appRepo" in tt-ui-config.json the
