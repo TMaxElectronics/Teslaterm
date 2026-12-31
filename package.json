@@ -70,6 +70,7 @@
     "linux": {
       "artifactName": "electron/${productName}-linux.${ext}",
       "category": "Utility",
+      "icon": "assets/icon/linux",
       "executableName": "teslaterm",
       "synopsis": "Control software for UD3 Tesla coil drivers",
       "desktop": {
@@ -119,6 +120,7 @@
       "!scripts/**",
       "!assets/icon/*.svg",
       "!assets/icon/*.md",
+      "!assets/icon/linux/**",
       "!dist/**",
       "!tt-*.zip",
       "!Example VMS.tcf",
