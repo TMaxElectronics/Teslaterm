@@ -183,6 +183,9 @@ jobs:
             **Windows** warns because Teslaterm is not signed: click "More info", then "Run anyway".
             **macOS** (`.dmg`) blocks the first start for the same reason: allow it in System Settings > Privacy & Security > "Open Anyway".
             The macOS version is **untested**.
+            **Linux**: the AppImage needs libfuse2 (Ubuntu 24.04: `libfuse2t64`), or start it with `--appimage-extract-and-run`.
+            If the unpacked `.tar.gz` stops with a message about `chrome-sandbox`, run `sudo chown root:root chrome-sandbox && sudo chmod 4755 chrome-sandbox` in its folder.
+            For USB / serial your user must be in the group `dialout` (Debian, Ubuntu) or `uucp` (Arch); log out and in again after adding it.
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: release/*

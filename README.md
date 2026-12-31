@@ -18,6 +18,12 @@ Get the latest version from the [Releases page](https://github.com/TMaxElectroni
 
 The builds are not signed. On Windows, SmartScreen warns at the first start: choose "More info", then "Run anyway". On macOS, allow the first start under System Settings > Privacy & Security > "Open Anyway". The Linux and macOS builds are less tested than the Windows one.
 
+On Linux:
+
+- The AppImage needs libfuse2 (on Ubuntu 24.04: `sudo apt install libfuse2t64`). Without it, start it with `--appimage-extract-and-run`.
+- If the unpacked `teslaterm-linux.tar.gz` stops with a message about `chrome-sandbox`, run this in its folder: `sudo chown root:root chrome-sandbox && sudo chmod 4755 chrome-sandbox`
+- For a UD3 on USB / serial your user must be in the group `dialout` (Debian, Ubuntu) or `uucp` (Arch), for example `sudo usermod -aG dialout $USER`. Then log out and in again.
+
 Teslaterm tells you when a newer version of Teslaterm, the UD3 firmware or the Fibernet firmware is out (this daily check of github.com can be switched off). The Windows installer version and the AppImage can update themselves with one click; for the other builds Teslaterm opens the release page.
 
 ## Trying it without a coil
