@@ -17,7 +17,7 @@ export interface RepoName {
 // Where the releases are looked up. Both can be replaced in tt-ui-config.json ("updates": {"firmwareRepo":
 // "owner/name", "appRepo": "owner/name"})
 export const FIRMWARE_REPO: RepoName = {owner: 'Netzpfuscher', repo: 'UD3'};
-export const APP_REPO: RepoName = {owner: 'TMaxElectronics', repo: 'Teslaterm-1'};
+export const APP_REPO: RepoName = {owner: 'TMaxElectronics', repo: 'Teslaterm'};
 // Firmware of Fibernet, the UD3's network interface ("fibernetRepo" in tt-ui-config.json replaces it)
 export const FIBERNET_REPO: RepoName = {owner: 'TMaxElectronics', repo: 'UD3-Fibernet-Firmware'};
 // The file of a Fibernet release that the firmware update window installs, and the list of the release's files
