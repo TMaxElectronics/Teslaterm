@@ -21,7 +21,6 @@
     "@fontsource/jetbrains-mono": "^5.3.0",
     "@headless-tree/core": "^1.7.0",
     "@headless-tree/react": "^1.7.0",
-    "@types/webmidi": "^3.0.1",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
     "allotment": "^1.20.5",
@@ -48,6 +47,7 @@
   "devDependencies": {
     "@types/ini": "^4.1.1",
     "@types/w2ui": "^1.4.37",
+    "@types/webmidi": "^3.0.1",
     "css-loader": "^7.1.5",
     "electron": "^44.2.0",
     "electron-builder": "^26.15.3",
