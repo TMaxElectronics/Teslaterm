@@ -475,7 +475,7 @@
                   }
                 },
                 "offBehavior": "NORMAL",
-                "offBlock": 22,
+                "offBlock": 306,
                 "outputBlocks": [
                   20
                 ],
@@ -498,7 +498,7 @@
                   }
                 },
                 "offBehavior": "NORMAL",
-                "offBlock": 22,
+                "offBlock": 306,
                 "outputBlocks": [
                   21
                 ],
@@ -517,7 +517,7 @@
                   "type": "step"
                 },
                 "offBehavior": "NORMAL",
-                "offBlock": 22,
+                "offBlock": 306,
                 "outputBlocks": [],
                 "periodMS": 5,
                 "target": "volume",
@@ -541,14 +541,53 @@
                 "offBehavior": "INVERTED",
                 "outputBlocks": [],
                 "periodMS": 5,
+                "target": "onTime",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.313
+                },
+                "uid": 22,
+                "visualX": 469,
+                "visualY": 187
+              },
+              {
+                "modulation": {
+                  "type": "step"
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [
+                  22,
+                  307
+                ],
+                "periodMS": 1,
+                "target": "noise",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 306,
+                "visualX": 195,
+                "visualY": 204
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.97
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
                 "target": "volume",
                 "targetFactor": {
                   "type": "constant",
                   "value": 0
                 },
-                "uid": 22,
-                "visualX": 130,
-                "visualY": 166
+                "uid": 307,
+                "visualX": 470,
+                "visualY": 301
               }
             ],
             "options": {
@@ -1763,7 +1802,7 @@
                 "target": "onTime",
                 "targetFactor": {
                   "type": "constant",
-                  "value": 0.3
+                  "value": 0
                 },
                 "uid": 301,
                 "visualX": 694,
@@ -2999,7 +3038,7 @@
                 "target": "onTime",
                 "targetFactor": {
                   "type": "constant",
-                  "value": 0.4
+                  "value": 0
                 },
                 "uid": 302,
                 "visualX": 502,
@@ -3284,7 +3323,7 @@
                   "type": "sine"
                 },
                 "offBehavior": "NORMAL",
-                "offBlock": 123,
+                "offBlock": 309,
                 "outputBlocks": [],
                 "periodMS": 5,
                 "target": "volume",
@@ -3308,14 +3347,14 @@
                 "offBehavior": "INVERTED",
                 "outputBlocks": [],
                 "periodMS": 5,
-                "target": "volume",
+                "target": "onTime",
                 "targetFactor": {
                   "type": "constant",
                   "value": 0
                 },
                 "uid": 123,
-                "visualX": 390,
-                "visualY": 260
+                "visualX": 416,
+                "visualY": 282
               },
               {
                 "modulation": {
@@ -3332,6 +3371,49 @@
                 "uid": 292,
                 "visualX": 263,
                 "visualY": -97
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.975
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "volume",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 308,
+                "visualX": 419,
+                "visualY": 192
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.975
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [
+                  123,
+                  308
+                ],
+                "periodMS": 5,
+                "target": "noise",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0.5
+                },
+                "uid": 309,
+                "visualX": 189,
+                "visualY": 235
               }
             ],
             "options": {
@@ -4393,8 +4475,30 @@
                   "value": 0.75
                 },
                 "uid": 296,
-                "visualX": 325,
-                "visualY": -44
+                "visualX": 579,
+                "visualY": -41,
+                "persistent": true,
+                "offBlock": 310
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.774
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "onTime",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 310,
+                "visualX": 564,
+                "visualY": 224
               }
             ],
             "options": {
@@ -4515,7 +4619,29 @@
                 },
                 "uid": 297,
                 "visualX": 297,
-                "visualY": -76
+                "visualY": -76,
+                "persistent": true,
+                "offBlock": 311
+              },
+              {
+                "modulation": {
+                  "type": "exp",
+                  "growthFactor": {
+                    "type": "constant",
+                    "value": 0.774
+                  }
+                },
+                "offBehavior": "INVERTED",
+                "outputBlocks": [],
+                "periodMS": 5,
+                "target": "onTime",
+                "targetFactor": {
+                  "type": "constant",
+                  "value": 0
+                },
+                "uid": 311,
+                "visualX": 456,
+                "visualY": 192
               }
             ],
             "options": {
