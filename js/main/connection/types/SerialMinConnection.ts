@@ -61,6 +61,10 @@ export function connectSerialPort(path: string, baudRate: number): Promise<Seria
             {baudRate, path},
             (e: Error | null) => {
                 if (e) {
+                    if (process.platform === 'linux' && e.message.includes('Permission denied')) {
+                        // Serial ports belong to a group there, and a new user is not in it
+                        e.message += '. Add your user to the group "dialout" (Arch: "uucp"), then log out and in.';
+                    }
                     console.trace("Not connecting, ", e);
                     rej(e);
                 } else {
