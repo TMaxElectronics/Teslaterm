@@ -226,8 +226,8 @@ function CoilStrip(props: {model: ScreenModel, coil: CoilInfo, knobs: boolean}) 
         <CoilLinkZone lost={lost}><ArmButton model={model} coil={coil}/></CoilLinkZone>
         <SquareToggle
             label={'Keep off'}
-            hint={ui.keptOff ? 'Kept off: excluded from arming; click to allow arming again.' :
-                'Keep off: exclude this coil from arming, also from "Hold to arm all"'}
+            hint={ui.keptOff ? 'Kept off: excluded from arming and TR; click to allow both again.' :
+                'Keep off: exclude this coil from arming (also "Hold to arm all") and from TR'}
             active={ui.keptOff}
             variant={'neutral'}
             onClick={() => model.setUI(coil.id, {keptOff: !ui.keptOff})}

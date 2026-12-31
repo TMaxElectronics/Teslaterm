@@ -149,7 +149,7 @@ export function CoilPanel(props: CoilPanelProps) {
                     model.log('warn', 'Kill bit set by hand', coil.id);
                 }}>Set kill bit</button>
             </Hint>}
-            <Hint hint={'Keep off: exclude this coil from arming, also from "Hold to arm all"'}>
+            <Hint hint={'Keep off: exclude this coil from arming (also "Hold to arm all") and from TR'}>
                 <button
                     type={'button'}
                     className={'btn btn-outline-secondary' + (ui.keptOff ? ' active' : '')}

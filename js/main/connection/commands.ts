@@ -1,6 +1,7 @@
 import {CoilID} from "../../common/constants";
 import {belowMinimum, raisedToMinimum} from "../../common/UD3Minimums";
 import {UD3_MAX_VOLUME} from "../media/mixer/MixerState";
+import {isKeptOff} from "../KeepOff";
 import {routeCommandForPreview} from "../preview/PreviewState";
 import {getOptionalUD3Connection} from "./connection";
 import {TerminalHandle} from "./types/UD3Connection";
@@ -92,6 +93,8 @@ export class CommandInterface {
     public async setTransientEnabled(enable: boolean) {
         if (!enable) {
             trStopCount.set(this.coil, this.trStops + 1);
+        } else if (isKeptOff(this.coil)) {
+            return;
         }
         getOptionalUD3Connection(this.coil)?.clearLastSynth();
         await this.sendCommand('tr ' + (enable ? 'start' : 'stop') + '\r');

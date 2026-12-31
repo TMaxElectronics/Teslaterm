@@ -18,6 +18,7 @@ import {CommonMenuIPC, PerCoilMenuIPC} from "./Menu";
 import {registerVMSIPC} from "./block";
 import {registerSignalIPC} from "./signals";
 import {registerMidiEditIPC} from "../midi/MidiEdits";
+import {registerKeepOffIPC} from "../KeepOff";
 import {registerShowModeIPC} from "../ShowMode";
 import {registerPopOutIPC} from "../PopOutWindows";
 import {initSessionVMS} from "../vms/SessionVMS";
@@ -216,6 +217,7 @@ export function init() {
     registerSignalIPC(processIPC);
     registerMidiEditIPC(processIPC);
     registerShowModeIPC(processIPC);
+    registerKeepOffIPC(processIPC);
     registerPopOutIPC(processIPC);
     registerFirmwareIPC(processIPC);
     registerUpdateIPC(processIPC);

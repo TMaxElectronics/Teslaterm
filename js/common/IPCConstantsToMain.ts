@@ -36,6 +36,8 @@ function makeKey<Type>(channel: string): IPCToMainKey<Type> {
 export const IPC_CONSTANTS_TO_MAIN = {
     // Show mode on / off (main/ShowMode.ts)
     setShowMode: makeKey<boolean>('set-show-mode'),
+    // The coils set to "Keep off" (main/KeepOff.ts)
+    setKeptOff: makeKey<CoilID[]>('set-kept-off'),
     // A pop-out window (render/PopOutWindow.tsx) in front of all other windows or not (main/PopOutWindows.ts)
     setPopOutOnTop: makeKey<{frameName: string, onTop: boolean}>('set-pop-out-on-top'),
     // An error in the window (uncaught, or reported by React): written to the error log (main/ErrorLog.ts)

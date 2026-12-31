@@ -127,11 +127,20 @@ export function MainScreen(props: MainScreenProps) {
     // UI-only state per coil (keep off, mute, solo)
     const [uiStates, setUIStates] = useState(() => new Map<CoilID, CoilUIState>(restored?.coilUI));
     const ui = (coil: CoilID) => uiStates.get(coil) || DEFAULT_COIL_UI;
-    const setUI = (coil: CoilID, patch: Partial<CoilUIState>) => setUIStates((old) => {
-        const result = new Map(old);
-        result.set(coil, {...(old.get(coil) || DEFAULT_COIL_UI), ...patch});
-        return result;
-    });
+    const setUI = (coil: CoilID, patch: Partial<CoilUIState>) => {
+        // "Keep off" ends TR that runs on the coil. Switched off again, TR doesn't start by itself.
+        const info = coils.find((c) => c.id === coil);
+        if (patch.keptOff && info && runsTR(model, info)) {
+            actions.setTR(coil, false);
+        }
+        setUIStates((old) => {
+            const result = new Map(old);
+            result.set(coil, {...(old.get(coil) || DEFAULT_COIL_UI), ...patch});
+            return result;
+        });
+    };
+    const keptOff = props.coils.filter((c) => ui(c).keptOff);
+    useEffect(() => processIPC.send(IPC_CONSTANTS_TO_MAIN.setKeptOff, keptOff), [keptOff.join()]);
 
     // Kept while the main screen is away (VMS editor), so Live / TR mode is still on when coming back
     const [mode, setMode] = useState<PlayMode>(() => lastPlayMode);
@@ -564,13 +573,12 @@ export function MainScreen(props: MainScreenProps) {
         } else if (mode === 'tr') {
             // What the Start TR button of the view does, if it isn't greyed out (never the song: TR mode has no Play)
             const standardView = props.config.mainView === 'standard';
-            const targets = standardView ? standardTRCoils(model) : coils.filter((c) => trTargets.has(c.id));
-            if (targets.length === 0) {
-                flash(standardView ? 'TR can\'t start: every coil is kept off' : 'TR can\'t start: no coil is selected');
-            } else if (standardView) {
-                startStandardTR(model);
-            } else {
+            if (!standardView) {
                 startTR(model, trTargets);
+            } else if (standardTRCoils(model).length === 0) {
+                flash('TR can\'t start: every coil is kept off');
+            } else {
+                startStandardTR(model);
             }
         } else if (media.type !== MediaFileType.none) {
             actions.startMedia();

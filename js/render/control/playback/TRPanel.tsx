@@ -22,7 +22,7 @@ export function runsTR(model: ScreenModel, coil: CoilInfo) {
 
 /**
  * Ticks or unticks a coil of "TR goes to". While TR runs this applies at once, to this coil only: unticked it stops,
- * ticked it starts with the values the panel shows (not if it is kept off, like Start TR of the standard view).
+ * ticked it starts with the values the panel shows (not if it is kept off, like Start TR).
  */
 function setTarget(props: TRPanelProps, coil: CoilInfo, on: boolean) {
     const next = new Set(props.targets);
@@ -82,11 +82,21 @@ export function setBurstMode(on: boolean, burstOff: number, length = storedBurst
     return {burstLength, burstOff};
 }
 
+/** The coils startTR starts: the ticked ones that aren't kept off */
+export function startableTRCoils(model: ScreenModel, targets: Set<CoilID>) {
+    return standardTRCoils(model).filter((c) => targets.has(c.id));
+}
+
 /** Starts TR on the target coils (the master ontime limit starts at 0, like after connecting) */
 export function startTR(model: ScreenModel, targets: Set<CoilID>) {
-    const coils = model.coils.filter((c) => targets.has(c.id));
+    const coils = startableTRCoils(model, targets);
+    if (coils.length === 0) {
+        model.flash(model.coils.some((c) => targets.has(c.id)) ? 'TR can\'t start: every selected coil is kept off' :
+            'TR can\'t start: no coil is selected');
+        return;
+    }
     model.setMasterOntime(0);
-    model.coils.forEach((c) => actions.setTR(c.id, targets.has(c.id)));
+    model.coils.forEach((c) => actions.setTR(c.id, coils.includes(c)));
     model.log('info', `TR started on ${coils.length === 1 ? coilName(coils[0]) : coils.length + ' coils'}`);
 }
 
@@ -235,7 +245,7 @@ export function TRPanel(props: TRPanelProps) {
                         <button
                             type={'button'}
                             className={'btn btn-outline-primary tt-big-btn w-100'}
-                            disabled={targets.length === 0}
+                            disabled={startableTRCoils(model, props.targets).length === 0}
                             onClick={(ev) => !isKeyboardClick(ev) && start()}
                         ><Icon name={'play-fill'}/> Start TR</button>
                     </Hint>}
