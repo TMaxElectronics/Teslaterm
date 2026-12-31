@@ -21,3 +21,16 @@ tsconfig.tsbuildinfo
 /ud3synth/build-wasm/
 # Zig downloaded by ud3synth/build.js (compiler for the preview engine)
 /ud3synth/.zig/
+
+# Recordings saved from Teslaterm (black box, flight recorder)
+/tt-black-box-*.zip
+/tt-flight-recording-*.zip
+
+# Leftovers of interrupted saves by editing tools
+*.tmp.*
+
+# Local editor settings
+/.vscode/
+
+# Working copy of the example presets; the shipped one is assets/vms-presets/Example VMS.tcf
+/Example VMS.tcf
