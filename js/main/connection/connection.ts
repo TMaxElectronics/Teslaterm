@@ -26,7 +26,7 @@ import {getFlightRecorder} from "./flightrecorder/FlightRecorder";
 import {IConnectionState} from "./state/IConnectionState";
 import {Idle} from "./state/Idle";
 import {resetAllAlarms} from "./telemetry/Alarms";
-import {clearConnectSteps, connectStep} from "./ConnectSteps";
+import {clearConnectSteps, connectDone, connectStep} from "./ConnectSteps";
 import {clearFibernetLinks} from "./FibernetLink";
 import {checkSimulators} from "./simulator/SimBuild";
 import {stopAllSimulators} from "./simulator/Simulator";
@@ -226,6 +226,26 @@ export async function startConf(coil: CoilID) {
         // Teslaterm's stereo placement of the coil, if its firmware has the settings
         sendStereoToUD3(coil, config);
     });
+}
+
+/**
+ * The UD3 did the MIN handshake only after the connect had gone on without it, and threw away everything sent before:
+ * the setup is repeated as soon as the first one is through (its commands went nowhere).
+ */
+export async function setUpAfterLateHandshake(coil: CoilID, connection: UD3Connection) {
+    const isOurs = () => connectionState.get(coil)?.getActiveConnection() === connection;
+    const until = Date.now() + 10_000;
+    while (!isOurs() || connectionState.get(coil).getConnectionStatus() !== ConnectionStatus.CONNECTED) {
+        if (Date.now() > until) {
+            return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    try {
+        await startConf(coil);
+    } finally {
+        connectDone(coil);
+    }
 }
 
 /**

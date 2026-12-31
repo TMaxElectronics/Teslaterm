@@ -16,7 +16,7 @@ import {FormatVersion, UD3FormattedConnection} from "../../sid/UD3FormattedConne
 import {BootloadableConnection} from "../bootloader/bootloadable_connection";
 import {getFlightRecorder} from "../flightrecorder/FlightRecorder";
 import {connectStep} from "../ConnectSteps";
-import {receivedCoilInfo} from "../connection";
+import {receivedCoilInfo, setUpAfterLateHandshake} from "../connection";
 import {TerminalHandle} from "./UD3Connection";
 import {
     CMD_HELLO_ACK,
@@ -114,6 +114,8 @@ export abstract class MinConnection extends BootloadableConnection {
     protected transportHeld = false;
     private handshakeEstablished = false;
     private handshakeInProgress = false;
+    // This connect went on without the handshake (older firmware, or a UD3 that answers late)
+    private connectedWithoutHandshake = false;
     private handshakePromise: Promise<void> | undefined;
     private handshakeNonce = 0;
     private handshakeResolve: (() => void) | undefined;
@@ -162,6 +164,7 @@ export abstract class MinConnection extends BootloadableConnection {
     }
 
     public async connect(): Promise<void> {
+        this.connectedWithoutHandshake = false;
         const candidate = this.resumeCandidate;
         this.resumeCandidate = undefined;
         this.resumed = false;
@@ -855,6 +858,7 @@ export abstract class MinConnection extends BootloadableConnection {
             await this.performHandshake();
         } catch (error) {
             console.log(`Coil ${this.getCoil()}: no MIN handshake answer (older firmware), connecting without it`);
+            this.connectedWithoutHandshake = true;
         }
     }
 
@@ -1041,6 +1045,15 @@ export abstract class MinConnection extends BootloadableConnection {
                     this.handshakeEstablished = false;
                     this.session = undefined;
                     void this.performHandshake().then(async () => {
+                        if (this.connectedWithoutHandshake) {
+                            // The UD3 answered later than the connect waited and threw away all of it: once more
+                            this.connectedWithoutHandshake = false;
+                            console.log(`Coil ${this.getCoil()}: late MIN handshake, setting up again`);
+                            this.connectionsToSetTTerm = [];
+                            await this.openSession();
+                            await setUpAfterLateHandshake(this.getCoil(), this);
+                            return;
+                        }
                         // The device threw away what it got before the handshake, the terminals' socket frames
                         // among them: open them again (opening an open socket changes nothing), or the device
                         // ignores everything typed into them
