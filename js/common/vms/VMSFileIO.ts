@@ -55,7 +55,8 @@ export function isVMSFileName(name: string) {
 export function vmsBaseName(fileName: string) {
     const lower = fileName.toLowerCase();
     const suffix = VMS_OPEN_SUFFIXES.find((s) => lower.endsWith(s));
-    const base = fileName.replace(/^.*[\/]/, '');
+    // Folders with either kind of slash (Windows paths too)
+    const base = fileName.replace(/^.*[\\/]/, '');
     return suffix ? base.substring(0, base.length - suffix.length) : base;
 }
 
