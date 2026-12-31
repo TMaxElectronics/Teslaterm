@@ -22,7 +22,7 @@ Teslaterm tells you when a newer version of Teslaterm, the UD3 firmware or the F
 
 ## Trying it without a coil
 
-Choose the connection type **Simulated Coil** on the connect screen. It runs the real UD3 firmware as a program on your computer, with telemetry, settings and alarms like a real coil, so you can try Teslaterm and your songs without hardware. On Windows it needs WSL (Windows Subsystem for Linux) with a Linux system installed; so far it has only been tested there.
+Choose the connection type **Simulated Coil** on the connect screen. It runs the real UD3 firmware as a program on your computer, with telemetry, settings and alarms like a real coil, so you can try Teslaterm and your songs without hardware. Teslaterm downloads the simulator of the chosen UD3 release for your computer, or builds it from the firmware source if the release has none for it. On Windows it needs WSL (Windows Subsystem for Linux) with a Linux system installed. On Linux and macOS (x86_64 and ARM) the simulator runs directly. So far only the x86_64 Linux simulator has been run, the one Windows uses in WSL; the ARM Linux and macOS simulators are built but untested.
 
 ## What it does
 
