@@ -28,7 +28,7 @@ Teslaterm tells you when a newer version of Teslaterm, the UD3 firmware or the F
 
 ## Trying it without a coil
 
-Choose the connection type **Simulated Coil** on the connect screen. It runs the real UD3 firmware as a program on your computer, with telemetry, settings and alarms like a real coil, so you can try Teslaterm and your songs without hardware. Teslaterm downloads the simulator of the chosen UD3 release for your computer, or builds it from the firmware source if the release has none for it. On Windows it needs WSL (Windows Subsystem for Linux) with a Linux system installed. On Linux and macOS (x86_64 and ARM) the simulator runs directly. So far only the x86_64 Linux simulator has been run, the one Windows uses in WSL; the ARM Linux and macOS simulators are built but untested.
+Choose the connection type **Simulated Coil** on the connect screen. It runs the real UD3 firmware as a program on your computer, with telemetry, settings and alarms like a real coil, so you can try Teslaterm and your songs without hardware. Teslaterm downloads the simulator of the chosen UD3 release for your computer, or builds it from the firmware source if the release has none for it. On Windows it needs WSL (Windows Subsystem for Linux) with a Linux system installed. On Linux and macOS (x86_64 and ARM) the simulator runs directly. The UD3 4.0.0 release has simulators for x86_64 Linux (the one Windows uses in WSL, and the only one that has been run so far) and ARM Linux (not tested). It has none for macOS: on a Mac, Teslaterm offers "Build from source", which is untested and may fail.
 
 ## What it does
 
@@ -47,7 +47,7 @@ Coils are disarmed when Teslaterm connects, and Esc is always the emergency stop
 
 ## Building from source
 
-You need [Node.js](https://nodejs.org/) 22 and git.
+You need [Node.js](https://nodejs.org/) 22.12 or newer and git.
 
 ```
 git clone https://github.com/TMaxElectronics/Teslaterm.git
